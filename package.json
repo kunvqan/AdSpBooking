@@ -1,0 +1,23 @@
+{
+  "name": "adspbooking",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "dev:web": "npm run dev --workspace=@adspbooking/web",
+    "build:web": "npm run build --workspace=@adspbooking/web",
+    "dev:api": "npm run start:dev --workspace=@adspbooking/api",
+    "build:api": "npm run build --workspace=@adspbooking/api"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "private": true,
+  "workspaces": [
+    "ReactJS",
+    "NestJS"
+  ],
+  "engines": {
+    "node": "^22.12.0"
+  }
+}
