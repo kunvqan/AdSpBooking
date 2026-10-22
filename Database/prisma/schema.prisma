@@ -1,0 +1,158 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "../../NestJS/src/generated/prisma"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model TaiKhoan {
+  maTaiKhoan  Int     @id @default(autoincrement())
+  hoTen       String  @db.VarChar(100)
+  soDienThoai String  @unique @db.VarChar(20)
+  email       String? @unique @db.VarChar(254)
+  matKhauHash String  @db.VarChar(255)
+  vaiTro      String  @db.VarChar(20)
+
+  phanCong    TaiKhoanCumSan[]
+  donDat      DonDat[]
+  tinNhanGui  TinNhan[]        @relation("NguoiGui")
+  tinNhanNhan TinNhan[]        @relation("NguoiNhan")
+
+  @@map("tai_khoan")
+}
+
+model CumSan {
+  maCumSan  Int    @id @default(autoincrement())
+  tenCumSan String @db.VarChar(150)
+  diaChi    String @db.VarChar(255)
+
+  phanCong    TaiKhoanCumSan[]
+  danhSachSan San[]
+
+  @@map("cum_san")
+}
+
+model TaiKhoanCumSan {
+  maTaiKhoan Int
+  maCumSan   Int
+
+  taiKhoan TaiKhoan @relation(fields: [maTaiKhoan], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Cascade)
+  cumSan   CumSan   @relation(fields: [maCumSan], references: [maCumSan], onDelete: Restrict, onUpdate: Cascade)
+
+  @@id([maTaiKhoan, maCumSan])
+  @@index([maCumSan])
+  @@map("tai_khoan_cum_san")
+}
+
+model San {
+  maSan     Int    @id @default(autoincrement())
+  maCumSan  Int
+  tenSan    String @db.VarChar(50)
+  trangThai String @db.VarChar(20)
+
+  cumSan        CumSan          @relation(fields: [maCumSan], references: [maCumSan], onDelete: Restrict, onUpdate: Cascade)
+  bangGia       BangGia[]
+  chiTietDatSan ChiTietDatSan[]
+
+  @@index([maCumSan])
+  @@map("san")
+}
+
+model BangGia {
+  maBangGia    Int       @id @default(autoincrement())
+  maSan        Int
+  thuTrongTuan Int?      @db.TinyInt
+  ngayCuThe    DateTime? @db.Date
+  gioBatDau    DateTime  @db.Time(0)
+  gioKetThuc   DateTime  @db.Time(0)
+  donGiaGio    Decimal   @db.Decimal(12, 2)
+
+  san San @relation(fields: [maSan], references: [maSan], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([maSan, thuTrongTuan])
+  @@index([maSan, ngayCuThe])
+  @@map("bang_gia")
+}
+
+model DonDat {
+  maDon             Int       @id @default(autoincrement())
+  maTaiKhoan        Int?
+  loaiDon           String    @db.VarChar(20)
+  tenLienHe         String    @db.VarChar(100)
+  soDienThoaiLienHe String    @db.VarChar(20)
+  trangThai         String    @db.VarChar(30)
+  tongTien          Decimal   @db.Decimal(12, 2)
+  hanGiuCho         DateTime  @db.DateTime(0)
+  ngayTao           DateTime  @default(now()) @db.DateTime(0)
+  tienHoan          Decimal   @default(0) @db.Decimal(12, 2)
+  trangThaiHoan     String    @db.VarChar(20)
+  ngayHoan          DateTime? @db.DateTime(0)
+
+  taiKhoan      TaiKhoan?       @relation(fields: [maTaiKhoan], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Cascade)
+  chiTietDatSan ChiTietDatSan[]
+  thanhToan     ThanhToan[]
+  tinNhan       TinNhan[]
+
+  @@index([maTaiKhoan, ngayTao])
+  @@index([trangThai, hanGiuCho])
+  @@map("don_dat")
+}
+
+model ChiTietDatSan {
+  maChiTiet Int      @id @default(autoincrement())
+  maDon     Int
+  maSan     Int
+  batDau    DateTime @db.DateTime(0)
+  ketThuc   DateTime @db.DateTime(0)
+  donGiaGio Decimal  @db.Decimal(12, 2)
+  tyLeGiam  Decimal  @default(0) @db.Decimal(5, 4)
+  thanhTien Decimal  @db.Decimal(12, 2)
+  trangThai String   @db.VarChar(20)
+
+  donDat DonDat @relation(fields: [maDon], references: [maDon], onDelete: Restrict, onUpdate: Cascade)
+  san    San    @relation(fields: [maSan], references: [maSan], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([maDon])
+  @@index([maSan, batDau, ketThuc])
+  @@map("chi_tiet_dat_san")
+}
+
+model ThanhToan {
+  maThanhToan    Int       @id @default(autoincrement())
+  maDon          Int
+  maYeuCau       String    @unique @db.VarChar(100)
+  congThanhToan  String    @db.VarChar(20)
+  maGiaoDichCong String?   @db.VarChar(100)
+  soTien         Decimal   @db.Decimal(12, 2)
+  trangThai      String    @db.VarChar(30)
+  thoiDiem       DateTime? @db.DateTime(0)
+
+  donDat DonDat @relation(fields: [maDon], references: [maDon], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([congThanhToan, maGiaoDichCong])
+  @@index([maDon])
+  @@map("thanh_toan")
+}
+
+model TinNhan {
+  maTinNhan   Int      @id @default(autoincrement())
+  maDon       Int
+  maNguoiGui  Int
+  maNguoiNhan Int
+  noiDung     String   @db.Text
+  thoiGianGui DateTime @default(now()) @db.DateTime(0)
+
+  donDat    DonDat   @relation(fields: [maDon], references: [maDon], onDelete: Restrict, onUpdate: Cascade)
+  nguoiGui  TaiKhoan @relation("NguoiGui", fields: [maNguoiGui], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Cascade)
+  nguoiNhan TaiKhoan @relation("NguoiNhan", fields: [maNguoiNhan], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([maDon, thoiGianGui])
+  @@index([maNguoiGui])
+  @@index([maNguoiNhan])
+  @@map("tin_nhan")
+}
