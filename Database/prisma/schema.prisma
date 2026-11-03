@@ -11,38 +11,73 @@ datasource db {
 }
 
 model TaiKhoan {
-  maTaiKhoan  Int     @id @default(autoincrement())
-  hoTen       String  @db.VarChar(100)
-  soDienThoai String  @unique @db.VarChar(20)
-  email       String? @unique @db.VarChar(254)
-  matKhauHash String  @db.VarChar(255)
-  vaiTro      String  @db.VarChar(20)
-
+  trangThai   String           @default("HOAT_DONG") @db.VarChar(20)
+  ngayTao     DateTime         @default(now()) @db.DateTime(3)
+  ngayCapNhat DateTime         @default(now()) @updatedAt @db.DateTime(3)
+  maTaiKhoan  Int              @id @default(autoincrement())
+  hoTen       String           @db.VarChar(100)
+  soDienThoai String           @unique @db.VarChar(20)
+  email       String?          @unique @db.VarChar(254)
+  matKhauHash String           @db.VarChar(255)
+  vaiTro      String           @db.VarChar(20)
   phanCong    TaiKhoanCumSan[]
   donDat      DonDat[]
-  tinNhanGui  TinNhan[]        @relation("NguoiGui")
-  tinNhanNhan TinNhan[]        @relation("NguoiNhan")
+
+  phienDangNhap     PhienDangNhap[]    @relation("PhienDangNhap_taiKhoan")
+  baoTriDaTao       BaoTriSan[]        @relation("BaoTriSan_nguoiTao")
+  donDaTao          DonDat[]           @relation("DonDat_nguoiTao")
+  checkInDaThucHien CheckIn[]          @relation("CheckIn_nhanVien")
+  yeuCauHuyDaGui    YeuCauHuy[]        @relation("YeuCauHuy_nguoiYeuCau")
+  yeuCauHuyDaDuyet  YeuCauHuy[]        @relation("YeuCauHuy_nguoiDuyet")
+  thanhToanDaThu    ThanhToan[]        @relation("ThanhToan_nguoiThu")
+  doiSoatDaXuLy     HoSoDoiSoat[]      @relation("HoSoDoiSoat_nguoiXuLy")
+  phanBoDaThucHien  PhanBoThanhToan[]  @relation("PhanBoThanhToan_nguoiThucHien")
+  hoanTienDaTao     HoanTien[]         @relation("HoanTien_nguoiTao")
+  hoanTienDaXacNhan HoanTien[]         @relation("HoanTien_nguoiXacNhan")
+  thongBao          ThongBao[]         @relation("ThongBao_taiKhoan")
+  nhatKy            NhatKyHeThong[]    @relation("NhatKyHeThong_taiKhoan")
+  yeuCauIdempotent  YeuCauIdempotent[] @relation("YeuCauIdempotent_taiKhoan")
+  tinNhanGui        TinNhan[]          @relation("NguoiGui")
+  tinNhanNhan       TinNhan[]          @relation("NguoiNhan")
 
   @@map("tai_khoan")
 }
 
 model CumSan {
-  maCumSan  Int    @id @default(autoincrement())
-  tenCumSan String @db.VarChar(150)
-  diaChi    String @db.VarChar(255)
-
+  soDienThoai String?          @db.VarChar(20)
+  email       String?          @db.VarChar(254)
+  moTa        String?          @db.Text
+  quanHuyen   String?          @db.VarChar(100)
+  tinhThanh   String?          @db.VarChar(100)
+  viDo        Decimal?         @db.Decimal(10, 7)
+  kinhDo      Decimal?         @db.Decimal(10, 7)
+  muiGio      String           @default("Asia/Ho_Chi_Minh") @db.VarChar(64)
+  congKhai    Boolean          @default(false)
+  maCumSan    Int              @id @default(autoincrement())
+  tenCumSan   String           @db.VarChar(150)
+  diaChi      String           @db.VarChar(255)
   phanCong    TaiKhoanCumSan[]
   danhSachSan San[]
+
+  gioHoatDong  GioHoatDong[]   @relation("GioHoatDong_cumSan")
+  tienIch      CumSanTienIch[] @relation("CumSanTienIch_cumSan")
+  chinhSachHuy ChinhSachHuy[]  @relation("ChinhSachHuy_cumSan")
+  dichVu       DichVu[]        @relation("DichVu_cumSan")
+  donDat       DonDat[]        @relation("DonDat_cumSan")
+  nhatKy       NhatKyHeThong[] @relation("NhatKyHeThong_cumSan")
 
   @@map("cum_san")
 }
 
 model TaiKhoanCumSan {
+  vaiTroCoSo String  @default("NHAN_VIEN") @db.VarChar(30)
+  hoatDong   Boolean @default(true)
   maTaiKhoan Int
   maCumSan   Int
 
-  taiKhoan TaiKhoan @relation(fields: [maTaiKhoan], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Cascade)
-  cumSan   CumSan   @relation(fields: [maCumSan], references: [maCumSan], onDelete: Restrict, onUpdate: Cascade)
+  quyen    QuyenCumSan[] @relation("QuyenCumSan_phanCong")
+  taiKhoan TaiKhoan      @relation(fields: [maTaiKhoan], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Cascade)
+  cumSan   CumSan        @relation(fields: [maCumSan], references: [maCumSan], onDelete: Restrict, onUpdate: Cascade)
 
   @@id([maTaiKhoan, maCumSan])
   @@index([maCumSan])
@@ -50,20 +85,29 @@ model TaiKhoanCumSan {
 }
 
 model San {
-  maSan     Int    @id @default(autoincrement())
-  maCumSan  Int
-  tenSan    String @db.VarChar(50)
-  trangThai String @db.VarChar(20)
+  chatLieu         String?         @db.VarChar(100)
+  moTa             String?         @db.Text
+  ngungHoatDongLuc DateTime?       @db.DateTime(3)
+  maSan            Int             @id @default(autoincrement())
+  maCumSan         Int
+  tenSan           String          @db.VarChar(50)
+  trangThai        String          @db.VarChar(20)
+  bangGia          BangGia[]
+  chiTietDatSan    ChiTietDatSan[]
 
-  cumSan        CumSan          @relation(fields: [maCumSan], references: [maCumSan], onDelete: Restrict, onUpdate: Cascade)
-  bangGia       BangGia[]
-  chiTietDatSan ChiTietDatSan[]
+  baoTri BaoTriSan[]    @relation("BaoTriSan_san")
+  phuThu QuyTacPhuThu[] @relation("QuyTacPhuThu_san")
+  slot   SlotSan[]      @relation("SlotSan_san")
+  cumSan CumSan         @relation(fields: [maCumSan], references: [maCumSan], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([maCumSan])
   @@map("san")
 }
 
 model BangGia {
+  hieuLucTu    DateTime? @db.Date
+  hieuLucDen   DateTime? @db.Date
+  phienBan     Int       @default(1)
   maBangGia    Int       @id @default(autoincrement())
   maSan        Int
   thuTrongTuan Int?      @db.TinyInt
@@ -80,61 +124,112 @@ model BangGia {
 }
 
 model DonDat {
-  maDon             Int       @id @default(autoincrement())
+  // Legacy rows must be reconciled before allocating/refunding via the new workflow.
+  canRaSoatDuLieuCu Boolean         @default(false)
+  // Nullable for legacy rows; new booking commands must set the venue and creator.
+  maCumSan          Int?
+  maNguoiTao        Int?
+  emailLienHe       String?         @db.VarChar(254)
+  nguonTao          String          @default("ONLINE") @db.VarChar(20)
+  maYeuCauTao       String?         @unique @db.VarChar(100)
+  lichLap           Json?
+  ngayCapNhat       DateTime        @default(now()) @updatedAt @db.DateTime(3)
+  phienBan          Int             @default(0)
+  // Legacy aggregate refund fields below are retained for history only.
+  maDon             Int             @id @default(autoincrement())
   maTaiKhoan        Int?
-  loaiDon           String    @db.VarChar(20)
-  tenLienHe         String    @db.VarChar(100)
-  soDienThoaiLienHe String    @db.VarChar(20)
-  trangThai         String    @db.VarChar(30)
-  tongTien          Decimal   @db.Decimal(12, 2)
-  hanGiuCho         DateTime  @db.DateTime(0)
-  ngayTao           DateTime  @default(now()) @db.DateTime(0)
-  tienHoan          Decimal   @default(0) @db.Decimal(12, 2)
-  trangThaiHoan     String    @db.VarChar(20)
-  ngayHoan          DateTime? @db.DateTime(0)
+  loaiDon           String          @db.VarChar(20)
+  tenLienHe         String          @db.VarChar(100)
+  soDienThoaiLienHe String          @db.VarChar(20)
+  trangThai         String          @db.VarChar(30)
+  tongTien          Decimal         @db.Decimal(12, 2)
+  hanGiuCho         DateTime        @db.DateTime(0)
+  ngayTao           DateTime        @default(now()) @db.DateTime(0)
+  tienHoan          Decimal         @default(0) @db.Decimal(12, 2)
+  trangThaiHoan     String          @db.VarChar(20)
+  ngayHoan          DateTime?       @db.DateTime(0)
+  chiTietDatSan     ChiTietDatSan[]
+  thanhToan         ThanhToan[]
+  tinNhan           TinNhan[]
 
-  taiKhoan      TaiKhoan?       @relation(fields: [maTaiKhoan], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Cascade)
-  chiTietDatSan ChiTietDatSan[]
-  thanhToan     ThanhToan[]
-  tinNhan       TinNhan[]
+  dichVu          DichVuDonDat[]    @relation("DichVuDonDat_donDat")
+  cumSan          CumSan?           @relation("DonDat_cumSan", fields: [maCumSan], references: [maCumSan], onDelete: Restrict, onUpdate: Restrict)
+  nguoiTao        TaiKhoan?         @relation("DonDat_nguoiTao", fields: [maNguoiTao], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Restrict)
+  phanBoThanhToan PhanBoThanhToan[] @relation("PhanBoThanhToan_donDat")
+  thongBao        ThongBao[]        @relation("ThongBao_donDat")
+  taiKhoan        TaiKhoan?         @relation(fields: [maTaiKhoan], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([maTaiKhoan, ngayTao])
   @@index([trangThai, hanGiuCho])
+  @@index([maCumSan, ngayTao])
   @@map("don_dat")
 }
 
 model ChiTietDatSan {
-  maChiTiet Int      @id @default(autoincrement())
-  maDon     Int
-  maSan     Int
-  batDau    DateTime @db.DateTime(0)
-  ketThuc   DateTime @db.DateTime(0)
-  donGiaGio Decimal  @db.Decimal(12, 2)
-  tyLeGiam  Decimal  @default(0) @db.Decimal(5, 4)
-  thanhTien Decimal  @db.Decimal(12, 2)
-  trangThai String   @db.VarChar(20)
+  // One row is one continuous playing session, not one pricing block.
+  nguongHuyPhut     Int?
+  tyLeHoanSnapshot  Decimal? @db.Decimal(5, 4)
+  chinhSachSnapshot Json?
+  ngayCapNhat       DateTime @default(now()) @updatedAt @db.DateTime(3)
+  phienBan          Int      @default(0)
+  maChiTiet         Int      @id @default(autoincrement())
+  maDon             Int
+  maSan             Int
+  batDau            DateTime @db.DateTime(0)
+  ketThuc           DateTime @db.DateTime(0)
+  donGiaGio         Decimal  @db.Decimal(12, 2)
+  tyLeGiam          Decimal  @default(0) @db.Decimal(5, 4)
+  thanhTien         Decimal  @db.Decimal(12, 2)
+  trangThai         String   @db.VarChar(20)
 
-  donDat DonDat @relation(fields: [maDon], references: [maDon], onDelete: Restrict, onUpdate: Cascade)
-  san    San    @relation(fields: [maSan], references: [maSan], onDelete: Restrict, onUpdate: Cascade)
+  giaBlock  GiaBlockBuoi[] @relation("GiaBlockBuoi_buoi")
+  slot      SlotSan[]      @relation("SlotSan_buoi")
+  ve        VeBuoi?        @relation("VeBuoi_buoi")
+  checkIn   CheckIn?       @relation("CheckIn_buoi")
+  yeuCauHuy YeuCauHuy[]    @relation("YeuCauHuy_buoi")
+  hoanTien  HoanTien[]     @relation("HoanTien_buoi")
+  donDat    DonDat         @relation(fields: [maDon], references: [maDon], onDelete: Restrict, onUpdate: Cascade)
+  san       San            @relation(fields: [maSan], references: [maSan], onDelete: Restrict, onUpdate: Cascade)
 
+  @@unique([maChiTiet, maSan])
   @@index([maDon])
   @@index([maSan, batDau, ketThuc])
+  @@index([trangThai, ketThuc])
   @@map("chi_tiet_dat_san")
 }
 
 model ThanhToan {
-  maThanhToan    Int       @id @default(autoincrement())
-  maDon          Int
-  maYeuCau       String    @unique @db.VarChar(100)
-  congThanhToan  String    @db.VarChar(20)
-  maGiaoDichCong String?   @db.VarChar(100)
-  soTien         Decimal   @db.Decimal(12, 2)
-  trangThai      String    @db.VarChar(30)
-  thoiDiem       DateTime? @db.DateTime(0)
+  // Legacy rows must be reconciled before allocating/refunding via the new workflow.
+  canRaSoatDuLieuCu Boolean   @default(false)
+  // One row per payment attempt/receipt; preserve distinct successful receipts.
+  loaiTien          String    @default("VND") @db.Char(3)
+  ngayTao           DateTime  @default(now()) @db.DateTime(3)
+  nhanKetQuaLuc     DateTime? @db.DateTime(3)
+  xacThucLuc        DateTime? @db.DateTime(3)
+  maNguoiThu        Int?
+  // Update counters and corresponding allocation/refund rows in the same transaction.
+  daPhanBo          Decimal   @default(0) @db.Decimal(12, 2)
+  choHoan           Decimal   @default(0) @db.Decimal(12, 2)
+  daHoan            Decimal   @default(0) @db.Decimal(12, 2)
+  phienBan          Int       @default(0)
+  maThanhToan       Int       @id @default(autoincrement())
+  maDon             Int
+  maYeuCau          String    @unique @db.VarChar(100)
+  congThanhToan     String    @db.VarChar(20)
+  maGiaoDichCong    String?   @db.VarChar(100)
+  soTien            Decimal   @db.Decimal(12, 2)
+  trangThai         String    @db.VarChar(30)
+  thoiDiem          DateTime? @db.DateTime(0)
 
-  donDat DonDat @relation(fields: [maDon], references: [maDon], onDelete: Restrict, onUpdate: Cascade)
+  nguoiThu TaiKhoan?         @relation("ThanhToan_nguoiThu", fields: [maNguoiThu], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Restrict)
+  doiSoat  HoSoDoiSoat?      @relation("HoSoDoiSoat_thanhToan")
+  phanBo   PhanBoThanhToan[] @relation("PhanBoThanhToan_thanhToan")
+  hoanTien HoanTien[]        @relation("HoanTien_thanhToan")
+  suKien   SuKienThanhToan[] @relation("SuKienThanhToan_thanhToan")
+  donDat   DonDat            @relation(fields: [maDon], references: [maDon], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([congThanhToan, maGiaoDichCong])
+  @@index([trangThai, ngayTao])
   @@index([maDon])
   @@map("thanh_toan")
 }
@@ -155,4 +250,443 @@ model TinNhan {
   @@index([maNguoiGui])
   @@index([maNguoiNhan])
   @@map("tin_nhan")
+}
+
+model PhienDangNhap {
+  maPhien          String    @id @default(cuid()) @db.VarChar(30)
+  maTaiKhoan       Int
+  refreshTokenHash String    @unique @db.Char(64)
+  hanSuDung        DateTime  @db.DateTime(3)
+  thuHoiLuc        DateTime? @db.DateTime(3)
+  ngayTao          DateTime  @default(now()) @db.DateTime(3)
+
+  taiKhoan TaiKhoan @relation("PhienDangNhap_taiKhoan", fields: [maTaiKhoan], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([maTaiKhoan, hanSuDung])
+  @@map("phien_dang_nhap")
+}
+
+model QuyenCumSan {
+  maTaiKhoan Int
+  maCumSan   Int
+  maQuyen    String @db.VarChar(50)
+
+  phanCong TaiKhoanCumSan @relation("QuyenCumSan_phanCong", fields: [maTaiKhoan, maCumSan], references: [maTaiKhoan, maCumSan], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([maTaiKhoan, maCumSan, maQuyen])
+  @@map("quyen_cum_san")
+}
+
+model GioHoatDong {
+  maGioHoatDong Int      @id @default(autoincrement())
+  maCumSan      Int
+  thuTrongTuan  Int      @db.TinyInt
+  gioMo         DateTime @db.Time(0)
+  gioDong       DateTime @db.Time(0)
+
+  cumSan CumSan @relation("GioHoatDong_cumSan", fields: [maCumSan], references: [maCumSan], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([maCumSan, thuTrongTuan])
+  @@map("gio_hoat_dong")
+}
+
+model TienIch {
+  maTienIch  Int    @id @default(autoincrement())
+  tenTienIch String @unique @db.VarChar(100)
+
+  cumSan CumSanTienIch[] @relation("CumSanTienIch_tienIch")
+
+  @@map("tien_ich")
+}
+
+model CumSanTienIch {
+  maCumSan  Int
+  maTienIch Int
+
+  cumSan  CumSan  @relation("CumSanTienIch_cumSan", fields: [maCumSan], references: [maCumSan], onDelete: Restrict, onUpdate: Restrict)
+  tienIch TienIch @relation("CumSanTienIch_tienIch", fields: [maTienIch], references: [maTienIch], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([maCumSan, maTienIch])
+  @@map("cum_san_tien_ich")
+}
+
+model BaoTriSan {
+  maBaoTri   Int       @id @default(autoincrement())
+  maSan      Int
+  maNguoiTao Int
+  batDau     DateTime  @db.DateTime(0)
+  ketThuc    DateTime  @db.DateTime(0)
+  lyDo       String    @db.VarChar(500)
+  huyLuc     DateTime? @db.DateTime(3)
+  ngayTao    DateTime  @default(now()) @db.DateTime(3)
+
+  san      San       @relation("BaoTriSan_san", fields: [maSan], references: [maSan], onDelete: Restrict, onUpdate: Restrict)
+  nguoiTao TaiKhoan  @relation("BaoTriSan_nguoiTao", fields: [maNguoiTao], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Restrict)
+  slot     SlotSan[] @relation("SlotSan_baoTri")
+
+  @@unique([maBaoTri, maSan])
+  @@index([maSan, batDau, ketThuc])
+  @@map("bao_tri_san")
+}
+
+model QuyTacPhuThu {
+  maPhuThu     Int       @id @default(autoincrement())
+  maSan        Int
+  ten          String    @db.VarChar(100)
+  ngayCuThe    DateTime? @db.Date
+  thuTrongTuan Int?      @db.TinyInt
+  hieuLucTu    DateTime  @db.Date
+  hieuLucDen   DateTime? @db.Date
+  loai         String    @db.VarChar(20)
+  giaTri       Decimal   @db.Decimal(12, 2)
+
+  san San @relation("QuyTacPhuThu_san", fields: [maSan], references: [maSan], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([maSan, ngayCuThe])
+  @@index([maSan, thuTrongTuan, hieuLucTu])
+  @@map("quy_tac_phu_thu")
+}
+
+model ChinhSachHuy {
+  maChinhSach  Int      @id @default(autoincrement())
+  maCumSan     Int
+  phienBan     Int
+  hieuLucTu    DateTime @db.DateTime(3)
+  baoTruocPhut Int
+  tyLeHoan     Decimal  @db.Decimal(5, 4)
+  moTa         String?  @db.VarChar(500)
+
+  cumSan CumSan @relation("ChinhSachHuy_cumSan", fields: [maCumSan], references: [maCumSan], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([maCumSan, phienBan])
+  @@index([maCumSan, hieuLucTu])
+  @@map("chinh_sach_huy")
+}
+
+model DichVu {
+  maDichVu  Int     @id @default(autoincrement())
+  maCumSan  Int
+  tenDichVu String  @db.VarChar(150)
+  donVi     String  @db.VarChar(30)
+  donGia    Decimal @db.Decimal(12, 2)
+  hoatDong  Boolean @default(true)
+
+  cumSan     CumSan         @relation("DichVu_cumSan", fields: [maCumSan], references: [maCumSan], onDelete: Restrict, onUpdate: Restrict)
+  chiTietDon DichVuDonDat[] @relation("DichVuDonDat_dichVu")
+
+  @@index([maCumSan, hoatDong])
+  @@map("dich_vu")
+}
+
+model DichVuDonDat {
+  maChiTietDichVu Int     @id @default(autoincrement())
+  maDon           Int
+  maDichVu        Int
+  tenSnapshot     String  @db.VarChar(150)
+  donViSnapshot   String  @db.VarChar(30)
+  soLuong         Int
+  donGia          Decimal @db.Decimal(12, 2)
+  thanhTien       Decimal @db.Decimal(12, 2)
+
+  dichVu DichVu @relation("DichVuDonDat_dichVu", fields: [maDichVu], references: [maDichVu], onDelete: Restrict, onUpdate: Restrict)
+  donDat DonDat @relation("DichVuDonDat_donDat", fields: [maDon], references: [maDon], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([maDon])
+  @@map("dich_vu_don_dat")
+}
+
+model GiaBlockBuoi {
+  maGiaBlock     Int      @id @default(autoincrement())
+  maChiTiet      Int
+  batDau         DateTime @db.DateTime(0)
+  giaCoBan       Decimal  @db.Decimal(12, 2)
+  phuThu         Decimal  @default(0) @db.Decimal(12, 2)
+  giamGia        Decimal  @default(0) @db.Decimal(12, 2)
+  thanhTien      Decimal  @db.Decimal(12, 2)
+  quyTacSnapshot Json
+
+  buoi ChiTietDatSan @relation("GiaBlockBuoi_buoi", fields: [maChiTiet], references: [maChiTiet], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([maChiTiet, batDau])
+  @@map("gia_block_buoi")
+}
+
+model SlotSan {
+  // A persistent 30-minute calendar cell; never delete/reinsert to "release" an owned slot.
+  maSan     Int
+  batDau    DateTime      @db.DateTime(0)
+  maChiTiet Int?
+  maBaoTri  Int?
+  trangThai TrangThaiSlot @default(TRONG)
+  hanGiuCho DateTime?     @db.DateTime(3)
+  phienBan  Int           @default(0)
+
+  san    San            @relation("SlotSan_san", fields: [maSan], references: [maSan], onDelete: Restrict, onUpdate: Restrict)
+  buoi   ChiTietDatSan? @relation("SlotSan_buoi", fields: [maChiTiet, maSan], references: [maChiTiet, maSan], onDelete: Restrict, onUpdate: Restrict)
+  baoTri BaoTriSan?     @relation("SlotSan_baoTri", fields: [maBaoTri, maSan], references: [maBaoTri, maSan], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([maSan, batDau])
+  @@index([trangThai, hanGiuCho])
+  @@index([maChiTiet, maSan])
+  @@index([maBaoTri, maSan])
+  @@map("slot_san")
+}
+
+model VeBuoi {
+  // Authenticated encryption; encryption key is kept outside the database.
+  tokenMaHoa String    @db.Text
+  maVe       Int       @id @default(autoincrement())
+  maChiTiet  Int       @unique
+  // SHA-256 digest; return the raw random token only via the authorized ticket flow.
+  tokenHash  String    @unique @db.Char(64)
+  phienBan   Int       @default(1)
+  capLuc     DateTime  @default(now()) @db.DateTime(3)
+  thuHoiLuc  DateTime? @db.DateTime(3)
+  lyDoThuHoi String?   @db.VarChar(300)
+
+  buoi ChiTietDatSan @relation("VeBuoi_buoi", fields: [maChiTiet], references: [maChiTiet], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("ve_buoi")
+}
+
+model CheckIn {
+  maCheckIn   Int      @id @default(autoincrement())
+  maChiTiet   Int      @unique
+  maNhanVien  Int
+  thoiDiem    DateTime @default(now()) @db.DateTime(3)
+  phuongThuc  String   @db.VarChar(20)
+  lyDoThuCong String?  @db.VarChar(500)
+
+  buoi     ChiTietDatSan @relation("CheckIn_buoi", fields: [maChiTiet], references: [maChiTiet], onDelete: Restrict, onUpdate: Restrict)
+  nhanVien TaiKhoan      @relation("CheckIn_nhanVien", fields: [maNhanVien], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([maNhanVien, thoiDiem])
+  @@map("check_in")
+}
+
+model YeuCauHuy {
+  maYeuCauHuy    Int                @id @default(autoincrement())
+  maChiTiet      Int
+  maNguoiYeuCau  Int
+  maNguoiDuyet   Int?
+  maYeuCau       String             @unique @db.VarChar(100)
+  lyDo           String             @db.VarChar(500)
+  doCoSo         Boolean            @default(false)
+  trangThai      TrangThaiYeuCauHuy @default(CHO_DUYET)
+  tienHoanDuKien Decimal            @db.Decimal(12, 2)
+  tienHoanDuyet  Decimal?           @db.Decimal(12, 2)
+  ngayTao        DateTime           @default(now()) @db.DateTime(3)
+  duyetLuc       DateTime?          @db.DateTime(3)
+  lyDoTuChoi     String?            @db.VarChar(500)
+
+  buoi        ChiTietDatSan @relation("YeuCauHuy_buoi", fields: [maChiTiet], references: [maChiTiet], onDelete: Restrict, onUpdate: Restrict)
+  nguoiYeuCau TaiKhoan      @relation("YeuCauHuy_nguoiYeuCau", fields: [maNguoiYeuCau], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Restrict)
+  nguoiDuyet  TaiKhoan?     @relation("YeuCauHuy_nguoiDuyet", fields: [maNguoiDuyet], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Restrict)
+  hoanTien    HoanTien[]    @relation("HoanTien_yeuCauHuy")
+
+  @@unique([maYeuCauHuy, maChiTiet])
+  @@index([maChiTiet, trangThai])
+  @@map("yeu_cau_huy")
+}
+
+model HoSoDoiSoat {
+  maHoSo      Int              @id @default(autoincrement())
+  maThanhToan Int              @unique
+  loai        String           @db.VarChar(30)
+  trangThai   TrangThaiDoiSoat @default(CAN_XU_LY)
+  soTien      Decimal          @db.Decimal(12, 2)
+  maNguoiXuLy Int?
+  ghiChu      String?          @db.Text
+  ngayTao     DateTime         @default(now()) @db.DateTime(3)
+  xuLyLuc     DateTime?        @db.DateTime(3)
+
+  thanhToan ThanhToan @relation("HoSoDoiSoat_thanhToan", fields: [maThanhToan], references: [maThanhToan], onDelete: Restrict, onUpdate: Restrict)
+  nguoiXuLy TaiKhoan? @relation("HoSoDoiSoat_nguoiXuLy", fields: [maNguoiXuLy], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([trangThai, ngayTao])
+  @@map("ho_so_doi_soat")
+}
+
+model PhanBoThanhToan {
+  // Released amount returns budget to the receipt before reserving a refund.
+  daGiaiPhong     Decimal  @default(0) @db.Decimal(12, 2)
+  maPhanBo        Int      @id @default(autoincrement())
+  maThanhToan     Int
+  maDon           Int
+  maNguoiThucHien Int?
+  maYeuCau        String   @unique @db.VarChar(100)
+  soTien          Decimal  @db.Decimal(12, 2)
+  ngayTao         DateTime @default(now()) @db.DateTime(3)
+
+  thanhToan     ThanhToan @relation("PhanBoThanhToan_thanhToan", fields: [maThanhToan], references: [maThanhToan], onDelete: Restrict, onUpdate: Restrict)
+  donDat        DonDat    @relation("PhanBoThanhToan_donDat", fields: [maDon], references: [maDon], onDelete: Restrict, onUpdate: Restrict)
+  nguoiThucHien TaiKhoan? @relation("PhanBoThanhToan_nguoiThucHien", fields: [maNguoiThucHien], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([maThanhToan, maDon])
+  @@index([maDon])
+  @@map("phan_bo_thanh_toan")
+}
+
+model HoanTien {
+  maHoanTien     Int               @id @default(autoincrement())
+  maThanhToan    Int
+  maChiTiet      Int?
+  maYeuCauHuy    Int?
+  maNguoiTao     Int
+  maNguoiXacNhan Int?
+  maYeuCau       String            @unique @db.VarChar(100)
+  soTien         Decimal           @db.Decimal(12, 2)
+  trangThai      TrangThaiHoanTien @default(CHO_HOAN)
+  lyDo           String            @db.VarChar(500)
+  thamChieu      String?           @db.VarChar(150)
+  ngayTao        DateTime          @default(now()) @db.DateTime(3)
+  hoanLuc        DateTime?         @db.DateTime(3)
+
+  thanhToan    ThanhToan      @relation("HoanTien_thanhToan", fields: [maThanhToan], references: [maThanhToan], onDelete: Restrict, onUpdate: Restrict)
+  buoi         ChiTietDatSan? @relation("HoanTien_buoi", fields: [maChiTiet], references: [maChiTiet], onDelete: Restrict, onUpdate: Restrict)
+  yeuCauHuy    YeuCauHuy?     @relation("HoanTien_yeuCauHuy", fields: [maYeuCauHuy, maChiTiet], references: [maYeuCauHuy, maChiTiet], onDelete: Restrict, onUpdate: Restrict)
+  nguoiTao     TaiKhoan       @relation("HoanTien_nguoiTao", fields: [maNguoiTao], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Restrict)
+  nguoiXacNhan TaiKhoan?      @relation("HoanTien_nguoiXacNhan", fields: [maNguoiXacNhan], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([maThanhToan, trangThai])
+  @@index([maChiTiet])
+  @@index([maYeuCauHuy, maChiTiet])
+  @@map("hoan_tien")
+}
+
+model SuKienThanhToan {
+  maSuKien       Int      @id @default(autoincrement())
+  maThanhToan    Int?
+  congThanhToan  String   @db.VarChar(20)
+  maThamChieu    String?  @db.VarChar(100)
+  maGiaoDichCong String?  @db.VarChar(100)
+  nguon          String   @db.VarChar(20)
+  hopLe          Boolean
+  ketQua         String   @db.VarChar(50)
+  // Sanitized diagnostics only; never store signing secrets or raw private payloads.
+  chiTiet        Json?
+  nhanLuc        DateTime @default(now()) @db.DateTime(3)
+
+  thanhToan ThanhToan? @relation("SuKienThanhToan_thanhToan", fields: [maThanhToan], references: [maThanhToan], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([maThanhToan, nhanLuc])
+  @@index([congThanhToan, maGiaoDichCong])
+  @@map("su_kien_thanh_toan")
+}
+
+model Outbox {
+  maSuKien     String          @id @default(cuid()) @db.VarChar(30)
+  khoaSuKien   String          @unique @db.VarChar(150)
+  loai         String          @db.VarChar(50)
+  loaiDoiTuong String          @db.VarChar(50)
+  maDoiTuong   String          @db.VarChar(100)
+  noiDung      Json
+  trangThai    TrangThaiOutbox @default(CHO_GUI)
+  soLanThu     Int             @default(0)
+  thuLaiLuc    DateTime        @default(now()) @db.DateTime(3)
+  // Lease makes a crashed worker recoverable.
+  khoaDen      DateTime?       @db.DateTime(3)
+  chuSoHuuKhoa String?         @db.VarChar(100)
+  loiGanNhat   String?         @db.VarChar(500)
+  ngayTao      DateTime        @default(now()) @db.DateTime(3)
+  hoanTatLuc   DateTime?       @db.DateTime(3)
+
+  thongBao ThongBao[] @relation("ThongBao_suKien")
+
+  @@index([trangThai, thuLaiLuc, khoaDen])
+  @@map("outbox")
+}
+
+model ThongBao {
+  maThongBao   Int             @id @default(autoincrement())
+  maSuKien     String          @db.VarChar(30)
+  maTaiKhoan   Int?
+  maDon        Int?
+  kenh         String          @db.VarChar(20)
+  nguoiNhan    String          @db.VarChar(254)
+  trangThai    TrangThaiOutbox @default(CHO_GUI)
+  soLanThu     Int             @default(0)
+  maNhaCungCap String?         @db.VarChar(150)
+  loiGanNhat   String?         @db.VarChar(500)
+  guiLuc       DateTime?       @db.DateTime(3)
+
+  suKien   Outbox    @relation("ThongBao_suKien", fields: [maSuKien], references: [maSuKien], onDelete: Restrict, onUpdate: Restrict)
+  taiKhoan TaiKhoan? @relation("ThongBao_taiKhoan", fields: [maTaiKhoan], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Restrict)
+  donDat   DonDat?   @relation("ThongBao_donDat", fields: [maDon], references: [maDon], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([maSuKien, kenh, nguoiNhan])
+  @@index([maDon])
+  @@map("thong_bao")
+}
+
+model NhatKyHeThong {
+  maNhatKy     BigInt   @id @default(autoincrement())
+  maTaiKhoan   Int?
+  maCumSan     Int?
+  hanhDong     String   @db.VarChar(80)
+  loaiDoiTuong String   @db.VarChar(50)
+  maDoiTuong   String   @db.VarChar(100)
+  maThamChieu  String?  @db.VarChar(100)
+  lyDo         String?  @db.VarChar(500)
+  // Redact secrets, session tokens, raw QR and unnecessary personal data before writing.
+  thayDoi      Json?
+  thoiDiem     DateTime @default(now()) @db.DateTime(3)
+
+  taiKhoan TaiKhoan? @relation("NhatKyHeThong_taiKhoan", fields: [maTaiKhoan], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Restrict)
+  cumSan   CumSan?   @relation("NhatKyHeThong_cumSan", fields: [maCumSan], references: [maCumSan], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([maCumSan, thoiDiem])
+  @@index([loaiDoiTuong, maDoiTuong])
+  @@index([maTaiKhoan, thoiDiem])
+  @@map("nhat_ky_he_thong")
+}
+
+model YeuCauIdempotent {
+  maTaiKhoan  Int
+  phamVi      String   @db.VarChar(50)
+  khoa        String   @db.VarChar(100)
+  noiDungHash String   @db.Char(64)
+  ketQua      Json?
+  maTrangThai Int?
+  ngayTao     DateTime @default(now()) @db.DateTime(3)
+  hanLuu      DateTime @db.DateTime(3)
+
+  taiKhoan TaiKhoan @relation("YeuCauIdempotent_taiKhoan", fields: [maTaiKhoan], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([maTaiKhoan, phamVi, khoa])
+  @@index([hanLuu])
+  @@map("yeu_cau_idempotent")
+}
+
+enum TrangThaiSlot {
+  TRONG
+  DANG_GIU
+  DA_DAT
+  BAO_TRI
+}
+
+enum TrangThaiYeuCauHuy {
+  CHO_DUYET
+  DA_DUYET
+  TU_CHOI
+}
+
+enum TrangThaiDoiSoat {
+  CAN_XU_LY
+  CHO_HOAN
+  DA_HOAN
+  DA_DAT_LAI
+}
+
+enum TrangThaiHoanTien {
+  CHO_HOAN
+  DA_HOAN
+  HUY
+}
+
+enum TrangThaiOutbox {
+  CHO_GUI
+  DANG_GUI
+  DA_GUI
+  LOI
 }
