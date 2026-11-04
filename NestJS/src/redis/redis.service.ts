@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createClient } from 'redis';
+import { RedisStore } from 'connect-redis';
 
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
@@ -42,6 +43,31 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     }
 
     return this.client.ping();
+  }
+
+  createSessionStore(ttlSeconds: number): RedisStore {
+    return new RedisStore({
+      client: this.client,
+      prefix: 'adspbooking:session:',
+      ttl: ttlSeconds,
+      disableTouch: true,
+    });
+  }
+
+  async read(key: string): Promise<string | null> {
+    return this.client.get(key);
+  }
+
+  async write(key: string, value: string, seconds: number): Promise<void> {
+    await this.client.set(key, value, { EX: seconds });
+  }
+
+  async script(
+    source: string,
+    keys: string[],
+    args: string[],
+  ): Promise<unknown> {
+    return this.client.eval(source, { keys, arguments: args });
   }
 
   async onModuleDestroy(): Promise<void> {

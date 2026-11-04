@@ -6,7 +6,13 @@
     "dev:web": "npm run dev --workspace=@adspbooking/web",
     "build:web": "npm run build --workspace=@adspbooking/web",
     "dev:api": "npm run start:dev --workspace=@adspbooking/api",
-    "build:api": "npm run build --workspace=@adspbooking/api"
+    "build:api": "npm run build --workspace=@adspbooking/api",
+    "db:generate": "npm run db:generate --workspace=@adspbooking/api",
+    "db:migrate": "npm run db:migrate --workspace=@adspbooking/api",
+    "db:status": "npm run db:status --workspace=@adspbooking/api",
+    "db:seed": "npm run db:seed --workspace=@adspbooking/api",
+    "test:api": "npm run test --workspace=@adspbooking/api",
+    "auth:admin": "npm run auth:admin --workspace=@adspbooking/api --"
   },
   "keywords": [],
   "author": "",

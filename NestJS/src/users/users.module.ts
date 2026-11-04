@@ -1,0 +1,16 @@
+import { Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module.js';
+import { PrismaModule } from '../prisma/prisma.module.js';
+import { VenuesModule } from '../venues/venues.module.js';
+import { AccessService } from './access.service.js';
+import {
+  AdminUsersController,
+  ManagementController,
+} from './access.controller.js';
+
+@Module({
+  imports: [AuthModule, PrismaModule, VenuesModule],
+  providers: [AccessService],
+  controllers: [AdminUsersController, ManagementController],
+})
+export class UsersModule {}
