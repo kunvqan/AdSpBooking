@@ -1,27 +1,13 @@
-# Frontend AdSpBooking
+# Giao diện AdSpBooking
 
-Ứng dụng nằm trong ReactJS, được quản lý dưới workspace @adspbooking/web tại thư mục project. Công nghệ hiện tại: React + TypeScript + Vite và CSS thuần. Node.js hỗ trợ: nhánh 22 từ 22.12; phiên bản đã kiểm tra là 22.23.2.
+Mã React + TypeScript + Vite nằm ở `AdSp_Frontend/`; API NestJS nằm ở `AdSp_Backend/`. Chạy `npm run dev:web` tại gốc repository để mở giao diện ở `http://localhost:5173`.
 
-## Các lệnh từ thư mục project
+Giao diện hiện có ba khu vực trên cùng website:
 
-```powershell
-npm install
-npm run dev:web
-npm run build:web
-npm run lint --workspace=@adspbooking/web
-```
+- Khách hàng: xem cơ sở công khai, đăng ký/đăng nhập và gửi hồ sơ cơ sở.
+- Chủ sân/nhân viên: chọn cơ sở và xem lịch, đơn, liên hệ khách đúng phạm vi; chủ sân cấu hình cơ sở và phân công nhân viên.
+- Admin nền tảng: duyệt hoặc từ chối hồ sơ đăng ký cơ sở.
 
-## Cấu hình giao diện
+Access Token nằm trong bộ nhớ của trang; Refresh Token dùng HttpOnly Cookie. Frontend gọi API qua `VITE_API_URL` trong `AdSp_Frontend/.env` nếu không dùng mặc định `http://localhost:3000/api`. Backend cần cấu hình `FRONTEND_ORIGINS` tương ứng để cho phép cookie.
 
-- Plugin Vite chỉ dùng @vitejs/plugin-react.
-- Alias @ trỏ tới ReactJS/src, được khai báo trong Vite và TypeScript.
-- ReactJS/src/index.css chứa font hệ thống, màu nền và các quy tắc toàn cục.
-- ReactJS/src/App.css chứa CSS thuần cho trang minh họa và các kích thước màn hình.
-- ReactJS/src/App.tsx dùng React hooks, input/label/button HTML và dialog gốc của trình duyệt.
-- Hộp thoại hỗ trợ đóng bằng Escape hoặc nút Đóng. Nút Nhập lại xóa các ô nhập. Thông tin chưa gửi tới backend.
-- Đã gỡ Tailwind CSS, shadcn/ui, Radix, thư viện icon, font và các tiện ích chỉ dùng cho bộ UI cũ theo yêu cầu người dùng.
-- Các component tái sử dụng sau này sẽ được viết bằng React/CSS khi có nhu cầu thực tế.
-
-## Quản lý thư viện
-
-node_modules và package-lock.json tại gốc project được npm workspaces quản lý. Chỉ thay đổi phụ thuộc thông qua npm; không tự di chuyển hoặc sửa mã trong node_modules.
+Các trang check-in, POS, báo cáo và luồng đặt/thanh toán sẽ được kết nối khi API nghiệp vụ tương ứng hoàn tất. Trạng thái chưa triển khai được hiển thị rõ trên giao diện.

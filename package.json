@@ -14,10 +14,10 @@
   "type": "commonjs",
   "private": true,
   "workspaces": [
-    "ReactJS",
-    "NestJS"
+    "AdSp_Frontend",
+    "AdSp_Backend"
   ],
   "engines": {
-    "node": "^22.12.0"
+    "node": "^22.12.0 || ^24.0.0"
   }
 }
