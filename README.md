@@ -9,6 +9,8 @@ Website đặt sân cầu lông. Đã có danh sách/chi tiết cụm sân, bả
 - `NestJS/`: NestJS, Prisma 7, kết nối MySQL và Redis.
 - `Database/prisma/`: schema, migrations và seed mẫu.
 
+Frontend sử dụng `maplibre-gl` 6.16.0 và OpenFreeMap cho trang `/venues/map`, được tải riêng khi mở trang bản đồ. `ReactJS/src/features/maps/maplibre.ts` thiết lập worker qua Vite và nạp CSS; `map.config.ts` chứa địa chỉ style, tâm mặc định `[106.75, 10.82]` (kinh độ, vĩ độ) và mức zoom 11. Có thể đặt `VITE_MAP_STYLE_URL=https://tiles.openfreemap.org/styles/liberty` trong file môi trường frontend; đây cũng là giá trị dự phòng nếu biến trống. Không cần API key hoặc Map ID. Giữ hiển thị nguồn bản đồ do style cung cấp. Cần khởi động lại Vite sau khi đổi biến môi trường.
+
 ## Khởi chạy môi trường đã cấu hình
 
 Từ thư mục `project`, bật Docker Desktop rồi chạy:
@@ -53,6 +55,7 @@ Sau đó mở hai terminal chạy frontend/backend như phần trên.
 | Trang | Nội dung | API |
 |---|---|---|
 | `/venues?q=...&page=1` | Danh sách, tìm tên/địa chỉ, 6 kết quả/trang | `GET /api/venues` |
+| `/venues/map?q=...&bbox=...&selected=...` | Bản đồ, ghim và thông tin cụm sân | `GET /api/venues/map?q=...&bbox=...` |
 | `/venues/:id` | Cụm sân và sân con | `GET /api/venues/:id` |
 | Trong trang chi tiết | Chọn sân/ngày, xem giá | `GET /api/courts/:id/prices?date=YYYY-MM-DD` |
 | `/venues/:id/booking?date=YYYY-MM-DD` | Lịch trực quan: chọn nhiều ô 30 phút ở nhiều sân trong cùng cụm | `GET /api/venues/:id/availability?date=YYYY-MM-DD` |
@@ -70,9 +73,20 @@ npm run lint --workspace=@adspbooking/web
 npm run lint --workspace=@adspbooking/api
 npm run test:bookings
 npm run test:payments
+npm run test:maps
 ```
 
 Đã kiểm tra luồng trình duyệt máy tính ở 1280/1440 px: API thật, tìm kiếm và quay lại, mở trực tiếp/tải lại chi tiết, đổi sân/ngày và giá ngày cụ thể. Lỗi kết nối/thử lại, phân trang nhiều trang, lỗi/thiếu giá, cụm không có sân và phản hồi muộn được kiểm tra bằng dữ liệu mô phỏng trong trình duyệt, không sửa MySQL.
+
+## Bản đồ cụm sân
+
+Chọn **Xem bản đồ** trên trang danh sách, hoặc mở `/venues/map`. Guest và khách đăng nhập đều xem được. Cột trái tìm theo tên/địa chỉ; cột phải hiển thị bản đồ nền OpenFreeMap. Ghim lấy `kinhDo`, `viDo` từ bảng `cum_san` qua API NestJS, không lấy danh sách sân từ nhà cung cấp bản đồ. Cụm chưa có tọa độ vẫn ở danh sách thường nhưng không có ghim. Dữ liệu seed là địa điểm mẫu.
+
+Chọn ghim hoặc cụm trong danh sách để mở popup có tên, địa chỉ, số sân, trạng thái hoạt động và giờ mở cửa. **Xem chi tiết** và **Đặt sân** mở các trang hiện có; khi quay lại bằng liên kết trong ứng dụng hoặc lịch sử trình duyệt, giữ từ khóa, bộ lọc vùng và cụm đang chọn. Trạng thái hoạt động không phải lịch còn trống. Các liên kết của danh sách vẫn dùng được nếu bản đồ nền lỗi hoặc WebGL không khả dụng.
+
+API `GET /api/venues/map` không phân trang theo danh sách sáu mục. `bbox=west,south,east,north` dùng độ thập phân; phía server kiểm tra giới hạn và thứ tự, trả tối đa 200 cụm với `total`, `limit`, `truncated`. Chỉ trả các cặp tọa độ nằm trong vùng biểu diễn Mercator (vĩ độ khoảng ±85.0511°). Khi kéo/zoom, nhấn **Tìm trong khu vực này** để gửi yêu cầu mới; không gọi API liên tục trong khi kéo. Nếu vượt giới hạn, thu hẹp vùng hoặc từ khóa.
+
+`npm run test:maps` kiểm tra MySQL/Redis thật với dữ liệu và tài khoản tạm: Guest/tài khoản, tọa độ 0, thiếu tọa độ, lọc tên/địa chỉ, biên vùng, tham số sai/lặp và giới hạn 200 độc lập với phân trang sáu mục. Chạy kiểm thử trình duyệt cho chọn ghim/danh sách, popup, tìm kiếm, không có kết quả, chi tiết/đặt sân/quay lại và thử lại khi API/bản đồ nền gián đoạn.
 
 ## Đặt sân vãng lai và giữ chỗ
 

@@ -1,3 +1,5 @@
+.venue-list-map-link { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+
 .app-shell {
   display: flex;
   flex-direction: column;

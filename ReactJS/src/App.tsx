@@ -17,9 +17,13 @@ import { BookingDetailPage } from './pages/BookingDetailPage'
 import { MyBookingsPage } from './pages/MyBookingsPage'
 import { BookingPage } from './pages/BookingPage'
 import { PaymentResultPage } from './pages/PaymentResultPage'
+import { lazy, Suspense } from 'react'
+import { LoadingState } from './components/RequestState'
 import './App.css'
 import './auth.css'
 import './booking.css'
+
+const VenuesMapPage = lazy(() => import('./pages/VenuesMapPage'))
 
 function VenueDetailRoute({ managed = false }: { managed?: boolean }) {
   const { id = '' } = useParams()
@@ -55,6 +59,14 @@ export default function App() {
         <Route element={<PublicLayout />}>
           <Route index element={<Navigate to="/venues" replace />} />
           <Route path="venues" element={<VenuesPage />} />
+          <Route
+            path="venues/map"
+            element={
+              <Suspense fallback={<LoadingState message="Đang mở bản đồ…" />}>
+                <VenuesMapPage />
+              </Suspense>
+            }
+          />
           <Route path="venues/:id" element={<VenueDetailRoute />} />
           <Route path="venues/:id/booking" element={<VenueBookingRoute />} />
           <Route path="bookings" element={<MyBookingsPage />} />

@@ -14,18 +14,33 @@ export type VenueList = {
   totalPages: number
 }
 
+export type VenueMapItem = VenueSummary & {
+  kinhDo: number
+  viDo: number
+  opensAt: string
+  closesAt: string
+  timeZone: string
+}
+
+export type VenueMapResult = {
+  items: VenueMapItem[]
+  total: number
+  limit: number
+  truncated: boolean
+}
+
 export type Court = {
   id: number
   name: string
   status: string
-  kinhDo: number | null
-  viDo: number | null
 }
 
 export type VenueDetail = {
   id: number
   name: string
   address: string
+  kinhDo: number | null
+  viDo: number | null
   opensAt: string
   closesAt: string
   blockMinutes: number

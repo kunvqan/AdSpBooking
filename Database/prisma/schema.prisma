@@ -91,6 +91,9 @@ model CumSan {
   tenCumSan String @db.VarChar(150)
   diaChi    String @db.VarChar(255)
 
+  kinhDo Decimal? @db.Decimal(10, 7)
+  viDo   Decimal? @db.Decimal(9, 7)
+
   phanCong    TaiKhoanCumSan[]
   danhSachSan San[]
 
@@ -110,12 +113,10 @@ model TaiKhoanCumSan {
 }
 
 model San {
-  maSan     Int      @id @default(autoincrement())
+  maSan     Int    @id @default(autoincrement())
   maCumSan  Int
-  tenSan    String   @db.VarChar(50)
-  trangThai String   @db.VarChar(20)
-  kinhDo    Decimal? @db.Decimal(10, 7)
-  viDo      Decimal? @db.Decimal(9, 7)
+  tenSan    String @db.VarChar(50)
+  trangThai String @db.VarChar(20)
 
   cumSan        CumSan          @relation(fields: [maCumSan], references: [maCumSan], onDelete: Restrict, onUpdate: Cascade)
   bangGia       BangGia[]

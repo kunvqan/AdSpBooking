@@ -1,5 +1,24 @@
 import { requestJson } from '../../lib/api'
-import type { CourtPrices, VenueDetail, VenueList } from './types'
+import type {
+  CourtPrices,
+  VenueDetail,
+  VenueList,
+  VenueMapResult,
+} from './types'
+
+export function getVenueMap(
+  query: string,
+  bounds: string,
+  signal: AbortSignal,
+) {
+  const params = new URLSearchParams()
+  if (query) params.set('q', query)
+  if (bounds) params.set('bbox', bounds)
+  return requestJson<VenueMapResult>(
+    `/venues/map${params.size ? `?${params}` : ''}`,
+    signal,
+  )
+}
 
 export function getVenues(query: string, page: number, signal: AbortSignal) {
   const params = new URLSearchParams({ page: String(page), pageSize: '6' })

@@ -86,7 +86,12 @@ async function seed() {
             where: { tenCumSan: data.name, diaChi: data.address },
           })) ??
           (await tx.cumSan.create({
-            data: { tenCumSan: data.name, diaChi: data.address },
+            data: {
+              tenCumSan: data.name,
+              diaChi: data.address,
+              kinhDo: data.lng,
+              viDo: data.lat,
+            },
           }));
         demoVenueId ??= venue.maCumSan;
         for (let number = 1; number <= data.count; number++) {
@@ -101,8 +106,6 @@ async function seed() {
                 tenSan: name,
                 trangThai:
                   data.count === 4 && number === 4 ? "MAINTENANCE" : "ACTIVE",
-                kinhDo: data.lng + (number - 1) * 0.0001,
-                viDo: data.lat,
               },
             }));
           for (let day = 0; day < 7; day++) {

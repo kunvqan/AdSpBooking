@@ -114,11 +114,19 @@ export function VenuesPage() {
               {query ? 'Kết quả tìm kiếm' : 'Các cụm sân'}
             </h2>
           </div>
-          {resource.status === 'success' && (
-            <span className="result-count" role="status">
-              {resource.data.total} cụm sân{query ? ` cho “${query}”` : ''}
-            </span>
-          )}
+          <div className="venue-list-map-link">
+            <Link
+              className="button button-secondary"
+              to={`/venues/map${query ? `?${new URLSearchParams({ q: query })}` : ''}`}
+            >
+              Xem bản đồ
+            </Link>
+            {resource.status === 'success' && (
+              <span className="result-count" role="status">
+                {resource.data.total} cụm sân{query ? ` cho “${query}”` : ''}
+              </span>
+            )}
+          </div>
         </div>
         <p className="availability-note">
           <span className="status-dot" />

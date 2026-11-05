@@ -13,6 +13,7 @@ import type { Court, VenueDetail } from '../features/venues/types'
 import { ApiError } from '../lib/api'
 import { useApiResource } from '../lib/useApiResource'
 import { NotFoundPage } from './NotFoundPage'
+import { venueReturnTo } from '../features/maps/map-state'
 
 function todayIn(timeZone: string) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -88,7 +89,9 @@ function VenueContent({
     <div className="container detail-content">
       <Link className="back-link" to={backTo}>
         <Icon name="back" />
-        Danh sách cụm sân
+        {backTo.startsWith('/venues/map')
+          ? 'Bản đồ cụm sân'
+          : 'Danh sách cụm sân'}
       </Link>
       <section className="venue-overview" aria-labelledby="venue-title">
         <div className="venue-overview-copy">
@@ -251,6 +254,7 @@ function VenueContent({
           <Link
             className="button button-primary"
             to={`/venues/${venue.id}/booking${validDate(date) ? `?date=${date}` : ''}`}
+            state={{ from: backTo }}
           >
             Đặt lịch trực quan
           </Link>
@@ -269,12 +273,7 @@ export function VenueDetailPage({
 }) {
   const location = useLocation()
   const from: unknown = location.state?.from
-  const backTo = managed
-    ? '/management'
-    : typeof from === 'string' &&
-        (from === '/venues' || from.startsWith('/venues?'))
-      ? from
-      : '/venues'
+  const backTo = managed ? '/management' : venueReturnTo(from)
   const validId = /^[1-9]\d*$/.test(id) && Number(id) <= 2_147_483_647
   const load = useCallback(
     (signal: AbortSignal) =>
@@ -303,7 +302,9 @@ export function VenueDetailPage({
       <div className="container detail-content">
         <Link to={backTo} className="back-link">
           <Icon name="back" />
-          Danh sách cụm sân
+          {backTo.startsWith('/venues/map')
+            ? 'Bản đồ cụm sân'
+            : 'Danh sách cụm sân'}
         </Link>
         <ErrorState message={resource.error.message} retry={retry} />
       </div>

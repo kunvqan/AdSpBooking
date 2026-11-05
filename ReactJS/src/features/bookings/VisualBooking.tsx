@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
+import { venueReturnTo } from '../maps/map-state'
 import { useAuth } from '../auth/auth.context'
 import type { VenueDetail } from '../venues/types'
 import { ErrorState, LoadingState } from '../../components/RequestState'
@@ -40,6 +41,8 @@ const hourLabels = Array.from(
 )
 
 export function VisualBooking({ venue }: { venue: VenueDetail }) {
+  const location = useLocation()
+  const returnTo = venueReturnTo(location.state?.from)
   const auth = useAuth(),
     [params, setParams] = useSearchParams()
   const [today] = useState(calendarToday)
@@ -123,6 +126,7 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
       <header className="visual-booking-header">
         <Link
           to={`/venues/${venue.id}`}
+          state={{ from: returnTo }}
           className="visual-back"
           aria-label="Quay lại thông tin cụm sân"
         >
@@ -206,7 +210,9 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
         <span className="visual-legend-booked">Đã đặt</span>
         <span className="visual-legend-locked">Khóa / không phục vụ</span>
         <span className="visual-legend-selected">Đang chọn</span>
-        <Link to={`/venues/${venue.id}`}>Xem sân &amp; bảng giá</Link>
+        <Link to={`/venues/${venue.id}`} state={{ from: returnTo }}>
+          Xem sân &amp; bảng giá
+        </Link>
       </div>
       <p className="visual-instruction">
         Chọn ô trống để thêm vào giỏ, nhấn lại để bỏ chọn. Mỗi ô 30 phút · Giờ
