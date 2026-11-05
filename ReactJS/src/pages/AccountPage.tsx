@@ -38,6 +38,9 @@ export function AccountPage() {
           </div>
         </dl>
         <div className="account-actions">
+          <Link to="/bookings" className="button button-primary">
+            Đơn đặt của tôi
+          </Link>
           <Link to="/venues" className="button button-primary">
             Khám phá sân
           </Link>

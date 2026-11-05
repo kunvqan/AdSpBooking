@@ -55,6 +55,9 @@ export function PublicLayout() {
             <NavLink to="/venues" className="nav-link">
               Khám phá sân
             </NavLink>
+            <NavLink to="/bookings" className="nav-link">
+              Đơn đặt
+            </NavLink>
           </nav>
           <div className="header-auth">
             {auth.status === 'loading' ? (

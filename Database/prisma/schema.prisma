@@ -41,6 +41,25 @@ enum TrangThaiYeuCauHuy {
   REJECTED
 }
 
+enum CongThanhToan {
+  VNPAY
+}
+
+enum TrangThaiThanhToan {
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  EXPIRED
+}
+
+enum TrangThaiXuLyThanhToan {
+  UNPROCESSED
+  APPLIED
+  NOT_APPLICABLE
+  NEEDS_REVIEW
+}
+
 model TaiKhoan {
   maTaiKhoan Int    @id @default(autoincrement())
   hoTen      String @db.VarChar(100)
@@ -226,19 +245,53 @@ model YeuCauHuy {
 }
 
 model ThanhToan {
-  maThanhToan    Int       @id @default(autoincrement())
-  maDon          Int
-  maYeuCau       String    @unique @db.VarChar(100)
-  congThanhToan  String    @db.VarChar(20)
-  maGiaoDichCong String?   @db.VarChar(100)
-  soTien         Decimal   @db.Decimal(12, 2)
-  trangThai      String    @db.VarChar(30)
-  thoiDiem       DateTime? @db.DateTime(0)
+  maThanhToan Int @id @default(autoincrement())
+  maDon       Int
+
+  // Mã tham chiếu duy nhất gửi sang VNPay.
+  maYeuCau String @unique @db.VarChar(100)
+
+  // Chống tạo thêm lần thanh toán khi gửi lại cùng yêu cầu.
+  khoaYeuCauHash String @unique @db.Char(64)
+
+  congThanhToan  CongThanhToan
+  maGiaoDichCong String?       @db.VarChar(100)
+
+  // Số tiền theo đơn vị VND, lấy từ tổng tiền đơn đặt.
+  soTien Decimal @db.Decimal(12, 2)
+
+  trangThai TrangThaiThanhToan @default(PENDING)
+
+  // Kết quả xử lý thanh toán vào đơn đặt.
+  trangThaiXuLy TrangThaiXuLyThanhToan @default(UNPROCESSED)
+
+  // URL do backend tạo, dùng lại khi khách gửi lại yêu cầu.
+  urlThanhToan String? @db.Text
+
+  // Lưu mã kết quả gốc để kiểm tra giao dịch.
+  maPhanHoiCong         String? @db.VarChar(10)
+  trangThaiGiaoDichCong String? @db.VarChar(10)
+
+  // Thời điểm thanh toán do cổng thông báo.
+  thoiDiem DateTime? @db.DateTime(0)
+
+  // Thời điểm backend tiếp nhận kết quả đã xác thực.
+  ngayNhanKetQua DateTime? @db.DateTime(0)
+
+  // Không được muộn hơn hạn giữ chỗ của đơn.
+  hanThanhToan DateTime @db.DateTime(0)
+
+  ngayTao     DateTime @default(now()) @db.DateTime(0)
+  ngayCapNhat DateTime @default(now()) @updatedAt @db.DateTime(0)
+
+  lyDoCanKiemTra String? @db.VarChar(255)
 
   donDat DonDat @relation(fields: [maDon], references: [maDon], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([congThanhToan, maGiaoDichCong])
   @@index([maDon])
+  @@index([trangThai, hanThanhToan])
+  @@index([trangThaiXuLy, ngayTao])
   @@map("thanh_toan")
 }
 

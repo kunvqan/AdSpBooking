@@ -21,6 +21,6 @@ import { AuthGuard, RolesGuard } from './auth.guards.js';
     AuthGuard,
     RolesGuard,
   ],
-  exports: [AuthGuard, RolesGuard, AuthSessionService],
+  exports: [AuthGuard, RolesGuard, AuthSessionService, AuthSecurityService],
 })
 export class AuthModule {}

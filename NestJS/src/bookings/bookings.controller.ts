@@ -1,0 +1,103 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Param,
+  Post,
+  Query,
+  Req,
+  UnauthorizedException,
+  UseGuards,
+  HttpCode,
+} from '@nestjs/common';
+import type { Request } from 'express';
+import { AuthGuard } from '../auth/auth.guards.js';
+import { AuthSessionService } from '../auth/auth-session.service.js';
+import { AuthSecurityService } from '../auth/auth-security.service.js';
+import { positiveInteger } from '../venues/params.js';
+import { BookingsService } from './bookings.service.js';
+import {
+  CreateBookingDto,
+  QuoteBookingDto,
+  ReleaseBookingDto,
+} from './booking.dto.js';
+
+@Controller()
+export class BookingsController {
+  constructor(
+    private readonly bookings: BookingsService,
+    private readonly sessions: AuthSessionService,
+    private readonly security: AuthSecurityService,
+  ) {}
+  private async actor(req: Request) {
+    const wasAuthenticated = Boolean(req.session.auth);
+    const user = await this.sessions.current(req);
+    if (wasAuthenticated && !user)
+      throw new UnauthorizedException(
+        'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+      );
+    return { user, sessionId: req.sessionID };
+  }
+  @Get('courts/:id/availability') availability(
+    @Param('id') id: string,
+    @Query('date') date: string,
+  ) {
+    return this.bookings.availability(positiveInteger(id, 'Mã sân'), date);
+  }
+  @Post('bookings/quote') @HttpCode(200) quote(@Body() dto: QuoteBookingDto) {
+    return this.bookings.quote(dto);
+  }
+  @Get('venues/:id/availability') venueAvailability(
+    @Param('id') id: string,
+    @Query('date') date: string,
+  ) {
+    return this.bookings.venueAvailability(
+      positiveInteger(id, 'Mã cụm sân'),
+      date,
+    );
+  }
+  @Post('bookings') @HttpCode(201) async create(
+    @Body() dto: CreateBookingDto,
+    @Req() req: Request,
+  ) {
+    await this.security.limit(
+      'booking-create-ip',
+      req.ip ?? 'unknown',
+      30,
+      600,
+    );
+    return this.bookings.create(dto, await this.actor(req));
+  }
+  @Get('bookings/:id') async detail(
+    @Param('id') id: string,
+    @Req() req: Request,
+    @Headers('x-booking-token') token?: string,
+  ) {
+    return this.bookings.detail(
+      positiveInteger(id, 'Mã đơn'),
+      await this.actor(req),
+      token,
+    );
+  }
+  @Post('bookings/:id/release') @HttpCode(200) async release(
+    @Param('id') id: string,
+    @Body() dto: ReleaseBookingDto,
+    @Req() req: Request,
+  ) {
+    return this.bookings.release(
+      positiveInteger(id, 'Mã đơn'),
+      await this.actor(req),
+      dto.accessToken,
+    );
+  }
+  @Get('me/bookings') @UseGuards(AuthGuard) mine(
+    @Req() req: Request,
+    @Query('page') page?: string,
+  ) {
+    return this.bookings.mine(
+      req.currentUser!.id,
+      positiveInteger(page, 'Trang', 1, 1000000),
+    );
+  }
+}

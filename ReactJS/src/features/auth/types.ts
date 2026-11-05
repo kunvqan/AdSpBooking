@@ -54,7 +54,8 @@ export function loadChallenge(): OtpChallenge | null {
   }
 }
 export function safeNext(value: string | null): string {
-  return value && /^\/(?:account|venues|management|admin)(?:[/?]|$)/.test(value)
+  return value &&
+    /^\/(?:account|venues|bookings|management|admin)(?:[/?]|$)/.test(value)
     ? value
     : '/account'
 }

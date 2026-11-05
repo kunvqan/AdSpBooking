@@ -64,9 +64,11 @@ function Prices({ court, date }: { court: Court; date: string }) {
 function VenueContent({
   venue,
   backTo,
+  canBook,
 }: {
   venue: VenueDetail
   backTo: string
+  canBook: boolean
 }) {
   const [courtId, setCourtId] = useState(
     (venue.courts.find((court) => court.status === 'ACTIVE') ?? venue.courts[0])
@@ -191,7 +193,7 @@ function VenueContent({
                   </select>
                 </div>
                 <div className="form-field">
-                  <label htmlFor="price-date">Ngày xem giá</label>
+                  <label htmlFor="price-date">Ngày chơi / xem giá</label>
                   <input
                     id="price-date"
                     type="date"
@@ -230,12 +232,30 @@ function VenueContent({
           <div className="pricing-notice">
             <Icon name="clock" />
             <p>
-              Bảng giá dùng để tham khảo chi phí. Thời gian hiển thị chưa phản
-              ánh lịch còn trống của sân.
+              {canBook
+                ? 'Mở lịch trực quan để chọn các ô còn trống và thêm vào đơn đặt.'
+                : 'Bảng giá dùng để tham khảo chi phí, không thể hiện lịch còn trống của sân.'}
             </p>
           </div>
         </section>
       </div>
+      {canBook && (
+        <div className="venue-booking-entry">
+          <div>
+            <h2>Chọn giờ chơi theo lịch trực quan</h2>
+            <p>
+              Xem các sân trong cùng một bảng, chọn nhiều ô giờ và giữ chỗ 10
+              phút.
+            </p>
+          </div>
+          <Link
+            className="button button-primary"
+            to={`/venues/${venue.id}/booking${validDate(date) ? `?date=${date}` : ''}`}
+          >
+            Đặt lịch trực quan
+          </Link>
+        </div>
+      )}
     </div>
   )
 }
@@ -288,5 +308,7 @@ export function VenueDetailPage({
         <ErrorState message={resource.error.message} retry={retry} />
       </div>
     )
-  return <VenueContent venue={resource.data} backTo={backTo} />
+  return (
+    <VenueContent venue={resource.data} backTo={backTo} canBook={!managed} />
+  )
 }

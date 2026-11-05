@@ -1,6 +1,6 @@
 # AdSpBooking
 
-Website đặt sân cầu lông. Đã có danh sách cụm sân, tìm kiếm/phân trang, chi tiết, xem giá theo sân/ngày và xác thực tài khoản/phân quyền. Chưa triển khai tạo đơn, lịch trống hay thanh toán.
+Website đặt sân cầu lông. Đã có danh sách/chi tiết cụm sân, bảng giá, xác thực/phân quyền, đặt sân vãng lai với lịch trực quan, giữ chỗ 10 phút và API/giao diện thanh toán VNPay Sandbox cho tài khoản và Guest. Đặt cố định, yêu cầu hủy và chat chưa triển khai API/giao diện.
 
 ## Công nghệ và cấu trúc
 
@@ -55,6 +55,9 @@ Sau đó mở hai terminal chạy frontend/backend như phần trên.
 | `/venues?q=...&page=1` | Danh sách, tìm tên/địa chỉ, 6 kết quả/trang | `GET /api/venues` |
 | `/venues/:id` | Cụm sân và sân con | `GET /api/venues/:id` |
 | Trong trang chi tiết | Chọn sân/ngày, xem giá | `GET /api/courts/:id/prices?date=YYYY-MM-DD` |
+| `/venues/:id/booking?date=YYYY-MM-DD` | Lịch trực quan: chọn nhiều ô 30 phút ở nhiều sân trong cùng cụm | `GET /api/venues/:id/availability?date=YYYY-MM-DD` |
+| `/bookings` | Lịch sử đơn của tài khoản; liên kết Guest lưu trong phiên trình duyệt | `GET /api/me/bookings?page=1` cho tài khoản |
+| `/bookings/:id` | Chi tiết, đếm ngược và bỏ giữ chỗ | `GET /api/bookings/:id`, `POST /api/bookings/:id/release` |
 
 Trang `/` chuyển sang `/venues`. Trạng thái “đang hoạt động” không có nghĩa là sân còn trống. Giá lấy từ backend; frontend chỉ định dạng tiền. Giờ hiện tại do backend quy định chung 06:00–23:00, block 30 phút, múi giờ Việt Nam. Dữ liệu demo có giá ngày cụ thể 07/11/2026 cho sân đầu tiên của mỗi cụm.
 
@@ -65,9 +68,125 @@ npm run build:web
 npm run build:api
 npm run lint --workspace=@adspbooking/web
 npm run lint --workspace=@adspbooking/api
+npm run test:bookings
+npm run test:payments
 ```
 
 Đã kiểm tra luồng trình duyệt máy tính ở 1280/1440 px: API thật, tìm kiếm và quay lại, mở trực tiếp/tải lại chi tiết, đổi sân/ngày và giá ngày cụ thể. Lỗi kết nối/thử lại, phân trang nhiều trang, lỗi/thiếu giá, cụm không có sân và phản hồi muộn được kiểm tra bằng dữ liệu mô phỏng trong trình duyệt, không sửa MySQL.
+
+## Đặt sân vãng lai và giữ chỗ
+
+Từ chi tiết cụm sân, chọn **Đặt lịch trực quan**. Lịch hiển thị các sân theo hàng và giờ theo cột. Nhấn ô trống để thêm vào giỏ; nhấn lại để bỏ riêng ô đó. Có thể chọn nhiều sân trong cùng cụm, các giờ không liền nhau và nhiều ngày. Chuyển ngày không xóa các ô đã chọn. Thanh dưới cùng hiển thị tổng giờ/tiền, danh sách ô và nút **Tiếp theo**. Có điều chỉnh độ rộng cột; không có chức năng sự kiện.
+
+Chọn **Tiếp theo** để backend kiểm tra toàn bộ giỏ và tính tiền, sau đó nhập thông tin liên hệ và chọn **Giữ chỗ 10 phút**. Chọn ô chỉ tạo giỏ tạm trên giao diện, chưa chiếm lịch của người khác. Giỏ tối đa 200 ô; mỗi ô dài 30 phút, trong 06:00–23:00 giờ Việt Nam. Thiếu giá, sân ngừng hoạt động, giờ đã bắt đầu, ô lặp hoặc sân khác cụm đều bị từ chối.
+
+Backend lưu từng ô cùng giá tại thời điểm đặt, dùng Decimal để tính tiền. Khi giá thay đổi sau lúc xem tiền, khách phải kiểm tra lại trước khi giữ. Mỗi lần tạo đơn khóa các hàng sân theo thứ tự mã sân trong transaction MySQL, kiểm tra từng ô rồi mới ghi toàn bộ đơn. Chỉ một ô xung đột cũng từ chối cả giỏ; các khoảng không được chọn vẫn còn trống.
+
+Đơn mới có trạng thái `PENDING_PAYMENT`, hạn giữ 600 giây. Tải lại trang hoặc gửi lại cùng yêu cầu không kéo dài hạn và không tạo thêm đơn. Backend cập nhật đơn hết hạn mỗi 15 giây; truy vấn lịch luôn xét hạn thực tế nên ô hết hạn có thể đặt lại ngay cả khi tác vụ cập nhật chưa chạy. Redis lưu metadata giữ chỗ có TTL; MySQL lưu dữ liệu và hạn chính thức. Mốc thời gian đơn do backend ghi là UTC, giao diện hiển thị theo Việt Nam.
+
+Khách đăng nhập xem đơn trong `/bookings`; Guest được cấp liên kết bí mật dạng `/bookings/:id#access=...`. Token được gửi trong header khi đọc đơn, chỉ mã băm được lưu trong MySQL. Liên kết gần đây lưu trong sessionStorage của trình duyệt; cần sao chép liên kết nếu muốn mở lại sau khi đóng phiên. Chỉ chủ tài khoản hoặc người có liên kết Guest hợp lệ mới xem, thanh toán hoặc bỏ giữ chỗ được; biết mã đơn không đủ quyền. Khi bỏ giữ chỗ, toàn bộ ô được giải phóng và đơn chuyển `RELEASED`. Khi đã bắt đầu thanh toán và đang chờ kết quả, backend tạm chặn bỏ giữ chỗ; thời hạn giữ ban đầu vẫn được giữ nguyên. Chưa có hoàn tiền hoặc hủy đơn đã thanh toán.
+
+API mới dùng cùng session/CSRF của chức năng xác thực:
+
+- `GET /api/courts/:id/availability?date=YYYY-MM-DD`: lịch một sân.
+- `GET /api/venues/:id/availability?date=YYYY-MM-DD`: lịch toàn cụm; không trả thông tin người đặt.
+- `POST /api/bookings/quote`: nhận `{slots: [{courtId, date, from}, ...]}`, trả tổng tiền, từng ô và `quoteHash`.
+- `POST /api/bookings`: cùng `slots`, thêm `contactName`, `contactPhone`, `contactEmail`, `quoteHash`, `requestKey` (UUID). Backend xác định tài khoản từ session. Cùng khóa/nội dung trả lại đơn cũ; đổi nội dung với khóa cũ bị từ chối.
+- `GET /api/bookings/:id`: chủ tài khoản hoặc Guest có header `X-Booking-Token`.
+- `POST /api/bookings/:id/release`: `{}` cho tài khoản, `{accessToken}` cho Guest.
+- `GET /api/me/bookings?page=1`: danh sách của tài khoản đang đăng nhập, 20 đơn/trang.
+
+Nếu mất phản hồi sau khi gửi giữ chỗ, mở `/bookings` và chọn **Kiểm tra yêu cầu giữ chỗ** để lấy lại kết quả với cùng khóa. Việc phục hồi dùng bản yêu cầu lưu trong sessionStorage, không tạo yêu cầu mới.
+
+`npm run test:bookings` build backend rồi chạy kiểm tra tích hợp với MySQL/Redis thật. Bài kiểm tra tự tạo cụm sân, tài khoản và đơn tạm, dùng namespace Redis riêng rồi dọn dữ liệu của mình; không gửi email hoặc gọi cổng thanh toán. Có kiểm tra đặt đồng thời, gửi lặp, quyền Guest/tài khoản, đổi giá, hết hạn, mất metadata Redis và giỏ nhiều sân có khoảng trống.
+
+## Cấu hình VNPay Sandbox
+
+Đã áp dụng migration `20261105131608_vnpay_sandbox` và sinh Prisma Client cho bảng thanh toán. Backend nạp cấu hình `vnpay` qua NestJS Config. `PaymentsModule` tạo URL, nhận IPN, xử lý Return URL và đối chiếu QueryDr; React hiển thị thanh toán trong chi tiết đơn và trang `/payments/result`.
+
+Các biến trong `.env` tại thư mục `project`:
+
+```dotenv
+VNPAY_ENABLED=false
+VNPAY_TMN_CODE=
+VNPAY_HASH_SECRET=
+VNPAY_PAYMENT_URL=https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
+VNPAY_QUERY_URL=https://sandbox.vnpayment.vn/merchant_webapi/api/transaction
+VNPAY_RETURN_URL=
+VNPAY_IPN_URL=
+PAYMENT_RESULT_URL=http://localhost:5173/payments/result
+```
+
+Đăng ký Merchant môi trường test tại [VNPay Sandbox](https://sandbox.vnpayment.vn/devreg) để nhận `vnp_TmnCode` và `vnp_HashSecret`, rồi điền vào `VNPAY_TMN_CODE` và `VNPAY_HASH_SECRET`. Khóa do VNPay cấp, không tự tạo. Giữ thông tin thật trong `.env` được Git bỏ qua; `.env.example` để trống khóa. Frontend tiếp tục dùng `VITE_API_URL=/api`; khóa VNPay chỉ nằm ở backend.
+
+Mặc định `VNPAY_ENABLED=false`, nên chưa điền khóa và callback vẫn khởi động backend được. Khi bật `true`, backend kiểm tra đủ thông tin, các endpoint đúng môi trường Sandbox, callback HTTPS với đúng đường dẫn và trang kết quả thuộc `FRONTEND_ORIGINS`. Cấu hình dùng API 2.1.0, VND, tiếng Việt và múi giờ `Asia/Ho_Chi_Minh`. Không ghi khóa bí mật vào log hoặc trả cấu hình chứa khóa qua API. Hạn thanh toán lấy từ hạn giữ chỗ hiện có của đơn, không bắt đầu lại 10 phút.
+
+### Luồng và API thanh toán
+
+Trong đơn `PENDING_PAYMENT` còn hạn, chọn **Thanh toán VNPay Sandbox**. Backend lấy số tiền đã chốt trong MySQL, tạo mã tham chiếu riêng cho mỗi lần thử, ký URL bằng HMAC-SHA512 và chuyển khách sang cổng. Các yêu cầu đồng thời hoặc gửi lại sẽ dùng lại lần thanh toán đang chờ, không tạo thêm phiên thanh toán. Một đơn tối đa 10 lần thử; chỉ được thử lại sau kết quả thất bại/hủy rõ ràng và khi đơn còn hiệu lực.
+
+Nếu rời trang VNPay khi chưa thanh toán rồi mở lại đơn, chọn **Tiếp tục thanh toán** để mở đúng URL đã lưu của giao dịch đang chờ. Backend kiểm tra lại quyền Guest/tài khoản, trạng thái đơn, sân và thời hạn trước khi trả URL; không tạo mã tham chiếu mới hoặc thay đổi hạn giữ chỗ/hạn thanh toán. Hành vi này vẫn đúng khi mở bằng phiên truy cập mới hoặc trình duyệt còn lưu mã yêu cầu của một lần thử cũ. Hết hạn hoặc đã xác nhận thanh toán thì không được tiếp tục. Nếu đã thanh toán tại cổng nhưng đơn chưa cập nhật, dùng **Tôi đã thanh toán — kiểm tra kết quả**; lỗi QueryDr không phải kết luận giao dịch thất bại.
+
+| API | Quyền và tác dụng |
+|---|---|
+| `POST /api/bookings/:id/payments` | Chủ tài khoản hoặc Guest; `{provider: "VNPAY", requestKey: UUID, accessToken?: string}` |
+| `POST /api/bookings/:id/payments/refresh` | Cùng quyền của đơn; `{accessToken?: string}`; kiểm tra lại với QueryDr |
+| `POST /api/payments/vnpay/recover` | `{returnToken}`; khôi phục ngữ cảnh quay về, đơn tài khoản vẫn yêu cầu đúng phiên đăng nhập |
+| `GET /api/payments/vnpay/result/:reference` | Cùng quyền của đơn; Guest gửi `X-Booking-Token`; mã tham chiếu không thay thế quyền truy cập |
+| `GET /api/payments/vnpay/ipn` | Callback công khai, xác minh chữ ký và dữ liệu VNPay trước khi cập nhật |
+| `GET /api/payments/vnpay/return` | Xác minh thông tin rồi chuyển trình duyệt về frontend; không cập nhật trạng thái thanh toán/đơn |
+
+POST dùng session/CSRF như các chức năng hiện có. Callback GET của VNPay không yêu cầu phiên đăng nhập của khách, nhưng bắt buộc kiểm tra chữ ký, merchant, số tiền, mã tham chiếu và kết quả giao dịch. Backend phản hồi IPN sau khi transaction MySQL hoàn tất; thông báo lặp không tạo thanh toán hoặc xác nhận trùng. Các thao tác thanh toán, hết hạn và bỏ giữ chỗ khóa hàng sân theo cùng thứ tự, sau đó khóa đơn. Số tiền gửi sang cổng nhân 100 bằng Decimal; số tiền trong database vẫn theo VND.
+
+Chỉ kết quả thành công đã xác thực qua IPN/QueryDr mới có thể chuyển đơn sang `CONFIRMED`. Nếu đơn đã hết hạn/được giải phóng, khung giờ đã bắt đầu hoặc có xung đột, giao dịch thành công vẫn được lưu `SUCCEEDED + NEEDS_REVIEW`, không tự phục hồi đơn hay lấy sân của người khác. Kết quả nghi ngờ/chưa kết luận cũng được đánh dấu cần kiểm tra và chặn trả tiền thêm. Không triển khai hoàn tiền.
+
+Trước khi chuyển trang, trình duyệt lưu ngữ cảnh do backend mã hóa AES-GCM, tối đa 24 giờ, trong sessionStorage/localStorage. Ngữ cảnh gắn với đúng lần thanh toán và cho phép Guest mở lại liên kết đơn sau khi quay về, kể cả tab mới trong cùng trình duyệt/origin. Không đưa Guest token vào URL thanh toán, nội dung đơn gửi VNPay hoặc query của trang kết quả. Đổi trình duyệt/origin hoặc xóa bộ nhớ thì Guest cần dùng liên kết đơn đã sao chép; đơn của tài khoản cần đăng nhập lại đúng tài khoản.
+
+Backend đối chiếu các lần thanh toán đang chờ/hết hạn trong 24 giờ gần nhất theo từng lô mỗi phút; mỗi lần thanh toán được truy vấn tối đa một lần/phút trên mỗi tiến trình. Nút **Kiểm tra kết quả thanh toán** dùng cùng cơ chế. Lỗi mạng, lỗi QueryDr hoặc phản hồi không xác thực không được coi là thanh toán thất bại. Giao diện tiếp tục lấy trạng thái từ backend.
+
+`npm run test:payments` build backend rồi chạy kiểm tra tích hợp với MySQL/Redis thật và khóa merchant giả, không gửi giao dịch tới VNPay hay email thật. Bao gồm Guest/tài khoản, CSRF/phân quyền, nhiều sân, số tiền từ server, yêu cầu đồng thời, IPN lặp/sai chữ ký/sai số tiền, Return không xác nhận đơn, khôi phục Guest, thử lại sau thất bại/hủy, hết hạn, thành công về muộn, chống ghi nhận trùng mã cổng và QueryDr. Cần thử thêm thẻ test tại [trang demo chính thức](https://sandbox.vnpayment.vn/apis/vnpay-demo/) để xác nhận việc gửi IPN của merchant đã cấu hình.
+
+Kết quả kiểm tra trên môi trường phát triển ngày 05/11/2026: VNPay Sandbox đã gửi IPN hợp lệ qua ngrok; đơn Guest và đơn của tài khoản đều chuyển `CONFIRMED`, giao dịch `SUCCEEDED / APPLIED`, backend phản hồi `RspCode=00`. Phát lại dữ liệu đã được cổng ký sau khi đơn hết hạn cũng đã được kiểm tra: giao dịch ghi nhận thành công/cần kiểm tra, đơn không được phục hồi. API QueryDr thực tế vẫn trả `99 / Unexpected error` tại thời điểm kiểm tra; chưa xác định được nguyên nhân phía cổng hoặc yêu cầu kết nối cụ thể của merchant. Luồng QueryDr đã được kiểm tra tự động với phản hồi mô phỏng có chữ ký, nhưng chưa xác minh thành công với endpoint sandbox thật. Cần đối chiếu điểm này với VNPay trước khi dựa vào QueryDr làm phương án thay thế IPN. Backend giữ nguyên trạng thái đã biết khi QueryDr lỗi, không kết luận thất bại và không xác nhận đơn từ Return URL.
+
+### Việc cần kiểm tra lại trước khi hoàn thiện dự án
+
+- [ ] **VNPay QueryDr mã `99 / Unexpected error` — chưa xử lý xong, tạm hoãn theo thống nhất ngày 05/11/2026.** Kiểm tra lại ở giai đoạn kiểm thử tổng thể trước khi chốt/bàn giao dự án. Đây là lỗi yêu cầu truy vấn, không phải bằng chứng giao dịch thanh toán thất bại; chưa xác định nguyên nhân nên chưa thể quy lỗi hoàn toàn cho VNPay.
+- [ ] Dùng một giao dịch Sandbox thành công để đối chiếu mã tham chiếu, thời gian tạo, merchant, endpoint và chữ ký. Có thể chạy công cụ chỉ đọc `node test/querydr.sandbox.mjs --booking=ID_DON_SANDBOX` trong thư mục `NestJS` sau khi build backend; thay `ID_DON_SANDBOX` bằng mã đơn có giao dịch thành công. Công cụ nạp cấu hình cục bộ, không ghi khóa bí mật vào log và không cập nhật database.
+- [ ] Kiểm tra tình huống khách đã thanh toán nhưng IPN không đến/chậm: QueryDr cần trả kết quả có chữ ký hợp lệ, đúng số tiền và đúng giao dịch trước khi xác nhận đơn. Nếu vẫn trả `99`, chuẩn bị thông tin yêu cầu đã loại bỏ khóa bí mật để nhờ VNPay đối chiếu log. Không coi kiểm thử mô phỏng là xác nhận QueryDr thật đã hoạt động.
+
+Trong thời gian chờ kiểm tra lại, tiếp tục dùng IPN đã xác thực cho luồng xác nhận chính; giữ nguyên hạn giữ chỗ khi tiếp tục bằng URL cũ. Lỗi QueryDr không tạo giao dịch mới, không tự xác nhận đơn và không kết luận khách chưa thanh toán.
+
+### Ngrok cho callback trên máy cá nhân
+
+Cài ngrok trên Windows nếu chưa có:
+
+```powershell
+winget install ngrok -s msstore
+```
+
+Mở terminal mới sau khi cài, lấy authtoken từ [ngrok Dashboard](https://dashboard.ngrok.com), rồi chạy trên máy của bạn:
+
+```powershell
+ngrok version
+ngrok config add-authtoken "YOUR_NGROK_AUTHTOKEN"
+```
+
+Chạy backend/frontend như hướng dẫn đầu README. Trong terminal riêng, mở đường dẫn HTTPS cho backend cổng 3000:
+
+```powershell
+ngrok http 3000
+```
+
+Thay tên miền ngrok thực tế vào các biến dưới đây. Website vẫn mở bằng `http://localhost:5173` và dùng proxy API hiện tại:
+
+```dotenv
+VNPAY_RETURN_URL=https://YOUR_DOMAIN/api/payments/vnpay/return
+VNPAY_IPN_URL=https://YOUR_DOMAIN/api/payments/vnpay/ipn
+```
+
+Cần cung cấp/cập nhật IPN URL với VNPay theo [hướng dẫn tích hợp](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html) và email thông tin Merchant. Trang SIT là `https://sandbox.vnpayment.vn/vnpaygw-sit-testing/user/login`, dùng tài khoản Merchant của bạn. Chỉ điền `VNPAY_IPN_URL` trong `.env` không tự đăng ký URL với VNPay. Khi tên miền ngrok thay đổi, cập nhật cả callback trong `.env` và cấu hình IPN của VNPay. Điền đủ thông tin, đổi `VNPAY_ENABLED=true` rồi khởi động lại backend khi thử tích hợp. Ngrok có thể hiển thị trang **Visit Site** khi trình duyệt quay về lần đầu.
+
+Tham khảo [cài ngrok trên Windows](https://ngrok.com/download/windows?tab=install). Không cần cài thêm thư viện npm cho VNPay; phần tích hợp dùng `node:crypto` và `fetch` của Node.js 22.
 
 ## Đăng ký, đăng nhập và phân quyền
 
