@@ -1,8 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
-import { calendarDate } from '../venues/params.js';
-import { COURT_HOURS } from '../venues/pricing.js';
+import { calendarDate } from '../../venues/params.js';
+import { COURT_HOURS } from '../../venues/pricing.js';
 import { clockMinutes, clockText } from './booking-time.js';
-import type { BookingSlotDto, QuoteBookingDto } from './booking.dto.js';
+import type { BookingSlotDto, QuoteBookingDto } from '../dto/booking.dto.js';
 
 // Canonical order makes the cart independent of click order and retry order.
 // Do not check current time here: retries must still retrieve an expired order.

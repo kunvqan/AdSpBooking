@@ -12,16 +12,16 @@ import {
   HttpCode,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { AuthGuard } from '../auth/auth.guards.js';
-import { AuthSessionService } from '../auth/auth-session.service.js';
-import { AuthSecurityService } from '../auth/auth-security.service.js';
-import { positiveInteger } from '../venues/params.js';
-import { BookingsService } from './bookings.service.js';
+import { AuthGuard } from '../../auth/guards/auth.guards.js';
+import { AuthSessionService } from '../../auth/services/auth-session.service.js';
+import { AuthSecurityService } from '../../auth/services/auth-security.service.js';
+import { positiveInteger } from '../../venues/params.js';
+import { BookingsService } from '../services/bookings.service.js';
 import {
   CreateBookingDto,
   QuoteBookingDto,
   ReleaseBookingDto,
-} from './booking.dto.js';
+} from '../dto/booking.dto.js';
 
 @Controller()
 export class BookingsController {

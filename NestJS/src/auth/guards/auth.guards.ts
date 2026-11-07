@@ -8,8 +8,8 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
-import type { VaiTro } from '../generated/prisma/client.js';
-import { AuthSessionService } from './auth-session.service.js';
+import type { VaiTro } from '../../generated/prisma/client.js';
+import { AuthSessionService } from '../services/auth-session.service.js';
 
 export const Roles = (...roles: VaiTro[]) => SetMetadata('auth.roles', roles);
 @Injectable()

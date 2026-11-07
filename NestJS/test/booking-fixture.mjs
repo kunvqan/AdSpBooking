@@ -29,7 +29,7 @@ export async function bookingFixture({ origins = [], paymentConfig } = {}) {
     import('../dist/prisma/prisma.service.js'),
     import('../dist/redis/redis.service.js'),
     import('../dist/mail/mail.service.js'),
-    import('../dist/bookings/bookings.service.js'),
+    import('../dist/bookings/services/bookings.service.js'),
     import('../dist/http-app.js'),
     import('../dist/config/vnpay.config.js'),
     import('../dist/payments/vnpay.gateway.js'),

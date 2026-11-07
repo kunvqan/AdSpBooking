@@ -2,9 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import type { Request } from 'express';
 import { randomBytes } from 'node:crypto';
-import { authConfig } from '../config/auth.config.js';
-import { PrismaService } from '../prisma/prisma.service.js';
-import type { AuthUser, SessionInfo } from './auth.types.js';
+import { authConfig } from '../../config/auth.config.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import type { AuthUser, SessionInfo } from '../auth.types.js';
 
 export const accountSelect = {
   maTaiKhoan: true,

@@ -15,7 +15,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { normalizeEmail, normalizePhone } from '../auth/auth.types.js';
+import { normalizeEmail, normalizePhone } from '../../auth/auth.types.js';
 
 export class BookingSlotDto {
   @IsInt() @Min(1) @Max(2147483647) courtId!: number;

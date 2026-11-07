@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { OAuth2Client } from 'google-auth-library';
-import { authConfig } from '../config/auth.config.js';
+import { authConfig } from '../../config/auth.config.js';
 
 export type GoogleIdentity = {
   googleId: string;

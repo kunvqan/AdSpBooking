@@ -12,14 +12,14 @@ import {
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { Prisma } from '../generated/prisma/client.js';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { authConfig } from '../config/auth.config.js';
-import { vnpayConfig } from '../config/vnpay.config.js';
-import type { AuthUser } from '../auth/auth.types.js';
-import { calendarDate } from '../venues/params.js';
-import { COURT_HOURS, resolvePrices } from '../venues/pricing.js';
-import { BookingClock } from './booking-clock.js';
+import { Prisma } from '../../generated/prisma/client.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { authConfig } from '../../config/auth.config.js';
+import { vnpayConfig } from '../../config/vnpay.config.js';
+import type { AuthUser } from '../../auth/auth.types.js';
+import { calendarDate } from '../../venues/params.js';
+import { COURT_HOURS, resolvePrices } from '../../venues/pricing.js';
+import { BookingClock } from '../scheduling/booking-clock.js';
 import { BookingHoldsService } from './booking-holds.service.js';
 import {
   BOOKING_TIME_ZONE,
@@ -29,10 +29,10 @@ import {
   localInstant,
   overlaps,
   selectionTimes,
-} from './booking-time.js';
-import type { CreateBookingDto, QuoteBookingDto } from './booking.dto.js';
-import { normalizeSelection } from './booking-selection.js';
-import { bookingTransactionOptions, lockBooking } from './booking-locks.js';
+} from '../scheduling/booking-time.js';
+import type { CreateBookingDto, QuoteBookingDto } from '../dto/booking.dto.js';
+import { normalizeSelection } from '../scheduling/booking-selection.js';
+import { bookingTransactionOptions, lockBooking } from '../scheduling/booking-locks.js';
 
 const detailsInclude = {
   thanhToan: { orderBy: { maThanhToan: 'desc' as const } },

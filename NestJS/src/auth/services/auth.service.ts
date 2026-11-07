@@ -9,20 +9,20 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import * as argon2 from 'argon2';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { VaiTro, Prisma } from '../generated/prisma/client.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { VaiTro, Prisma } from '../../generated/prisma/client.js';
 import { AuthSecurityService } from './auth-security.service.js';
 import { AuthSessionService } from './auth-session.service.js';
-import { GoogleIdentityService } from './google-identity.service.js';
+import { GoogleIdentityService } from '../google/google-identity.service.js';
 import { OtpService } from './otp.service.js';
-import { normalizeEmail, normalizePhone } from './auth.types.js';
+import { normalizeEmail, normalizePhone } from '../auth.types.js';
 import type {
   GoogleLoginDto,
   LoginDto,
   RegisterDto,
   ResetPasswordDto,
   VerifyOtpDto,
-} from './auth.dto.js';
+} from '../dto/auth.dto.js';
 
 @Injectable()
 export class AuthService implements OnModuleInit {

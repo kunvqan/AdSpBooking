@@ -8,8 +8,8 @@ import {
   RegisterDto,
   ResetPasswordDto,
   VerifyOtpDto,
-} from './auth.dto.js';
-import { AuthService } from './auth.service.js';
+} from '../dto/auth.dto.js';
+import { AuthService } from '../services/auth.service.js';
 
 @Controller('auth')
 export class AuthController {

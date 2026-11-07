@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
-import { calendarDate } from '../venues/params.js';
-import { COURT_HOURS } from '../venues/pricing.js';
+import { calendarDate } from '../../venues/params.js';
+import { COURT_HOURS } from '../../venues/pricing.js';
 
 export const HOLD_SECONDS = 600;
 export const BOOKING_TIME_ZONE = 'Asia/Ho_Chi_Minh';

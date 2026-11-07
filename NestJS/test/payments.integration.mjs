@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac, randomUUID } from 'node:crypto';
 import { bookingFixture } from './booking-fixture.mjs';
-import { BookingClock } from '../dist/bookings/booking-clock.js';
+import { BookingClock } from '../dist/bookings/scheduling/booking-clock.js';
 import { VnpayQueryError } from '../dist/payments/vnpay.gateway.js';
 
 const settings = {

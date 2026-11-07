@@ -8,7 +8,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { normalizeEmail, normalizePhone } from './auth.types.js';
+import { normalizeEmail, normalizePhone } from '../auth.types.js';
 
 export class RegisterDto {
   @Transform(({ value }: { value: unknown }) =>

@@ -22,13 +22,13 @@ import { authConfig } from '../config/auth.config.js';
 import {
   BookingsService,
   type BookingActor,
-} from '../bookings/bookings.service.js';
-import { BookingClock } from '../bookings/booking-clock.js';
-import { BookingHoldsService } from '../bookings/booking-holds.service.js';
+} from '../bookings/services/bookings.service.js';
+import { BookingClock } from '../bookings/scheduling/booking-clock.js';
+import { BookingHoldsService } from '../bookings/services/booking-holds.service.js';
 import {
   bookingTransactionOptions,
   lockBooking,
-} from '../bookings/booking-locks.js';
+} from '../bookings/scheduling/booking-locks.js';
 import {
   VnpayGateway,
   VnpayQueryError,

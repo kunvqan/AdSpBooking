@@ -3,7 +3,7 @@ import { ConfigService, type ConfigType } from '@nestjs/config';
 import session from 'express-session';
 import { authConfig } from './config/auth.config.js';
 import { RedisService } from './redis/redis.service.js';
-import { csrfMiddleware } from './auth/csrf.middleware.js';
+import { csrfMiddleware } from './auth/middleware/csrf.middleware.js';
 
 // Keep the HTTP/session/validation pipeline identical in production and integration tests.
 export function configureHttpApp(app: INestApplication): void {
