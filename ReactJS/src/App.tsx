@@ -17,11 +17,14 @@ import { BookingDetailPage } from './pages/BookingDetailPage'
 import { MyBookingsPage } from './pages/MyBookingsPage'
 import { BookingPage } from './pages/BookingPage'
 import { PaymentResultPage } from './pages/PaymentResultPage'
+import { ManagedBookingsPage } from './pages/ManagedBookingsPage'
+import { ManagedBookingDetailPage } from './pages/ManagedBookingDetailPage'
 import { lazy, Suspense } from 'react'
 import { LoadingState } from './components/RequestState'
 import './App.css'
 import './auth.css'
 import './booking.css'
+import './managed-bookings.css'
 
 const VenuesMapPage = lazy(() => import('./pages/VenuesMapPage'))
 
@@ -44,6 +47,19 @@ function VenueBookingRoute() {
     <BookingPage key={id} id={Number(id)} />
   ) : (
     <NotFoundPage />
+  )
+}
+
+function ManagedBookingsRoute() {
+  const { venueId = '', bookingId } = useParams()
+  const validId = (id: string) =>
+    /^[1-9]\d*$/.test(id) && Number(id) <= 2_147_483_647
+  if (!validId(venueId) || (bookingId !== undefined && !validId(bookingId)))
+    return <NotFoundPage backTo="/management" />
+  return bookingId ? (
+    <ManagedBookingDetailPage venueId={venueId} bookingId={bookingId} />
+  ) : (
+    <ManagedBookingsPage venueId={venueId} />
   )
 }
 
@@ -83,6 +99,16 @@ export default function App() {
             <Route
               path="management/venues/:id"
               element={<VenueDetailRoute managed />}
+            />
+          </Route>
+          <Route element={<ProtectedRoute roles={['STAFF', 'OWNER']} />}>
+            <Route
+              path="management/venues/:venueId/bookings"
+              element={<ManagedBookingsRoute />}
+            />
+            <Route
+              path="management/venues/:venueId/bookings/:bookingId"
+              element={<ManagedBookingsRoute />}
             />
           </Route>
           <Route element={<ProtectedRoute roles={['ADMIN']} />}>

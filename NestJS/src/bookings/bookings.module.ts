@@ -6,11 +6,18 @@ import { BookingClock } from './scheduling/booking-clock.js';
 import { BookingHoldsService } from './services/booking-holds.service.js';
 import { BookingsService } from './services/bookings.service.js';
 import { BookingsController } from './controllers/bookings.controller.js';
+import { ManagedBookingsController } from './controllers/managed-bookings.controller.js';
+import { ManagedBookingsService } from './services/managed-bookings.service.js';
 
 @Module({
   imports: [PrismaModule, RedisModule, AuthModule],
-  providers: [BookingClock, BookingHoldsService, BookingsService],
-  controllers: [BookingsController],
+  providers: [
+    BookingClock,
+    BookingHoldsService,
+    BookingsService,
+    ManagedBookingsService,
+  ],
+  controllers: [BookingsController, ManagedBookingsController],
   exports: [BookingsService, BookingClock, BookingHoldsService],
 })
 export class BookingsModule {}

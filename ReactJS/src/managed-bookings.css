@@ -1,0 +1,111 @@
+.managed-booking-actions,
+.managed-booking-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.managed-bookings > .back-link {
+  margin-bottom: 24px;
+}
+
+.managed-booking-filters {
+  align-items: end;
+  padding: 16px;
+  margin-bottom: 20px;
+  border: 1px solid #dfe6d7;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.managed-booking-filters .form-field {
+  min-width: 150px;
+  margin: 0;
+}
+
+.managed-booking-table {
+  width: 100%;
+  min-width: 690px;
+  border-collapse: collapse;
+  background: #fff;
+  text-align: left;
+  font-size: 14px;
+}
+
+.managed-booking-table thead {
+  background: #f1f6ec;
+  color: #315b39;
+}
+
+.managed-booking-table th,
+.managed-booking-table td {
+  padding: 14px 12px;
+  border-bottom: 1px solid #e7ecdf;
+  overflow-wrap: anywhere;
+}
+
+.managed-booking-table small {
+  display: block;
+  margin-top: 4px;
+  color: #52664b;
+}
+
+.managed-booking-table a {
+  color: #226743;
+  text-decoration: underline;
+}
+
+.managed-booking-table .managed-payment-review {
+  color: #854d0e;
+  font-weight: 600;
+}
+
+.managed-booking-money {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.managed-booking-overview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.managed-booking-card h2 {
+  margin-top: 0;
+}
+
+.managed-booking-card dl {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 0;
+}
+
+.managed-booking-card dl > div {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.managed-booking-card dt {
+  color: #52664b;
+}
+
+.managed-booking-card dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.managed-booking-section {
+  margin-top: 28px;
+}
+
+.managed-booking-section h2 {
+  margin-bottom: 12px;
+}
+
+@media (max-width: 700px) {
+  .managed-booking-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
