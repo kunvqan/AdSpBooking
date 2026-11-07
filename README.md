@@ -1,56 +1,290 @@
 # AdSpBooking
 
-Website đặt và quản lý sân cầu lông. Repository dùng npm workspaces:
+Website đặt sân cầu lông. Đã có danh sách/chi tiết cụm sân, bảng giá, xác thực/phân quyền, đặt sân vãng lai với lịch trực quan, giữ chỗ 10 phút và API/giao diện thanh toán VNPay Sandbox cho tài khoản và Guest. Đặt cố định, yêu cầu hủy và chat chưa triển khai API/giao diện.
 
-| Thư mục | Nội dung |
-| --- | --- |
-| `AdSp_Backend/` | NestJS API, Prisma schema, migrations, lệnh khởi tạo Admin |
-| `AdSp_Frontend/` | React + Vite: khách hàng, quản lý cơ sở, quản trị nền tảng |
-| `docs/` | SRS, Charter/SOW và hướng dẫn |
+## Công nghệ và cấu trúc
 
-Người cộng tác đang có migration/database cũ hãy theo [hướng dẫn thiết lập máy mới](docs/TEAM_SETUP.md) để tạo volume Docker riêng, có shadow database cho Prisma và chạy đủ migration hiện hành. Hướng dẫn này cũng giải thích cách thử OTP bằng chế độ localhost hoặc dùng Gmail gửi thật mà không đưa App Password lên GitHub.
+- Node.js 22 (từ 22.12), npm workspaces.
+- `ReactJS/`: React, Vite, TypeScript, React Router, CSS thuần.
+- `NestJS/`: NestJS, Prisma 7, kết nối MySQL và Redis.
+- `Database/prisma/`: schema, migrations và seed mẫu.
 
-## Chạy môi trường phát triển
+Frontend sử dụng `maplibre-gl` 6.16.0 và OpenFreeMap cho trang `/venues/map`, được tải riêng khi mở trang bản đồ. `ReactJS/src/features/maps/maplibre.ts` thiết lập worker qua Vite và nạp CSS; `map.config.ts` chứa địa chỉ style, tâm mặc định `[106.75, 10.82]` (kinh độ, vĩ độ) và mức zoom 11. Có thể đặt `VITE_MAP_STYLE_URL=https://tiles.openfreemap.org/styles/liberty` trong file môi trường frontend; đây cũng là giá trị dự phòng nếu biến trống. Không cần API key hoặc Map ID. Giữ hiển thị nguồn bản đồ do style cung cấp. Cần khởi động lại Vite sau khi đổi biến môi trường.
 
-Yêu cầu Node.js 22.12 trở lên thuộc nhánh 22 hoặc Node.js 24, npm và Docker Desktop. Docker chỉ chạy MySQL và Redis; API và frontend chạy trên Windows. Sao chép `.env.example` thành `.env`, đổi các mật khẩu và đặt `JWT_SECRET` tối thiểu 32 ký tự. `.env` được Git bỏ qua. Trên máy đã được khởi tạo, file này đã có mật khẩu ngẫu nhiên; thông tin đăng nhập Admin nằm ở `ADMIN_PHONE` và `ADMIN_PASSWORD` trong đó.
+## Khởi chạy môi trường đã cấu hình
 
-```powershell
-npm.cmd install
-docker compose up -d --wait
-cd AdSp_Backend
-..\node_modules\.bin\prisma.cmd migrate deploy --config prisma7.config.ts
-..\node_modules\.bin\prisma.cmd generate --config prisma7.config.ts
-cd ..
-npm.cmd run admin:bootstrap --workspace=@adspbooking/api
-npm.cmd run dev:api
-```
-
-Mở terminal khác để chạy giao diện:
+Từ thư mục `project`, bật Docker Desktop rồi chạy:
 
 ```powershell
-npm.cmd run dev:web
+docker compose up -d
+npm run dev:api
 ```
 
-Frontend ở `http://localhost:5173`, API ở `http://localhost:3000/api`. Nếu dùng host khác, cập nhật `FRONTEND_ORIGINS` và `AdSp_Frontend/.env` theo `AdSp_Frontend/.env.example`.
+Mở terminal thứ hai, cũng tại `project`:
 
-Kiểm tra `http://localhost:3000/api/health` để xác nhận MySQL và Redis. Migration trong `AdSp_Backend/prisma/migrations` là baseline chạy được trên database mới; các bản SQL cũ chỉ lưu tham khảo tại `docs/archive/legacy-migrations` và không được Compose chạy. Không dùng `docker compose down -v` nếu muốn giữ dữ liệu.
+```powershell
+npm run dev:web
+```
 
-## Tài khoản khách và đặt sân
+- Frontend: http://localhost:5173/venues
+- API health: http://localhost:3000/api/health
+- MySQL trong Docker: `127.0.0.1:3307`.
+- Redis trong Docker: `127.0.0.1:6379`.
 
-Đăng ký thường nhập họ tên, số điện thoại, ngày sinh, email, mật khẩu và địa chỉ tỉnh/thành → xã/phường → số nhà/đường. API gửi mã xác minh email gồm sáu chữ số, có hạn năm phút; chỉ sau khi nhập đúng mã mới tạo tài khoản. Danh mục 34 tỉnh/thành và 3.321 xã/phường được lấy từ [Open Admin Data](https://github.com/open-admin-data/vietnam-administrative-divisions), đóng gói tại backend để sử dụng ổn định; chạy `node AdSp_Backend/scripts/update-divisions.mjs` khi cần cập nhật danh mục từ nguồn. Backend cung cấp `/api/locations/provinces` và `/api/locations/provinces/:code/wards`.
+## Cài đặt lần đầu trên máy mới
 
-Trong máy phát triển, `EMAIL_MODE=development` trả mã thử nghiệm chỉ cho yêu cầu từ localhost và giao diện gắn nhãn rõ. Để gửi OTP thật bằng Gmail, đặt `EMAIL_MODE=smtp`, `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER` và `SMTP_FROM` bằng địa chỉ Gmail gửi mã, `SMTP_PASSWORD` bằng App Password của Gmail trong `.env`, rồi khởi động lại backend. Chỉ dùng App Password sau khi bật xác minh 2 bước; không dùng mật khẩu Gmail thường hoặc chia sẻ App Password qua chat. Ở chế độ SMTP, API không trả mã OTP. Nếu gặp “Cấu hình SMTP chưa đầy đủ”, kiểm tra đủ ba biến `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` và khởi động lại API. Không bật chế độ development khi triển khai production.
+1. Chạy `npm ci` tại thư mục `project`.
+2. Tạo `.env` từ `.env.example`, điền các mật khẩu cho môi trường riêng của bạn. Không ghi đè `.env` nếu máy đã cấu hình.
+3. Tạo `ReactJS/.env.local` từ `ReactJS/.env.example`; mặc định `VITE_API_URL=/api` qua Vite proxy. Tạo riêng `OTP_SECRET` và `SESSION_SECRET` theo hướng dẫn xác thực bên dưới.
+4. Chạy lần lượt:
 
-Đăng nhập Google cần tạo **OAuth Client ID loại Web application** trong Google Cloud, thêm `http://localhost:5173` vào Authorized JavaScript origins, rồi đặt `GOOGLE_CLIENT_ID` trong `.env`. Google cấp tên và email đã xác minh; khách được yêu cầu bổ sung số điện thoại, ngày sinh và địa chỉ trước khi vào chức năng nghiệp vụ. Tài khoản cũ, kể cả Admin và nhân viên, cũng phải hoàn thiện hồ sơ; người chưa có email xác minh email bằng OTP trên trang hồ sơ. Backend phải kết nối HTTPS được tới máy chủ khóa công khai của Google để xác minh ID token. Nếu đã chọn tài khoản nhưng thấy “Google credential không hợp lệ”, kiểm tra kết nối ra `https://www.googleapis.com/oauth2/v1/certs` từ tiến trình backend. Đường dẫn cấu hình: [Google Identity Services](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid).
+```powershell
+docker compose up -d
+docker compose ps
+npm run db:generate
+npm run db:migrate
+npm run db:seed
+```
 
-Khách có thể xem lịch 30 phút, chọn nhanh buổi 30/60 phút hoặc tăng thêm từng 30 phút. API tính giá từng block và giữ chỗ tối đa 10 phút trong MySQL. Trang **Đơn của tôi** hiển thị và cho hủy giữ chỗ. Thanh toán sandbox, vé, check-in và báo cáo tài chính vẫn là các đợt tiếp theo; đơn giữ chỗ hiện chưa thể xác nhận bằng thanh toán.
+Chờ MySQL/Redis healthy trước khi chạy các lệnh database. Seed tạo 2 cụm sân và 7 sân mẫu cùng bảng giá, bổ sung 4 tài khoản demo bên dưới; không tạo đơn đặt. Mật khẩu khởi tạo Docker chỉ áp dụng cho volume MySQL mới; sửa `.env` không tự đổi mật khẩu của database đã có.
 
-Đã có đăng ký và duyệt cơ sở, cấu hình công khai, phân công nhân viên, dashboard xem lịch/đơn/liên hệ khách theo cơ sở. Quy tắc đầy đủ nằm trong [SRS](docs/SRS_AdSpBookingNew.md).
+Sau đó mở hai terminal chạy frontend/backend như phần trên.
 
-Kiểm tra tích hợp trên MySQL/Redis đang chạy bằng `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/smoke-customer.ps1`. Script tạo tài khoản, cơ sở, sân và đơn thử trong database cục bộ, rồi ẩn cơ sở thử. Script cần `EMAIL_MODE=development` và Admin trong `.env` đã hoàn thiện hồ sơ; không chạy khi đang dùng SMTP thật. Chạy nhiều lần trong một giờ có thể chạm giới hạn OTP. `node scripts/cleanup-smoke.mjs` ẩn các cơ sở thử còn sót và kết thúc các đơn giữ chỗ thử chưa đóng. `node scripts/publish-demo.mjs` chuyển một cơ sở thử đã cấu hình thành cơ sở minh họa công khai để thử giao diện đặt lịch. Các script này chỉ chạy với MySQL cục bộ ở chế độ phát triển.
+## Các trang và API hiện có
 
-`node scripts/smoke-profile-completion.mjs` tạo tài khoản khách/Admin thử, kiểm tra hồ sơ thiếu bị chặn vào API nghiệp vụ, địa chỉ sai bị từ chối, hồ sơ hợp lệ được lưu trên MySQL và mở quyền sử dụng. Script tự xóa tài khoản thử; chạy được cả khi `.env` dùng SMTP. `node scripts/audit-database.mjs` chỉ đọc, thống kê 33 bảng và các dữ liệu cần rà soát; kết quả đối chiếu SRS nằm trong [báo cáo database](docs/database-audit-2026-11-04.md). Đăng nhập Google thực tế cần Client ID và một tài khoản Google hợp lệ để thử từ đầu đến cuối.
+| Trang | Nội dung | API |
+|---|---|---|
+| `/venues?q=...&page=1` | Danh sách, tìm tên/địa chỉ, 6 kết quả/trang | `GET /api/venues` |
+| `/venues/map?q=...&bbox=...&selected=...` | Bản đồ, ghim và thông tin cụm sân | `GET /api/venues/map?q=...&bbox=...` |
+| `/venues/:id` | Cụm sân và sân con | `GET /api/venues/:id` |
+| Trong trang chi tiết | Chọn sân/ngày, xem giá | `GET /api/courts/:id/prices?date=YYYY-MM-DD` |
+| `/venues/:id/booking?date=YYYY-MM-DD` | Lịch trực quan: chọn nhiều ô 30 phút ở nhiều sân trong cùng cụm | `GET /api/venues/:id/availability?date=YYYY-MM-DD` |
+| `/bookings` | Lịch sử đơn của tài khoản; liên kết Guest lưu trong phiên trình duyệt | `GET /api/me/bookings?page=1` cho tài khoản |
+| `/bookings/:id` | Chi tiết, đếm ngược và bỏ giữ chỗ | `GET /api/bookings/:id`, `POST /api/bookings/:id/release` |
 
-Trên Windows có Chrome, `node scripts/smoke-ui-profile.mjs` mở Chrome headless bằng tài khoản thử: kiểm tra biểu tượng tài khoản, các ô hồ sơ đã điền từ MySQL, bố cục desktop/390 px và chuyển hướng khi hồ sơ thiếu. Script lưu ảnh vào thư mục Temp và xóa tài khoản thử khi xong.
+Trang `/` chuyển sang `/venues`. Trạng thái “đang hoạt động” không có nghĩa là sân còn trống. Giá lấy từ backend; frontend chỉ định dạng tiền. Giờ hiện tại do backend quy định chung 06:00–23:00, block 30 phút, múi giờ Việt Nam. Dữ liệu demo có giá ngày cụ thể 07/11/2026 cho sân đầu tiên của mỗi cụm.
 
-Nếu các lần chạy script thử làm hết giới hạn OTP theo IP trên máy phát triển, `node scripts/reset-local-otp-limit.mjs` chỉ xóa bộ đếm của địa chỉ localhost. Không dùng script này trong môi trường triển khai.
+## Kiểm tra build và lint
+
+```powershell
+npm run build:web
+npm run build:api
+npm run lint --workspace=@adspbooking/web
+npm run lint --workspace=@adspbooking/api
+npm run test:bookings
+npm run test:payments
+npm run test:maps
+```
+
+Đã kiểm tra luồng trình duyệt máy tính ở 1280/1440 px: API thật, tìm kiếm và quay lại, mở trực tiếp/tải lại chi tiết, đổi sân/ngày và giá ngày cụ thể. Lỗi kết nối/thử lại, phân trang nhiều trang, lỗi/thiếu giá, cụm không có sân và phản hồi muộn được kiểm tra bằng dữ liệu mô phỏng trong trình duyệt, không sửa MySQL.
+
+## Bản đồ cụm sân
+
+Chọn **Xem bản đồ** trên trang danh sách, hoặc mở `/venues/map`. Guest và khách đăng nhập đều xem được. Cột trái tìm theo tên/địa chỉ; cột phải hiển thị bản đồ nền OpenFreeMap. Ghim lấy `kinhDo`, `viDo` từ bảng `cum_san` qua API NestJS, không lấy danh sách sân từ nhà cung cấp bản đồ. Cụm chưa có tọa độ vẫn ở danh sách thường nhưng không có ghim. Dữ liệu seed là địa điểm mẫu.
+
+Chọn ghim hoặc cụm trong danh sách để mở popup có tên, địa chỉ, số sân, trạng thái hoạt động và giờ mở cửa. **Xem chi tiết** và **Đặt sân** mở các trang hiện có; khi quay lại bằng liên kết trong ứng dụng hoặc lịch sử trình duyệt, giữ từ khóa, bộ lọc vùng và cụm đang chọn. Trạng thái hoạt động không phải lịch còn trống. Các liên kết của danh sách vẫn dùng được nếu bản đồ nền lỗi hoặc WebGL không khả dụng.
+
+API `GET /api/venues/map` không phân trang theo danh sách sáu mục. `bbox=west,south,east,north` dùng độ thập phân; phía server kiểm tra giới hạn và thứ tự, trả tối đa 200 cụm với `total`, `limit`, `truncated`. Chỉ trả các cặp tọa độ nằm trong vùng biểu diễn Mercator (vĩ độ khoảng ±85.0511°). Khi kéo/zoom, nhấn **Tìm trong khu vực này** để gửi yêu cầu mới; không gọi API liên tục trong khi kéo. Nếu vượt giới hạn, thu hẹp vùng hoặc từ khóa.
+
+`npm run test:maps` kiểm tra MySQL/Redis thật với dữ liệu và tài khoản tạm: Guest/tài khoản, tọa độ 0, thiếu tọa độ, lọc tên/địa chỉ, biên vùng, tham số sai/lặp và giới hạn 200 độc lập với phân trang sáu mục. Chạy kiểm thử trình duyệt cho chọn ghim/danh sách, popup, tìm kiếm, không có kết quả, chi tiết/đặt sân/quay lại và thử lại khi API/bản đồ nền gián đoạn.
+
+## Đặt sân vãng lai và giữ chỗ
+
+Từ chi tiết cụm sân, chọn **Đặt lịch trực quan**. Lịch hiển thị các sân theo hàng và giờ theo cột. Nhấn ô trống để thêm vào giỏ; nhấn lại để bỏ riêng ô đó. Có thể chọn nhiều sân trong cùng cụm, các giờ không liền nhau và nhiều ngày. Chuyển ngày không xóa các ô đã chọn. Thanh dưới cùng hiển thị tổng giờ/tiền, danh sách ô và nút **Tiếp theo**. Có điều chỉnh độ rộng cột; không có chức năng sự kiện.
+
+Chọn **Tiếp theo** để backend kiểm tra toàn bộ giỏ và tính tiền, sau đó nhập thông tin liên hệ và chọn **Giữ chỗ 10 phút**. Chọn ô chỉ tạo giỏ tạm trên giao diện, chưa chiếm lịch của người khác. Giỏ tối đa 200 ô; mỗi ô dài 30 phút, trong 06:00–23:00 giờ Việt Nam. Thiếu giá, sân ngừng hoạt động, giờ đã bắt đầu, ô lặp hoặc sân khác cụm đều bị từ chối.
+
+Backend lưu từng ô cùng giá tại thời điểm đặt, dùng Decimal để tính tiền. Khi giá thay đổi sau lúc xem tiền, khách phải kiểm tra lại trước khi giữ. Mỗi lần tạo đơn khóa các hàng sân theo thứ tự mã sân trong transaction MySQL, kiểm tra từng ô rồi mới ghi toàn bộ đơn. Chỉ một ô xung đột cũng từ chối cả giỏ; các khoảng không được chọn vẫn còn trống.
+
+Đơn mới có trạng thái `PENDING_PAYMENT`, hạn giữ 600 giây. Tải lại trang hoặc gửi lại cùng yêu cầu không kéo dài hạn và không tạo thêm đơn. Backend cập nhật đơn hết hạn mỗi 15 giây; truy vấn lịch luôn xét hạn thực tế nên ô hết hạn có thể đặt lại ngay cả khi tác vụ cập nhật chưa chạy. Redis lưu metadata giữ chỗ có TTL; MySQL lưu dữ liệu và hạn chính thức. Mốc thời gian đơn do backend ghi là UTC, giao diện hiển thị theo Việt Nam.
+
+Khách đăng nhập xem đơn trong `/bookings`; Guest được cấp liên kết bí mật dạng `/bookings/:id#access=...`. Token được gửi trong header khi đọc đơn, chỉ mã băm được lưu trong MySQL. Liên kết gần đây lưu trong sessionStorage của trình duyệt; cần sao chép liên kết nếu muốn mở lại sau khi đóng phiên. Chỉ chủ tài khoản hoặc người có liên kết Guest hợp lệ mới xem, thanh toán hoặc bỏ giữ chỗ được; biết mã đơn không đủ quyền. Khi bỏ giữ chỗ, toàn bộ ô được giải phóng và đơn chuyển `RELEASED`. Khi đã bắt đầu thanh toán và đang chờ kết quả, backend tạm chặn bỏ giữ chỗ; thời hạn giữ ban đầu vẫn được giữ nguyên. Chưa có hoàn tiền hoặc hủy đơn đã thanh toán.
+
+API mới dùng cùng session/CSRF của chức năng xác thực:
+
+- `GET /api/courts/:id/availability?date=YYYY-MM-DD`: lịch một sân.
+- `GET /api/venues/:id/availability?date=YYYY-MM-DD`: lịch toàn cụm; không trả thông tin người đặt.
+- `POST /api/bookings/quote`: nhận `{slots: [{courtId, date, from}, ...]}`, trả tổng tiền, từng ô và `quoteHash`.
+- `POST /api/bookings`: cùng `slots`, thêm `contactName`, `contactPhone`, `contactEmail`, `quoteHash`, `requestKey` (UUID). Backend xác định tài khoản từ session. Cùng khóa/nội dung trả lại đơn cũ; đổi nội dung với khóa cũ bị từ chối.
+- `GET /api/bookings/:id`: chủ tài khoản hoặc Guest có header `X-Booking-Token`.
+- `POST /api/bookings/:id/release`: `{}` cho tài khoản, `{accessToken}` cho Guest.
+- `GET /api/me/bookings?page=1`: danh sách của tài khoản đang đăng nhập, 20 đơn/trang.
+
+Nếu mất phản hồi sau khi gửi giữ chỗ, mở `/bookings` và chọn **Kiểm tra yêu cầu giữ chỗ** để lấy lại kết quả với cùng khóa. Việc phục hồi dùng bản yêu cầu lưu trong sessionStorage, không tạo yêu cầu mới.
+
+`npm run test:bookings` build backend rồi chạy kiểm tra tích hợp với MySQL/Redis thật. Bài kiểm tra tự tạo cụm sân, tài khoản và đơn tạm, dùng namespace Redis riêng rồi dọn dữ liệu của mình; không gửi email hoặc gọi cổng thanh toán. Có kiểm tra đặt đồng thời, gửi lặp, quyền Guest/tài khoản, đổi giá, hết hạn, mất metadata Redis và giỏ nhiều sân có khoảng trống.
+
+## Cấu hình VNPay Sandbox
+
+Đã áp dụng migration `20261105131608_vnpay_sandbox` và sinh Prisma Client cho bảng thanh toán. Backend nạp cấu hình `vnpay` qua NestJS Config. `PaymentsModule` tạo URL, nhận IPN, xử lý Return URL và đối chiếu QueryDr; React hiển thị thanh toán trong chi tiết đơn và trang `/payments/result`.
+
+Các biến trong `.env` tại thư mục `project`:
+
+```dotenv
+VNPAY_ENABLED=false
+VNPAY_TMN_CODE=
+VNPAY_HASH_SECRET=
+VNPAY_PAYMENT_URL=https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
+VNPAY_QUERY_URL=https://sandbox.vnpayment.vn/merchant_webapi/api/transaction
+VNPAY_RETURN_URL=
+VNPAY_IPN_URL=
+PAYMENT_RESULT_URL=http://localhost:5173/payments/result
+```
+
+Đăng ký Merchant môi trường test tại [VNPay Sandbox](https://sandbox.vnpayment.vn/devreg) để nhận `vnp_TmnCode` và `vnp_HashSecret`, rồi điền vào `VNPAY_TMN_CODE` và `VNPAY_HASH_SECRET`. Khóa do VNPay cấp, không tự tạo. Giữ thông tin thật trong `.env` được Git bỏ qua; `.env.example` để trống khóa. Frontend tiếp tục dùng `VITE_API_URL=/api`; khóa VNPay chỉ nằm ở backend.
+
+Mặc định `VNPAY_ENABLED=false`, nên chưa điền khóa và callback vẫn khởi động backend được. Khi bật `true`, backend kiểm tra đủ thông tin, các endpoint đúng môi trường Sandbox, callback HTTPS với đúng đường dẫn và trang kết quả thuộc `FRONTEND_ORIGINS`. Cấu hình dùng API 2.1.0, VND, tiếng Việt và múi giờ `Asia/Ho_Chi_Minh`. Không ghi khóa bí mật vào log hoặc trả cấu hình chứa khóa qua API. Hạn thanh toán lấy từ hạn giữ chỗ hiện có của đơn, không bắt đầu lại 10 phút.
+
+### Luồng và API thanh toán
+
+Trong đơn `PENDING_PAYMENT` còn hạn, chọn **Thanh toán VNPay Sandbox**. Backend lấy số tiền đã chốt trong MySQL, tạo mã tham chiếu riêng cho mỗi lần thử, ký URL bằng HMAC-SHA512 và chuyển khách sang cổng. Các yêu cầu đồng thời hoặc gửi lại sẽ dùng lại lần thanh toán đang chờ, không tạo thêm phiên thanh toán. Một đơn tối đa 10 lần thử; chỉ được thử lại sau kết quả thất bại/hủy rõ ràng và khi đơn còn hiệu lực.
+
+Nếu rời trang VNPay khi chưa thanh toán rồi mở lại đơn, chọn **Tiếp tục thanh toán** để mở đúng URL đã lưu của giao dịch đang chờ. Backend kiểm tra lại quyền Guest/tài khoản, trạng thái đơn, sân và thời hạn trước khi trả URL; không tạo mã tham chiếu mới hoặc thay đổi hạn giữ chỗ/hạn thanh toán. Hành vi này vẫn đúng khi mở bằng phiên truy cập mới hoặc trình duyệt còn lưu mã yêu cầu của một lần thử cũ. Hết hạn hoặc đã xác nhận thanh toán thì không được tiếp tục. Nếu đã thanh toán tại cổng nhưng đơn chưa cập nhật, dùng **Tôi đã thanh toán — kiểm tra kết quả**; lỗi QueryDr không phải kết luận giao dịch thất bại.
+
+| API | Quyền và tác dụng |
+|---|---|
+| `POST /api/bookings/:id/payments` | Chủ tài khoản hoặc Guest; `{provider: "VNPAY", requestKey: UUID, accessToken?: string}` |
+| `POST /api/bookings/:id/payments/refresh` | Cùng quyền của đơn; `{accessToken?: string}`; kiểm tra lại với QueryDr |
+| `POST /api/payments/vnpay/recover` | `{returnToken}`; khôi phục ngữ cảnh quay về, đơn tài khoản vẫn yêu cầu đúng phiên đăng nhập |
+| `GET /api/payments/vnpay/result/:reference` | Cùng quyền của đơn; Guest gửi `X-Booking-Token`; mã tham chiếu không thay thế quyền truy cập |
+| `GET /api/payments/vnpay/ipn` | Callback công khai, xác minh chữ ký và dữ liệu VNPay trước khi cập nhật |
+| `GET /api/payments/vnpay/return` | Xác minh thông tin rồi chuyển trình duyệt về frontend; không cập nhật trạng thái thanh toán/đơn |
+
+POST dùng session/CSRF như các chức năng hiện có. Callback GET của VNPay không yêu cầu phiên đăng nhập của khách, nhưng bắt buộc kiểm tra chữ ký, merchant, số tiền, mã tham chiếu và kết quả giao dịch. Backend phản hồi IPN sau khi transaction MySQL hoàn tất; thông báo lặp không tạo thanh toán hoặc xác nhận trùng. Các thao tác thanh toán, hết hạn và bỏ giữ chỗ khóa hàng sân theo cùng thứ tự, sau đó khóa đơn. Số tiền gửi sang cổng nhân 100 bằng Decimal; số tiền trong database vẫn theo VND.
+
+Chỉ kết quả thành công đã xác thực qua IPN/QueryDr mới có thể chuyển đơn sang `CONFIRMED`. Nếu đơn đã hết hạn/được giải phóng, khung giờ đã bắt đầu hoặc có xung đột, giao dịch thành công vẫn được lưu `SUCCEEDED + NEEDS_REVIEW`, không tự phục hồi đơn hay lấy sân của người khác. Kết quả nghi ngờ/chưa kết luận cũng được đánh dấu cần kiểm tra và chặn trả tiền thêm. Không triển khai hoàn tiền.
+
+Trước khi chuyển trang, trình duyệt lưu ngữ cảnh do backend mã hóa AES-GCM, tối đa 24 giờ, trong sessionStorage/localStorage. Ngữ cảnh gắn với đúng lần thanh toán và cho phép Guest mở lại liên kết đơn sau khi quay về, kể cả tab mới trong cùng trình duyệt/origin. Không đưa Guest token vào URL thanh toán, nội dung đơn gửi VNPay hoặc query của trang kết quả. Đổi trình duyệt/origin hoặc xóa bộ nhớ thì Guest cần dùng liên kết đơn đã sao chép; đơn của tài khoản cần đăng nhập lại đúng tài khoản.
+
+Backend đối chiếu các lần thanh toán đang chờ/hết hạn trong 24 giờ gần nhất theo từng lô mỗi phút; mỗi lần thanh toán được truy vấn tối đa một lần/phút trên mỗi tiến trình. Nút **Kiểm tra kết quả thanh toán** dùng cùng cơ chế. Lỗi mạng, lỗi QueryDr hoặc phản hồi không xác thực không được coi là thanh toán thất bại. Giao diện tiếp tục lấy trạng thái từ backend.
+
+`npm run test:payments` build backend rồi chạy kiểm tra tích hợp với MySQL/Redis thật và khóa merchant giả, không gửi giao dịch tới VNPay hay email thật. Bao gồm Guest/tài khoản, CSRF/phân quyền, nhiều sân, số tiền từ server, yêu cầu đồng thời, IPN lặp/sai chữ ký/sai số tiền, Return không xác nhận đơn, khôi phục Guest, thử lại sau thất bại/hủy, hết hạn, thành công về muộn, chống ghi nhận trùng mã cổng và QueryDr. Cần thử thêm thẻ test tại [trang demo chính thức](https://sandbox.vnpayment.vn/apis/vnpay-demo/) để xác nhận việc gửi IPN của merchant đã cấu hình.
+
+Kết quả kiểm tra trên môi trường phát triển ngày 05/11/2026: VNPay Sandbox đã gửi IPN hợp lệ qua ngrok; đơn Guest và đơn của tài khoản đều chuyển `CONFIRMED`, giao dịch `SUCCEEDED / APPLIED`, backend phản hồi `RspCode=00`. Phát lại dữ liệu đã được cổng ký sau khi đơn hết hạn cũng đã được kiểm tra: giao dịch ghi nhận thành công/cần kiểm tra, đơn không được phục hồi. API QueryDr thực tế vẫn trả `99 / Unexpected error` tại thời điểm kiểm tra; chưa xác định được nguyên nhân phía cổng hoặc yêu cầu kết nối cụ thể của merchant. Luồng QueryDr đã được kiểm tra tự động với phản hồi mô phỏng có chữ ký, nhưng chưa xác minh thành công với endpoint sandbox thật. Cần đối chiếu điểm này với VNPay trước khi dựa vào QueryDr làm phương án thay thế IPN. Backend giữ nguyên trạng thái đã biết khi QueryDr lỗi, không kết luận thất bại và không xác nhận đơn từ Return URL.
+
+### Việc cần kiểm tra lại trước khi hoàn thiện dự án
+
+- [ ] **VNPay QueryDr mã `99 / Unexpected error` — chưa xử lý xong, tạm hoãn theo thống nhất ngày 05/11/2026.** Kiểm tra lại ở giai đoạn kiểm thử tổng thể trước khi chốt/bàn giao dự án. Đây là lỗi yêu cầu truy vấn, không phải bằng chứng giao dịch thanh toán thất bại; chưa xác định nguyên nhân nên chưa thể quy lỗi hoàn toàn cho VNPay.
+- [ ] Dùng một giao dịch Sandbox thành công để đối chiếu mã tham chiếu, thời gian tạo, merchant, endpoint và chữ ký. Có thể chạy công cụ chỉ đọc `node test/querydr.sandbox.mjs --booking=ID_DON_SANDBOX` trong thư mục `NestJS` sau khi build backend; thay `ID_DON_SANDBOX` bằng mã đơn có giao dịch thành công. Công cụ nạp cấu hình cục bộ, không ghi khóa bí mật vào log và không cập nhật database.
+- [ ] Kiểm tra tình huống khách đã thanh toán nhưng IPN không đến/chậm: QueryDr cần trả kết quả có chữ ký hợp lệ, đúng số tiền và đúng giao dịch trước khi xác nhận đơn. Nếu vẫn trả `99`, chuẩn bị thông tin yêu cầu đã loại bỏ khóa bí mật để nhờ VNPay đối chiếu log. Không coi kiểm thử mô phỏng là xác nhận QueryDr thật đã hoạt động.
+
+Trong thời gian chờ kiểm tra lại, tiếp tục dùng IPN đã xác thực cho luồng xác nhận chính; giữ nguyên hạn giữ chỗ khi tiếp tục bằng URL cũ. Lỗi QueryDr không tạo giao dịch mới, không tự xác nhận đơn và không kết luận khách chưa thanh toán.
+
+### Ngrok cho callback trên máy cá nhân
+
+Cài ngrok trên Windows nếu chưa có:
+
+```powershell
+winget install ngrok -s msstore
+```
+
+Mở terminal mới sau khi cài, lấy authtoken từ [ngrok Dashboard](https://dashboard.ngrok.com), rồi chạy trên máy của bạn:
+
+```powershell
+ngrok version
+ngrok config add-authtoken "YOUR_NGROK_AUTHTOKEN"
+```
+
+Chạy backend/frontend như hướng dẫn đầu README. Trong terminal riêng, mở đường dẫn HTTPS cho backend cổng 3000:
+
+```powershell
+ngrok http 3000
+```
+
+Thay tên miền ngrok thực tế vào các biến dưới đây. Website vẫn mở bằng `http://localhost:5173` và dùng proxy API hiện tại:
+
+```dotenv
+VNPAY_RETURN_URL=https://YOUR_DOMAIN/api/payments/vnpay/return
+VNPAY_IPN_URL=https://YOUR_DOMAIN/api/payments/vnpay/ipn
+```
+
+Cần cung cấp/cập nhật IPN URL với VNPay theo [hướng dẫn tích hợp](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html) và email thông tin Merchant. Trang SIT là `https://sandbox.vnpayment.vn/vnpaygw-sit-testing/user/login`, dùng tài khoản Merchant của bạn. Chỉ điền `VNPAY_IPN_URL` trong `.env` không tự đăng ký URL với VNPay. Khi tên miền ngrok thay đổi, cập nhật cả callback trong `.env` và cấu hình IPN của VNPay. Điền đủ thông tin, đổi `VNPAY_ENABLED=true` rồi khởi động lại backend khi thử tích hợp. Ngrok có thể hiển thị trang **Visit Site** khi trình duyệt quay về lần đầu.
+
+Tham khảo [cài ngrok trên Windows](https://ngrok.com/download/windows?tab=install). Không cần cài thêm thư viện npm cho VNPay; phần tích hợp dùng `node:crypto` và `fetch` của Node.js 22.
+
+## Đăng ký, đăng nhập và phân quyền
+
+| Trang | Chức năng |
+|---|---|
+| `/register` | Số điện thoại Việt Nam, email, họ tên, mật khẩu và nhập lại mật khẩu; tạo tài khoản sau khi xác thực OTP email |
+| `/login` | Hai tab số điện thoại/email và mật khẩu; đăng nhập Google |
+| `/verify-email` | Nhập OTP, đếm thời gian còn lại, gửi lại mã |
+| `/forgot-password` | Yêu cầu OTP đặt lại mật khẩu qua email |
+| `/reset-password` | Đặt mật khẩu mới sau bước OTP |
+| `/account` | Xem thông tin tài khoản đang đăng nhập |
+| `/management` | ADMIN xem mọi cụm sân; OWNER/STAFF chỉ xem các cụm được phân công |
+| `/management/venues/:id` | Chi tiết cụm sân trong phạm vi quản lý; hiện chưa có sửa/xóa sân |
+| `/admin/users` | ADMIN tìm tài khoản, cấp vai trò và phân công cụm sân |
+
+Mật khẩu dài 12–128 ký tự, băm bằng Argon2id. Số điện thoại được chuẩn hóa về dạng `0xxxxxxxxx`; email chuyển về chữ thường. Đăng ký thông thường bắt buộc cả số điện thoại và email. Tài khoản mới luôn là CUSTOMER. Tài khoản Google mới có thể chưa có số điện thoại hoặc mật khẩu; nếu muốn dùng mật khẩu, người dùng có thể thực hiện quên mật khẩu bằng email đã xác thực.
+
+OTP mặc định có 6 chữ số, hết hạn sau 5 phút, chờ 60 giây trước khi gửi lại và tối đa 5 lần nhập sai cho mỗi mã. OTP, yêu cầu xác thực và phiên đăng nhập nằm trong Redis; chỉ mã băm OTP được lưu. OTP và vé đặt lại mật khẩu ràng buộc với phiên trình duyệt, nên cần hoàn tất trên cùng trình duyệt và địa chỉ truy cập. Gửi lại OTP làm vô hiệu mã trước đó. Có giới hạn tần suất gửi mã và đăng nhập.
+
+Session nằm trong Redis, cookie HttpOnly/SameSite=Lax, thời hạn đăng nhập mặc định 24 giờ. Đăng xuất hủy phiên cũ. Đổi mật khẩu hoặc quyền/phân công tăng phiên bản xác thực; phiên cũ bị từ chối ở lần kiểm tra tiếp theo. API kiểm tra quyền và phạm vi cụm sân ở backend. Không thể hạ quyền ADMIN cuối cùng qua API.
+
+Google ID token được backend xác minh chữ ký, audience, email đã xác thực và nonce dùng một lần. Khi email đã có tài khoản, cần OTP trước khi liên kết Google để giữ nguyên tài khoản, mật khẩu và vai trò. Email Google không thuộc Gmail/Workspace cũng cần thêm OTP.
+
+### SMTP và Google
+
+Điền các biến trong `.env` local: `EMAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `GOOGLE_CLIENT_ID`, `OTP_SECRET`, `SESSION_SECRET`. Gmail thường dùng `smtp.gmail.com`, cổng 465, `SMTP_SECURE=true` và App Password. Cổng 587 dùng `SMTP_SECURE=false` để kết nối STARTTLS. Không đưa App Password vào Git.
+
+Sinh hai bí mật riêng, chạy lệnh sau hai lần rồi điền mỗi kết quả vào một biến:
+
+```powershell
+node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Trong `ReactJS/.env.local`, đặt `VITE_GOOGLE_CLIENT_ID` giống `GOOGLE_CLIENT_ID`. Google OAuth client loại Web application cần khai báo Authorized JavaScript origins đúng địa chỉ sử dụng, ví dụ `http://localhost:5173` và `http://127.0.0.1:5173`. Dùng thống nhất một địa chỉ khi thực hiện OTP; cookie của localhost và 127.0.0.1 tách biệt. Thay `.env` cần khởi động lại tiến trình tương ứng.
+
+### Tài khoản demo trong seed
+
+Chạy `npm run db:seed` tại thư mục `project` để bổ sung các tài khoản còn thiếu:
+
+| Email đăng nhập | Vai trò | Phạm vi quản lý ban đầu |
+|---|---|---|
+| `admin@gmail.com` | ADMIN | Toàn hệ thống |
+| `owner@gmail.com` | OWNER | AdSp Linh Trung |
+| `staff@gmail.com` | STAFF | AdSp Linh Trung |
+| `customer@gmail.com` | CUSTOMER | Không có quyền quản lý |
+
+Mật khẩu chung ban đầu: `123456789abc`. Mật khẩu lưu trong MySQL bằng Argon2id. Đây là tài khoản demo cục bộ, được đánh dấu đã xác thực email để đăng nhập trực tiếp; seed không gửi email. Dùng tab Email tại `/login`. Các tài khoản này chưa có số điện thoại hoặc liên kết Google; để thử OTP, đăng nhập số điện thoại và Google, hãy đăng ký/liên kết bằng email và số điện thoại của bạn.
+
+Chạy lại seed không tạo trùng tài khoản, không khôi phục mật khẩu, vai trò hoặc phân công đã được thay đổi. Nếu email đã tồn tại trước lần seed đầu tiên, tài khoản đó cũng được giữ nguyên.
+
+### Cấp ADMIN cho tài khoản riêng
+
+Đăng ký và xác thực email trên website trước. Sau đó, tại thư mục `project`, chạy lệnh cục bộ sau với email của tài khoản đó:
+
+```powershell
+npm run auth:admin -- --email=your-email@example.com
+```
+
+Lệnh build backend rồi cấp ADMIN cho tài khoản đã tồn tại và xác thực; không tạo tài khoản hoặc mật khẩu mặc định. Đăng nhập lại rồi vào `/admin/users` để phân quyền STAFF/OWNER và chọn cụm sân cho các tài khoản khác đã đăng ký.
+
+### API xác thực
+
+`GET /api/auth/session` trả về người dùng hiện tại (hoặc null), CSRF token và trạng thái cấu hình Google. `GET /api/auth/me` có cùng cấu trúc phản hồi. Trước POST/PATCH, client lấy session, giữ cookie và gửi JSON với `X-CSRF-Token`; Origin phải thuộc `FRONTEND_ORIGINS`. Frontend đã xử lý các bước này, không lưu session token vào localStorage.
+
+- `POST /api/auth/register`: `{name, email, phone, password, confirmPassword}`.
+- `POST /api/auth/login`: `{method: "email" | "phone", identifier, password}`.
+- `POST /api/auth/logout`: `{}`.
+- `POST /api/auth/forgot-password`: `{email}`; cùng thông báo cho email có/không có tài khoản.
+- `POST /api/auth/otp/resend`: `{challengeId}`.
+- `POST /api/auth/otp/verify`: `{challengeId, code}`.
+- `POST /api/auth/reset-password`: `{resetToken, password, confirmPassword}`.
+- `GET /api/auth/google/challenge`, sau đó `POST /api/auth/google`: `{credential, nonce}`.
+- `GET /api/management/venues`, `GET /api/management/venues/:id`: STAFF/OWNER/ADMIN.
+- `GET /api/admin/users?q=&page=1&pageSize=10`: ADMIN.
+- `PATCH /api/admin/users/:id/access`: `{role, venueIds}`; ADMIN. CUSTOMER/ADMIN dùng danh sách cụm rỗng.
+
+### Kiểm tra thủ công
+
+1. Mở `/register`, nhập đủ thông tin, kiểm tra email và xác thực OTP; thử mã sai, gửi lại và email trùng.
+2. Đăng nhập bằng email, đăng xuất, rồi đăng nhập bằng số điện thoại; tải lại trang để kiểm tra giữ phiên.
+3. Thử quên mật khẩu và OTP; kiểm tra mật khẩu/phiên cũ không còn dùng được.
+4. Đăng nhập Google thật; trường hợp trùng email cần xác nhận OTP để liên kết.
+5. CUSTOMER không truy cập được khu vực quản lý; STAFF/OWNER chỉ thấy cụm được phân công; ADMIN cấp quyền tại `/admin/users`.
+
+Kiểm tra tự động trong lúc triển khai dùng MySQL/Redis thật với tài khoản tạm và email/Google identity mô phỏng; không gửi thư thật. Cần kiểm tra nhận OTP trong hộp thư và popup Google bằng tài khoản thật trên môi trường của bạn.
+
+Khi triển khai frontend lên hosting riêng, cấu hình SPA fallback về `index.html` để tải trực tiếp `/venues/:id` hoạt động và reverse proxy `/api` về backend. Vite proxy chỉ chạy khi phát triển. Đổi `VITE_API_URL` cần khởi động lại Vite khi phát triển hoặc build lại frontend khi triển khai; không đặt bí mật trong biến `VITE_`.

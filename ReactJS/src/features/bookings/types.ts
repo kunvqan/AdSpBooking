@@ -1,0 +1,150 @@
+export type SlotState =
+  'AVAILABLE' | 'HELD' | 'BOOKED' | 'UNAVAILABLE' | 'PAST' | 'NO_PRICE'
+export type BookingStatus =
+  'PENDING_PAYMENT' | 'CONFIRMED' | 'EXPIRED' | 'RELEASED' | 'CANCELLED'
+export const bookingStatusNames: Record<BookingStatus, string> = {
+  PENDING_PAYMENT: 'Chờ thanh toán',
+  CONFIRMED: 'Đã xác nhận',
+  EXPIRED: 'Hết hạn giữ chỗ',
+  RELEASED: 'Đã bỏ giữ chỗ',
+  CANCELLED: 'Đã hủy',
+}
+export const slotStateNames: Record<SlotState, string> = {
+  AVAILABLE: 'Còn trống',
+  HELD: 'Đang giữ chỗ',
+  BOOKED: 'Đã đặt',
+  UNAVAILABLE: 'Không phục vụ',
+  PAST: 'Đã qua',
+  NO_PRICE: 'Chưa có giá',
+}
+export type Availability = {
+  courtId: number
+  date: string
+  courtStatus: string
+  serverNow: string
+  receivedAt: number
+  slots: {
+    from: string
+    to: string
+    state: SlotState
+    hourlyRate: string | null
+    amount: string | null
+  }[]
+}
+export type SelectedSlot = { courtId: number; date: string; from: string }
+export type Selection = { slots: SelectedSlot[] }
+export type BookingQuote = Selection & {
+  venueId: number
+  venueName: string
+  courtCount: number
+  totalMinutes: number
+  total: string
+  quoteHash: string
+  holdSeconds: number
+  blocks: {
+    courtId: number
+    courtName: string
+    date: string
+    from: string
+    to: string
+    hourlyRate: string
+    amount: string
+  }[]
+}
+export type CreateBooking = Selection & {
+  contactName: string
+  contactPhone: string
+  contactEmail: string
+  quoteHash: string
+  requestKey: string
+}
+export type Booking = {
+  id: number
+  type: 'CASUAL' | 'RECURRING'
+  status: BookingStatus
+  total: string
+  isGuest: boolean
+  paymentEnabled: boolean
+  canPay: boolean
+  canRelease: boolean
+  payments: {
+    reference: string
+    provider: 'VNPAY'
+    status: 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED' | 'EXPIRED'
+    processingStatus:
+      'UNPROCESSED' | 'APPLIED' | 'NOT_APPLICABLE' | 'NEEDS_REVIEW'
+    amount: string
+    responseCode: string | null
+    gatewayStatus: string | null
+    gatewayTransaction: string | null
+    paidAt: string | null
+    expiresAt: string
+    createdAt: string
+    reviewReason: string | null
+  }[]
+  courtCount: number
+  totalMinutes: number
+  contact: { name: string; phone: string; email: string }
+  court: { id: number; name: string }
+  venue: { id: number; name: string; address: string }
+  startsAt: string
+  endsAt: string
+  holdExpiresAt: string
+  createdAt: string
+  serverNow: string
+  receivedAt: number
+  timeZone: string
+  guestAccessToken?: string
+  blocks: {
+    courtId: number
+    courtName: string
+    startsAt: string
+    endsAt: string
+    hourlyRate: string
+    discountRate: string
+    amount: string
+  }[]
+}
+export type BookingList = {
+  total: number
+  page: number
+  totalPages: number
+  items: Booking[]
+}
+export type VenueAvailability = {
+  venueId: number
+  date: string
+  serverNow: string
+  receivedAt: number
+  courts: {
+    id: number
+    name: string
+    status: string
+    slots: Availability['slots']
+  }[]
+}
+export const durationText = (minutes: number) =>
+  minutes < 60
+    ? `${minutes} phút`
+    : `${Math.floor(minutes / 60)}h${minutes % 60 ? String(minutes % 60).padStart(2, '0') : ''}`
+
+export const money = (value: string) =>
+  new Intl.NumberFormat('vi-VN', {
+    style: 'currency',
+    currency: 'VND',
+    maximumFractionDigits: 2,
+  }).format(Number(value))
+export const bookingDate = (value: string) =>
+  new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(new Date(value))
+export const bookingTime = (value: string) =>
+  new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(value))

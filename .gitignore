@@ -6,4 +6,4 @@
 .env.*
 !.env.example
 
-/AdSp_Backend/src/generated/prisma/
+/NestJS/src/generated/prisma/

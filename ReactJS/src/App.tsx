@@ -1,0 +1,96 @@
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router'
+import { PublicLayout } from './layouts/PublicLayout'
+import { VenuesPage } from './pages/VenuesPage'
+import { VenueDetailPage } from './pages/VenueDetailPage'
+import { NotFoundPage } from './pages/NotFoundPage'
+import { LoginPage } from './pages/LoginPage'
+import { RegisterPage } from './pages/RegisterPage'
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
+import { VerifyOtpPage } from './pages/VerifyOtpPage'
+import { ResetPasswordPage } from './pages/ResetPasswordPage'
+import { AccountPage } from './pages/AccountPage'
+import { ForbiddenPage } from './pages/ForbiddenPage'
+import { ManagementPage } from './pages/ManagementPage'
+import { AdminUsersPage } from './pages/AdminUsersPage'
+import { ProtectedRoute } from './features/auth/ProtectedRoute'
+import { BookingDetailPage } from './pages/BookingDetailPage'
+import { MyBookingsPage } from './pages/MyBookingsPage'
+import { BookingPage } from './pages/BookingPage'
+import { PaymentResultPage } from './pages/PaymentResultPage'
+import { lazy, Suspense } from 'react'
+import { LoadingState } from './components/RequestState'
+import './App.css'
+import './auth.css'
+import './booking.css'
+
+const VenuesMapPage = lazy(() => import('./pages/VenuesMapPage'))
+
+function VenueDetailRoute({ managed = false }: { managed?: boolean }) {
+  const { id = '' } = useParams()
+  return <VenueDetailPage key={`${managed}:${id}`} id={id} managed={managed} />
+}
+
+function BookingDetailRoute() {
+  const { id = '' } = useParams()
+  return /^[1-9]\d*$/.test(id) && Number(id) <= 2147483647 ? (
+    <BookingDetailPage key={id} id={Number(id)} />
+  ) : (
+    <NotFoundPage />
+  )
+}
+function VenueBookingRoute() {
+  const { id = '' } = useParams()
+  return /^[1-9]\d*$/.test(id) && Number(id) <= 2147483647 ? (
+    <BookingPage key={id} id={Number(id)} />
+  ) : (
+    <NotFoundPage />
+  )
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="login" element={<LoginPage />} />
+        <Route path="register" element={<RegisterPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="verify-email" element={<VerifyOtpPage />} />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
+        <Route element={<PublicLayout />}>
+          <Route index element={<Navigate to="/venues" replace />} />
+          <Route path="venues" element={<VenuesPage />} />
+          <Route
+            path="venues/map"
+            element={
+              <Suspense fallback={<LoadingState message="Đang mở bản đồ…" />}>
+                <VenuesMapPage />
+              </Suspense>
+            }
+          />
+          <Route path="venues/:id" element={<VenueDetailRoute />} />
+          <Route path="venues/:id/booking" element={<VenueBookingRoute />} />
+          <Route path="bookings" element={<MyBookingsPage />} />
+          <Route path="bookings/:id" element={<BookingDetailRoute />} />
+          <Route path="payments/result" element={<PaymentResultPage />} />
+          <Route path="forbidden" element={<ForbiddenPage />} />
+          <Route element={<ProtectedRoute />}>
+            <Route path="account" element={<AccountPage />} />
+          </Route>
+          <Route
+            element={<ProtectedRoute roles={['STAFF', 'OWNER', 'ADMIN']} />}
+          >
+            <Route path="management" element={<ManagementPage />} />
+            <Route
+              path="management/venues/:id"
+              element={<VenueDetailRoute managed />}
+            />
+          </Route>
+          <Route element={<ProtectedRoute roles={['ADMIN']} />}>
+            <Route path="admin/users" element={<AdminUsersPage />} />
+          </Route>
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  )
+}

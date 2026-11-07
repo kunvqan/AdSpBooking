@@ -6,7 +6,16 @@
     "dev:web": "npm run dev --workspace=@adspbooking/web",
     "build:web": "npm run build --workspace=@adspbooking/web",
     "dev:api": "npm run start:dev --workspace=@adspbooking/api",
-    "build:api": "npm run build --workspace=@adspbooking/api"
+    "build:api": "npm run build --workspace=@adspbooking/api",
+    "db:generate": "npm run db:generate --workspace=@adspbooking/api",
+    "db:migrate": "npm run db:migrate --workspace=@adspbooking/api",
+    "db:status": "npm run db:status --workspace=@adspbooking/api",
+    "db:seed": "npm run db:seed --workspace=@adspbooking/api",
+    "test:api": "npm run test --workspace=@adspbooking/api",
+    "test:bookings": "npm run test:bookings --workspace=@adspbooking/api",
+    "test:maps": "npm run test:maps --workspace=@adspbooking/api",
+    "test:payments": "npm run test:payments --workspace=@adspbooking/api",
+    "auth:admin": "npm run auth:admin --workspace=@adspbooking/api --"
   },
   "keywords": [],
   "author": "",
@@ -14,10 +23,10 @@
   "type": "commonjs",
   "private": true,
   "workspaces": [
-    "AdSp_Frontend",
-    "AdSp_Backend"
+    "ReactJS",
+    "NestJS"
   ],
   "engines": {
-    "node": "^22.12.0 || ^24.0.0"
+    "node": "^22.12.0"
   }
 }
