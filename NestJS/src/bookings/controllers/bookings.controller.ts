@@ -16,6 +16,7 @@ import { AuthGuard } from '../../auth/guards/auth.guards.js';
 import { AuthSessionService } from '../../auth/services/auth-session.service.js';
 import { AuthSecurityService } from '../../auth/services/auth-security.service.js';
 import { positiveInteger } from '../../venues/params.js';
+import { RequestCancellationDto } from '../dto/booking-cancellation.dto.js';
 import { BookingsService } from '../services/bookings.service.js';
 import {
   CreateBookingDto,
@@ -89,6 +90,19 @@ export class BookingsController {
       positiveInteger(id, 'Mã đơn'),
       await this.actor(req),
       dto.accessToken,
+    );
+  }
+  @Post('bookings/:id/cancellation')
+  @UseGuards(AuthGuard)
+  requestCancellation(
+    @Param('id') id: string,
+    @Body() dto: RequestCancellationDto,
+    @Req() req: Request,
+  ) {
+    return this.bookings.requestCancellation(
+      positiveInteger(id, 'Mã đơn'),
+      req.currentUser!.id,
+      dto.reason,
     );
   }
   @Get('me/bookings') @UseGuards(AuthGuard) mine(

@@ -10,6 +10,7 @@ import {
 import {
   bookingDate,
   bookingStatusNames,
+  cancellationStatusNames,
   bookingTime,
   money,
 } from '../features/bookings/types'
@@ -32,7 +33,8 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
   const date = params.get('date') ?? ''
   const courtId = params.get('courtId') ?? ''
   const status = params.get('status') ?? ''
-  const hasFilters = Boolean(date || courtId || status)
+  const cancellation = params.get('cancellation') ?? ''
+  const hasFilters = Boolean(date || courtId || status || cancellation)
 
   useEffect(() => {
     document.title = 'Quản lý đơn đặt | AdSpBooking'
@@ -49,7 +51,7 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const next = new URLSearchParams()
-    for (const key of ['date', 'courtId', 'status']) {
+    for (const key of ['date', 'courtId', 'status', 'cancellation']) {
       const value = data.get(key)
       if (typeof value === 'string' && value) next.set(key, value)
     }
@@ -135,6 +137,23 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
                     )}
                   </select>
                 </div>
+                <div className="form-field">
+                  <label htmlFor="managed-cancellation">Yêu cầu hủy</label>
+                  <select
+                    id="managed-cancellation"
+                    name="cancellation"
+                    defaultValue={cancellation}
+                  >
+                    <option value="">Tất cả đơn</option>
+                    {Object.entries(cancellationStatusNames).map(
+                      ([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </div>
                 <button type="submit" className="button button-primary">
                   Lọc đơn
                 </button>
@@ -203,6 +222,15 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
                             >
                               {bookingStatusNames[order.status]}
                             </span>
+                            {order.cancellationStatus && (
+                              <small>
+                                {
+                                  cancellationStatusNames[
+                                    order.cancellationStatus
+                                  ]
+                                }
+                              </small>
+                            )}
                           </td>
                           <td
                             className={

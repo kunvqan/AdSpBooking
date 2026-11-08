@@ -1,17 +1,25 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   Get,
   Header,
+  HttpCode,
   Param,
+  Post,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { AuthGuard, Roles, RolesGuard } from '../../auth/guards/auth.guards.js';
-import { TrangThaiDonDat, VaiTro } from '../../generated/prisma/client.js';
+import {
+  TrangThaiDonDat,
+  TrangThaiYeuCauHuy,
+  VaiTro,
+} from '../../generated/prisma/client.js';
 import { calendarDate, positiveInteger } from '../../venues/params.js';
+import { DecideCancellationDto } from '../dto/booking-cancellation.dto.js';
 import { ManagedBookingsService } from '../services/managed-bookings.service.js';
 
 @Controller('management/venues/:venueId/bookings')
@@ -27,6 +35,7 @@ export class ManagedBookingsController {
     @Query('date') date: unknown,
     @Query('courtId') courtId: unknown,
     @Query('status') status: unknown,
+    @Query('cancellation') cancellation: unknown,
     @Query('page') page: unknown,
     @Req() req: Request,
   ) {
@@ -35,6 +44,11 @@ export class ManagedBookingsController {
     );
     if (status !== undefined && !bookingStatus)
       throw new BadRequestException('Trạng thái đơn không hợp lệ.');
+    const cancellationStatus = Object.values(TrangThaiYeuCauHuy).find(
+      (value) => value === cancellation,
+    );
+    if (cancellation !== undefined && !cancellationStatus)
+      throw new BadRequestException('Trạng thái yêu cầu hủy không hợp lệ.');
     if (date !== undefined) calendarDate(date);
 
     return this.bookings.list(
@@ -47,6 +61,7 @@ export class ManagedBookingsController {
             ? undefined
             : positiveInteger(courtId, 'Mã sân'),
         status: bookingStatus,
+        cancellationStatus,
         page: positiveInteger(page, 'Trang', 1, 1_000_000),
       },
     );
@@ -63,6 +78,22 @@ export class ManagedBookingsController {
       positiveInteger(venueId, 'Mã cụm sân'),
       positiveInteger(bookingId, 'Mã đơn'),
       req.currentUser!.id,
+    );
+  }
+
+  @Post(':bookingId/cancellation/decision')
+  @HttpCode(200)
+  decideCancellation(
+    @Param('venueId') venueId: string,
+    @Param('bookingId') bookingId: string,
+    @Body() dto: DecideCancellationDto,
+    @Req() req: Request,
+  ) {
+    return this.bookings.decideCancellation(
+      positiveInteger(venueId, 'Mã cụm sân'),
+      positiveInteger(bookingId, 'Mã đơn'),
+      req.currentUser!.id,
+      dto,
     );
   }
 }

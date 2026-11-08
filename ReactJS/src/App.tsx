@@ -57,7 +57,11 @@ function ManagedBookingsRoute() {
   if (!validId(venueId) || (bookingId !== undefined && !validId(bookingId)))
     return <NotFoundPage backTo="/management" />
   return bookingId ? (
-    <ManagedBookingDetailPage venueId={venueId} bookingId={bookingId} />
+    <ManagedBookingDetailPage
+      key={`${venueId}:${bookingId}`}
+      venueId={venueId}
+      bookingId={bookingId}
+    />
   ) : (
     <ManagedBookingsPage venueId={venueId} />
   )

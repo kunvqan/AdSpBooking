@@ -873,6 +873,27 @@
   justify-self: start;
 }
 .booking-actions,
+.booking-cancellation {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.booking-cancellation h2,
+.booking-cancellation p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.booking-cancellation textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #d5dfcf;
+  border-radius: 7px;
+  font: inherit;
+  resize: vertical;
+}
+
 .release-confirm {
   display: flex;
   flex-wrap: wrap;

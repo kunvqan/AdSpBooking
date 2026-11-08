@@ -1,13 +1,28 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, type TrangThaiDonDat } from '../../generated/prisma/client.js';
+import {
+  Prisma,
+  type TrangThaiDonDat,
+  type TrangThaiYeuCauHuy,
+} from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { BookingClock } from '../scheduling/booking-clock.js';
+import {
+  bookingTransactionOptions,
+  lockBooking,
+} from '../scheduling/booking-locks.js';
 import { localInstant } from '../scheduling/booking-time.js';
+import type { DecideCancellationDto } from '../dto/booking-cancellation.dto.js';
+import {
+  canCancelOrder,
+  cancellationDetails,
+  cancellationView,
+} from './booking-cancellation.js';
 
 const PAGE_SIZE = 20;
 const payments = {
@@ -48,6 +63,7 @@ const summaryFields = {
   hanGiuCho: true,
   thanhToan: payments,
   chiTietDatSan: slots,
+  yeuCauHuy: { ...cancellationDetails, select: { trangThai: true } },
 } satisfies Prisma.DonDatSelect;
 
 type SummaryRow = Prisma.DonDatGetPayload<{ select: typeof summaryFields }>;
@@ -56,6 +72,7 @@ type Filters = {
   date?: string;
   courtId?: number;
   status?: TrangThaiDonDat;
+  cancellationStatus?: TrangThaiYeuCauHuy;
 };
 
 function scopedSlots(
@@ -75,6 +92,18 @@ function scopedSlots(
       ketThuc: { gt: start },
     }),
   } satisfies Prisma.ChiTietDatSanWhereInput;
+}
+
+function scopedBooking(
+  venueId: number,
+  matchingSlot: Prisma.ChiTietDatSanWhereInput,
+) {
+  return {
+    chiTietDatSan: {
+      some: matchingSlot,
+      every: { san: { maCumSan: venueId } },
+    },
+  } satisfies Prisma.DonDatWhereInput;
 }
 
 function statusFilter(
@@ -116,6 +145,7 @@ function summarize(order: SummaryRow, now: Date) {
         ? ('EXPIRED' as const)
         : order.trangThai,
     paymentStatus,
+    cancellationStatus: order.yeuCauHuy[0]?.trangThai ?? null,
     total: order.tongTien.toFixed(2),
     createdAt: order.ngayTao.toISOString(),
     courts: [...courts].map(([id, name]) => ({ id, name })),
@@ -141,10 +171,10 @@ export class ManagedBookingsService {
     const matchingSlot = scopedSlots(venueId, userId, filters);
     const where: Prisma.DonDatWhereInput = {
       ...statusFilter(filters.status, now),
-      chiTietDatSan: {
-        some: matchingSlot,
-        every: { san: { maCumSan: venueId } },
-      },
+      ...scopedBooking(venueId, matchingSlot),
+      ...(filters.cancellationStatus && {
+        yeuCauHuy: { some: { trangThai: filters.cancellationStatus } },
+      }),
     };
     return this.prisma.$transaction(async (tx) => {
       const venue = await tx.cumSan.findFirst({
@@ -199,13 +229,11 @@ export class ManagedBookingsService {
     const order = await this.prisma.donDat.findFirst({
       where: {
         maDon: bookingId,
-        chiTietDatSan: {
-          some: scopedSlots(venueId, userId),
-          every: { san: { maCumSan: venueId } },
-        },
+        ...scopedBooking(venueId, scopedSlots(venueId, userId)),
       },
       select: {
         ...summaryFields,
+        yeuCauHuy: cancellationDetails,
         soDienThoaiLienHe: true,
         emailLienHe: true,
         chiTietDatSan: {
@@ -225,8 +253,13 @@ export class ManagedBookingsService {
         'Không tìm thấy đơn đặt trong cụm sân bạn quản lý.',
       );
 
+    const now = this.clock.now();
     return {
-      ...summarize(order, this.clock.now()),
+      ...summarize(order, now),
+      cancellation: cancellationView(order.yeuCauHuy[0]),
+      canApproveCancellation:
+        order.yeuCauHuy[0]?.trangThai === 'PENDING' &&
+        canCancelOrder(order.trangThai, order.chiTietDatSan, now),
       venue: { id: venueId, name: firstSlot.san.cumSan.tenCumSan },
       contact: { phone: order.soDienThoaiLienHe, email: order.emailLienHe },
       slots: order.chiTietDatSan.map((slot) => ({
@@ -249,5 +282,78 @@ export class ManagedBookingsService {
         paidAt: payment.thoiDiem?.toISOString() ?? null,
       })),
     };
+  }
+
+  async decideCancellation(
+    venueId: number,
+    bookingId: number,
+    userId: number,
+    dto: DecideCancellationDto,
+  ) {
+    const where = {
+      maDon: bookingId,
+      ...scopedBooking(venueId, scopedSlots(venueId, userId)),
+    };
+    const order = await this.prisma.donDat.findFirst({
+      where,
+      select: { chiTietDatSan: { select: { maSan: true } } },
+    });
+    if (!order)
+      throw new NotFoundException(
+        'Không tìm thấy đơn đặt trong cụm sân bạn quản lý.',
+      );
+
+    return this.prisma.$transaction(async (tx) => {
+      await lockBooking(
+        tx,
+        bookingId,
+        order.chiTietDatSan.map((slot) => slot.maSan),
+      );
+      const current = await tx.donDat.findFirst({
+        where,
+        select: {
+          trangThai: true,
+          chiTietDatSan: { select: { batDau: true } },
+          yeuCauHuy: {
+            ...cancellationDetails,
+            select: { maYeuCauHuy: true, trangThai: true },
+          },
+        },
+      });
+      if (!current)
+        throw new NotFoundException(
+          'Không tìm thấy đơn đặt trong cụm sân bạn quản lý.',
+        );
+      const request = current.yeuCauHuy[0];
+      if (!request || request.trangThai !== 'PENDING')
+        throw new ConflictException('Yêu cầu hủy không còn chờ xử lý.');
+
+      const now = this.clock.now();
+      if (dto.decision === 'APPROVED') {
+        if (!canCancelOrder(current.trangThai, current.chiTietDatSan, now))
+          throw new ConflictException(
+            'Đơn đã đến giờ chơi hoặc không còn đủ điều kiện hủy.',
+          );
+        await tx.donDat.update({
+          where: { maDon: bookingId },
+          data: { trangThai: 'CANCELLED', ngayCapNhat: now },
+        });
+        await tx.chiTietDatSan.updateMany({
+          where: { maDon: bookingId, trangThai: 'ACTIVE' },
+          data: { trangThai: 'CANCELLED' },
+        });
+      }
+      const updated = await tx.yeuCauHuy.update({
+        where: { maYeuCauHuy: request.maYeuCauHuy },
+        data: {
+          trangThai: dto.decision,
+          maNguoiXuLy: userId,
+          ngayXuLy: now,
+          phanHoi: dto.response || null,
+        },
+        select: cancellationDetails.select,
+      });
+      return cancellationView(updated);
+    }, bookingTransactionOptions);
   }
 }

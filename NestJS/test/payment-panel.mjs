@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 
-test('payment panel shows resume only for an eligible pending order, for Guest and Customer', async () => {
+test('payment panel separates payment success from the current order status for Guest and Customer', async () => {
   const vite = await createServer({
     root: fileURLToPath(new URL('../../ReactJS', import.meta.url)),
     server: { middlewareMode: true, hmr: false },
@@ -62,16 +62,20 @@ test('payment panel shows resume only for an eligible pending order, for Guest a
         render({ ...order, status: 'EXPIRED', canPay: false }),
         />Tiếp tục thanh toán<\/button>/,
       );
-      const confirmed = render({
+      const paidOrder = {
         ...order,
         status: 'CONFIRMED',
         canPay: false,
         payments: [
           { ...payment, status: 'SUCCEEDED', processingStatus: 'APPLIED' },
         ],
-      });
+      };
+      const confirmed = render(paidOrder);
       assert.match(confirmed, /Đơn đặt sân đã được xác nhận/);
       assert.doesNotMatch(confirmed, /<button/);
+      const cancelled = render({ ...paidOrder, status: 'CANCELLED' });
+      assert.match(cancelled, /Đã thanh toán 100\.000/);
+      assert.doesNotMatch(cancelled, /Đơn đặt sân đã được xác nhận|<button/);
       const review = render({
         ...order,
         canPay: false,

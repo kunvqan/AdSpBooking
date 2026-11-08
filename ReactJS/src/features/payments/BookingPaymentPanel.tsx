@@ -149,7 +149,8 @@ export function BookingPaymentPanel({
       </div>
       {paid && (
         <p className="payment-success" role="status">
-          Đã thanh toán {money(paid.amount)}. Đơn đặt sân đã được xác nhận.
+          Đã thanh toán {money(paid.amount)}.
+          {order.status === 'CONFIRMED' && ' Đơn đặt sân đã được xác nhận.'}
         </p>
       )}
       {review && (

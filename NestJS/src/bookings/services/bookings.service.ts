@@ -32,10 +32,19 @@ import {
 } from '../scheduling/booking-time.js';
 import type { CreateBookingDto, QuoteBookingDto } from '../dto/booking.dto.js';
 import { normalizeSelection } from '../scheduling/booking-selection.js';
-import { bookingTransactionOptions, lockBooking } from '../scheduling/booking-locks.js';
+import {
+  bookingTransactionOptions,
+  lockBooking,
+} from '../scheduling/booking-locks.js';
+import {
+  canCancelOrder,
+  cancellationDetails,
+  cancellationView,
+} from './booking-cancellation.js';
 
 const detailsInclude = {
   thanhToan: { orderBy: { maThanhToan: 'desc' as const } },
+  yeuCauHuy: cancellationDetails,
   chiTietDatSan: {
     orderBy: { batDau: 'asc' as const },
     include: { san: { include: { cumSan: true } } },
@@ -604,6 +613,11 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
             p.trangThai === 'SUCCEEDED' || p.trangThaiXuLy === 'NEEDS_REVIEW',
         ),
       canRelease: status === 'PENDING_PAYMENT' && !uncertainPayment,
+      canRequestCancellation:
+        order.maTaiKhoan !== null &&
+        !order.yeuCauHuy.length &&
+        canCancelOrder(status, order.chiTietDatSan, now),
+      cancellation: cancellationView(order.yeuCauHuy[0]),
       payments: order.thanhToan.map((p) => ({
         reference: p.maYeuCau,
         provider: p.congThanhToan,
@@ -665,6 +679,40 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
 
   async detail(id: number, actor: BookingActor, token?: string) {
     return this.receipt(await this.authorizedOrder(id, actor, token));
+  }
+
+  async requestCancellation(id: number, userId: number, reason: string) {
+    const where = { maDon: id, maTaiKhoan: userId };
+    const order = await this.prisma.donDat.findFirst({
+      where,
+      select: { chiTietDatSan: { select: { maSan: true } } },
+    });
+    if (!order) this.hidden();
+
+    return this.prisma.$transaction(async (tx) => {
+      await lockBooking(
+        tx,
+        id,
+        order.chiTietDatSan.map((slot) => slot.maSan),
+      );
+      const current = await tx.donDat.findFirst({
+        where,
+        include: detailsInclude,
+      });
+      if (!current) this.hidden();
+      if (current.yeuCauHuy.length)
+        throw new ConflictException('Đơn này đã có yêu cầu hủy.');
+      const now = this.clock.now();
+      if (!canCancelOrder(current.trangThai, current.chiTietDatSan, now))
+        throw new ConflictException(
+          'Chỉ có thể yêu cầu hủy đơn đã xác nhận trước giờ chơi đầu tiên.',
+        );
+      const request = await tx.yeuCauHuy.create({
+        data: { maDon: id, maNguoiYeuCau: userId, lyDo: reason, ngayTao: now },
+        select: cancellationDetails.select,
+      });
+      return cancellationView(request);
+    }, bookingTransactionOptions);
   }
 
   async release(id: number, actor: BookingActor, token?: string) {

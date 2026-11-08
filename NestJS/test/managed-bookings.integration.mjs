@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { BookingClock } from '../dist/bookings/scheduling/booking-clock.js';
 import { bookingFixture } from './booking-fixture.mjs';
 
-test('managed bookings are read-only and scoped to assigned venues', async (t) => {
+test('managed booking reads and cancellation decisions are scoped to assigned venues', async (t) => {
   const f = await bookingFixture();
   const { prisma } = f;
   const venueId = f.venue.maCumSan;
@@ -15,7 +16,11 @@ test('managed bookings are read-only and scoped to assigned venues', async (t) =
       data: { tenCumSan: `${f.tag}-foreign`, diaChi: 'Cụm sân kiểm thử khác' },
     });
     const foreignCourt = await prisma.san.create({
-      data: { maCumSan: otherVenue.maCumSan, tenSan: 'Sân khác', trangThai: 'ACTIVE' },
+      data: {
+        maCumSan: otherVenue.maCumSan,
+        tenSan: 'Sân khác',
+        trangThai: 'ACTIVE',
+      },
     });
     const otherPath = `/management/venues/${otherVenue.maCumSan}/bookings`;
     async function manager(role, assignedVenue) {
@@ -260,6 +265,237 @@ test('managed bookings are read-only and scoped to assigned venues', async (t) =
           second.items.map(({ id }) => id),
           [guestOrder.maDon, multi.maDon],
         );
+      },
+    );
+
+    const accountId = f.users[0].maTaiKhoan;
+    const send = (orderId) => `/bookings/${orderId}/cancellation`;
+    const decide = (orderId) => `${path}/${orderId}/cancellation/decision`;
+
+    await t.test(
+      'only the signed-in owner of a confirmed future order can request cancellation',
+      async () => {
+        const otherCustomer = await f.agent(f.users[1]);
+        const guestToken = randomBytes(32).toString('hex');
+        const guestConfirmed = await createOrder([[f.courts[0], nextDay]]);
+        await prisma.donDat.update({
+          where: { maDon: guestConfirmed.maDon },
+          data: {
+            maTraCuuHash: createHash('sha256').update(guestToken).digest('hex'),
+          },
+        });
+        const guestReceipt = await guest
+          .get(`/bookings/${guestConfirmed.maDon}`)
+          .set('X-Booking-Token', guestToken);
+        assert.equal(guestReceipt.status, 200);
+        assert.equal(guestReceipt.body.canRequestCancellation, false);
+        await guest.post(send(guestConfirmed.maDon), { reason: 'Test' }, 401);
+        await customer.post(
+          send(guestConfirmed.maDon),
+          { reason: 'Test' },
+          404,
+        );
+        await otherCustomer.post(send(multi.maDon), { reason: 'Test' }, 404);
+        await customer.post(send(multi.maDon), { reason: '   ' }, 400);
+
+        const pending = await createOrder([[f.courts[0], nextDay]], {
+          accountId,
+          status: 'PENDING_PAYMENT',
+        });
+        await customer.post(send(pending.maDon), { reason: 'Test' }, 409);
+        const partiallyPast = await createOrder(
+          [
+            [f.courts[0], past],
+            [f.courts[1], nextDay],
+          ],
+          { accountId },
+        );
+        assert.equal(
+          (await customer.get(`/bookings/${partiallyPast.maDon}`)).body
+            .canRequestCancellation,
+          false,
+        );
+        await customer.post(send(partiallyPast.maDon), { reason: 'Test' }, 409);
+      },
+    );
+
+    await t.test(
+      'one request and one decision win races, approval frees the whole order and preserves payment',
+      async () => {
+        const dateAt = (time) => new Date(`${f.date}T${time}:00+07:00`);
+        const order = await createOrder(
+          [
+            [f.courts[0], dateAt('10:00')],
+            [f.courts[1], dateAt('11:00')],
+          ],
+          { accountId },
+        );
+        const payment = await prisma.thanhToan.create({
+          data: {
+            maDon: order.maDon,
+            maYeuCau: `${f.tag}-cancel`,
+            khoaYeuCauHash: randomBytes(32).toString('hex'),
+            congThanhToan: 'VNPAY',
+            soTien: order.tongTien,
+            trangThai: 'SUCCEEDED',
+            trangThaiXuLy: 'APPLIED',
+            thoiDiem: past,
+            hanThanhToan: start,
+          },
+        });
+        assert.equal(
+          (await customer.get(`/bookings/${order.maDon}`)).body
+            .canRequestCancellation,
+          true,
+        );
+        const requests = await Promise.all([
+          customer.post(
+            send(order.maDon),
+            { reason: 'Thay đổi kế hoạch' },
+            null,
+          ),
+          customer.post(
+            send(order.maDon),
+            { reason: 'Thay đổi kế hoạch' },
+            null,
+          ),
+        ]);
+        assert.deepEqual(
+          requests.map((result) => result.status).sort(),
+          [201, 409],
+        );
+        const requestId = requests.find((result) => result.status === 201).body
+          .id;
+        for (const actor of [staff, owner]) {
+          const list = await actor.get(`${path}?cancellation=PENDING`);
+          assert.equal(list.status, 200);
+          assert.deepEqual(
+            list.body.items.map((item) => [item.id, item.cancellationStatus]),
+            [[order.maDon, 'PENDING']],
+          );
+          const detail = await actor.get(`${path}/${order.maDon}`);
+          assert.equal(detail.body.status, 'CONFIRMED');
+          assert.equal(detail.body.cancellation.id, requestId);
+          assert.equal(detail.body.canApproveCancellation, true);
+        }
+        await customer.post(decide(order.maDon), { decision: 'APPROVED' }, 403);
+        await otherStaff.post(
+          decide(order.maDon),
+          { decision: 'APPROVED' },
+          404,
+        );
+        await staff.post(
+          `${otherPath}/${order.maDon}/cancellation/decision`,
+          { decision: 'APPROVED' },
+          404,
+        );
+        await staff.post(decide(order.maDon), { decision: 'PENDING' }, 400);
+        const slotStates = async () => {
+          const result = await guest.get(
+            `/venues/${venueId}/availability?date=${f.date}`,
+          );
+          assert.equal(result.status, 200);
+          return ['10:00', '11:00'].map(
+            (from, index) =>
+              result.body.courts
+                .find((court) => court.id === f.courts[index].maSan)
+                .slots.find((slot) => slot.from === from).state,
+          );
+        };
+        assert.deepEqual(await slotStates(), ['BOOKED', 'BOOKED']);
+        const decisions = await Promise.all([
+          staff.post(
+            decide(order.maDon),
+            { decision: 'APPROVED', response: 'Staff duyệt' },
+            null,
+          ),
+          owner.post(
+            decide(order.maDon),
+            { decision: 'APPROVED', response: 'Owner duyệt' },
+            null,
+          ),
+        ]);
+        assert.deepEqual(
+          decisions.map((result) => result.status).sort(),
+          [200, 409],
+        );
+        const winner = decisions.findIndex((result) => result.status === 200);
+        const request = await prisma.yeuCauHuy.findUniqueOrThrow({
+          where: { maYeuCauHuy: requestId },
+        });
+        assert.equal(
+          request.maNguoiXuLy,
+          (await [staff, owner][winner].get('/auth/me')).body.user.id,
+        );
+        assert.ok(request.ngayXuLy);
+        const receipt = (await customer.get(`/bookings/${order.maDon}`)).body;
+        assert.equal(receipt.status, 'CANCELLED');
+        assert.equal(receipt.cancellation.status, 'APPROVED');
+        assert.deepEqual(
+          (await owner.get(`${path}?cancellation=PENDING`)).body.items,
+          [],
+        );
+        assert.equal(
+          receipt.cancellation.response,
+          ['Staff duyệt', 'Owner duyệt'][winner],
+        );
+        assert.deepEqual(await slotStates(), ['AVAILABLE', 'AVAILABLE']);
+        assert.deepEqual(
+          await prisma.thanhToan.findUnique({
+            where: { maThanhToan: payment.maThanhToan },
+          }),
+          payment,
+        );
+      },
+    );
+
+    await t.test(
+      'cannot approve once first slot starts; rejection keeps the booking and cannot be resubmitted',
+      async () => {
+        const firstStart = new Date(`${f.date}T12:00:00+07:00`);
+        const order = await createOrder(
+          [
+            [f.courts[0], firstStart],
+            [f.courts[1], nextDay],
+          ],
+          { accountId },
+        );
+        await customer.post(
+          send(order.maDon),
+          { reason: 'Thay đổi kế hoạch' },
+          201,
+        );
+        const clock = f.app.get(BookingClock);
+        const now = clock.now;
+        try {
+          clock.now = () => firstStart;
+          assert.equal(
+            (await owner.get(`${path}/${order.maDon}`)).body
+              .canApproveCancellation,
+            false,
+          );
+          await owner.post(decide(order.maDon), { decision: 'APPROVED' }, 409);
+          await staff.post(decide(order.maDon), {
+            decision: 'REJECTED',
+            response: 'Đã đến giờ chơi',
+          });
+        } finally {
+          clock.now = now;
+        }
+        const receipt = (await customer.get(`/bookings/${order.maDon}`)).body;
+        assert.equal(receipt.status, 'CONFIRMED');
+        assert.equal(receipt.cancellation.status, 'REJECTED');
+        assert.equal(receipt.cancellation.response, 'Đã đến giờ chơi');
+        assert.equal(receipt.canRequestCancellation, false);
+        const slots = await prisma.chiTietDatSan.findMany({
+          where: { maDon: order.maDon },
+        });
+        assert.deepEqual(
+          slots.map((slot) => slot.trangThai),
+          ['ACTIVE', 'ACTIVE'],
+        );
+        await customer.post(send(order.maDon), { reason: 'Gửi lại' }, 409);
+        await owner.post(decide(order.maDon), { decision: 'APPROVED' }, 409);
       },
     );
   } finally {

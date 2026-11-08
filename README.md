@@ -1,6 +1,6 @@
 # AdSpBooking
 
-Website đặt sân cầu lông. Đã có danh sách/chi tiết cụm sân, bảng giá, xác thực/phân quyền, đặt sân vãng lai với lịch trực quan, giữ chỗ 10 phút và API/giao diện thanh toán VNPay Sandbox cho tài khoản và Guest. Đặt cố định, yêu cầu hủy và chat chưa triển khai API/giao diện.
+Website đặt sân cầu lông. Đã có tra cứu cụm sân, bản đồ, bảng giá, xác thực, đặt sân vãng lai, giữ chỗ 10 phút, thanh toán VNPay Sandbox và quản lý đơn theo cụm. Khách có tài khoản có thể yêu cầu hủy, nhân viên và chủ sân được phân công có thể duyệt hoặc từ chối. Đặt cố định và chat chưa triển khai API/giao diện.
 
 ## Công nghệ và cấu trúc
 
@@ -13,14 +13,14 @@ Frontend sử dụng `maplibre-gl` 6.16.0 và OpenFreeMap cho trang `/venues/map
 
 ## Khởi chạy môi trường đã cấu hình
 
-Từ thư mục `project`, bật Docker Desktop rồi chạy:
+Bật Docker Desktop, rồi chạy các lệnh sau trong thư mục gốc của repo, nơi có `package.json` và `docker-compose.yml`:
 
 ```powershell
 docker compose up -d
 npm run dev:api
 ```
 
-Mở terminal thứ hai, cũng tại `project`:
+Mở terminal thứ hai trong cùng thư mục:
 
 ```powershell
 npm run dev:web
@@ -31,11 +31,13 @@ npm run dev:web
 - MySQL trong Docker: `127.0.0.1:3307`.
 - Redis trong Docker: `127.0.0.1:6379`.
 
+Khi thử thanh toán VNPay Sandbox trên máy local, mở thêm terminal cho ngrok và giữ tunnel chạy để VNPay gửi kết quả về backend. Làm theo mục [Ngrok cho callback trên máy cá nhân](#ngrok-cho-callback-trên-máy-cá-nhân) để chọn URL và cấu hình callback. Các chức năng local khác có thể chạy với `VNPAY_ENABLED=false`.
+
 ## Cài đặt lần đầu trên máy mới
 
-1. Chạy `npm ci` tại thư mục `project`.
-2. Tạo `.env` từ `.env.example`, điền các mật khẩu cho môi trường riêng của bạn. Không ghi đè `.env` nếu máy đã cấu hình.
-3. Tạo `ReactJS/.env.local` từ `ReactJS/.env.example`; mặc định `VITE_API_URL=/api` qua Vite proxy. Tạo riêng `OTP_SECRET` và `SESSION_SECRET` theo hướng dẫn xác thực bên dưới.
+1. Chạy `npm ci` tại thư mục gốc của repo.
+2. Trên máy mới, chạy `Copy-Item .env.example .env` và `Copy-Item ReactJS/.env.example ReactJS/.env.local`. Điền mật khẩu MySQL và Redis trong `.env` cho máy của bạn. Nếu đã có file môi trường, cập nhật file hiện có.
+3. Tạo hai giá trị riêng cho `OTP_SECRET` và `SESSION_SECRET`. Chạy `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` hai lần và điền mỗi kết quả vào một biến. Frontend dùng `VITE_API_URL=/api` qua Vite proxy. SMTP và Google cần cấu hình riêng khi thử các luồng OTP và đăng nhập Google.
 4. Chạy lần lượt:
 
 ```powershell
@@ -98,7 +100,7 @@ Backend lưu từng ô cùng giá tại thời điểm đặt, dùng Decimal đ�
 
 Đơn mới có trạng thái `PENDING_PAYMENT`, hạn giữ 600 giây. Tải lại trang hoặc gửi lại cùng yêu cầu không kéo dài hạn và không tạo thêm đơn. Backend cập nhật đơn hết hạn mỗi 15 giây; truy vấn lịch luôn xét hạn thực tế nên ô hết hạn có thể đặt lại ngay cả khi tác vụ cập nhật chưa chạy. Redis lưu metadata giữ chỗ có TTL; MySQL lưu dữ liệu và hạn chính thức. Mốc thời gian đơn do backend ghi là UTC, giao diện hiển thị theo Việt Nam.
 
-Khách đăng nhập xem đơn trong `/bookings`; Guest được cấp liên kết bí mật dạng `/bookings/:id#access=...`. Token được gửi trong header khi đọc đơn, chỉ mã băm được lưu trong MySQL. Liên kết gần đây lưu trong sessionStorage của trình duyệt; cần sao chép liên kết nếu muốn mở lại sau khi đóng phiên. Chỉ chủ tài khoản hoặc người có liên kết Guest hợp lệ mới xem, thanh toán hoặc bỏ giữ chỗ được; biết mã đơn không đủ quyền. Khi bỏ giữ chỗ, toàn bộ ô được giải phóng và đơn chuyển `RELEASED`. Khi đã bắt đầu thanh toán và đang chờ kết quả, backend tạm chặn bỏ giữ chỗ; thời hạn giữ ban đầu vẫn được giữ nguyên. Chưa có hoàn tiền hoặc hủy đơn đã thanh toán.
+Khách đăng nhập xem đơn trong `/bookings`; Guest được cấp liên kết bí mật dạng `/bookings/:id#access=...`. Token được gửi trong header khi đọc đơn, chỉ mã băm được lưu trong MySQL. Liên kết gần đây lưu trong sessionStorage của trình duyệt; cần sao chép liên kết nếu muốn mở lại sau khi đóng phiên. Chỉ chủ tài khoản hoặc người có liên kết Guest hợp lệ mới xem, thanh toán hoặc bỏ giữ chỗ được; biết mã đơn không đủ quyền. Khi bỏ giữ chỗ, toàn bộ ô được giải phóng và đơn chuyển `RELEASED`. Khi đã bắt đầu thanh toán và đang chờ kết quả, backend tạm chặn bỏ giữ chỗ; thời hạn giữ ban đầu vẫn được giữ nguyên.
 
 API mới dùng cùng session/CSRF của chức năng xác thực:
 
@@ -112,13 +114,22 @@ API mới dùng cùng session/CSRF của chức năng xác thực:
 
 Nếu mất phản hồi sau khi gửi giữ chỗ, mở `/bookings` và chọn **Kiểm tra yêu cầu giữ chỗ** để lấy lại kết quả với cùng khóa. Việc phục hồi dùng bản yêu cầu lưu trong sessionStorage, không tạo yêu cầu mới.
 
-`npm run test:bookings` build backend rồi chạy kiểm tra tích hợp với MySQL/Redis thật. Bài kiểm tra tự tạo cụm sân, tài khoản và đơn tạm, dùng namespace Redis riêng rồi dọn dữ liệu của mình; không gửi email hoặc gọi cổng thanh toán. Có kiểm tra đặt đồng thời, gửi lặp, quyền Guest/tài khoản, đổi giá, hết hạn, mất metadata Redis và giỏ nhiều sân có khoảng trống.
+`npm run test:bookings` build backend rồi chạy kiểm tra đặt sân, quản lý đơn và yêu cầu hủy với MySQL/Redis thật. Bài kiểm tra tự tạo cụm sân, tài khoản và đơn tạm, dùng namespace Redis riêng rồi dọn dữ liệu của mình; không gửi email hoặc gọi cổng thanh toán.
+
+## Yêu cầu hủy đơn
+
+Khách đăng nhập mở **Đơn đặt của tôi → Chi tiết đơn → Yêu cầu hủy đơn**. Mỗi đơn đã xác nhận được gửi một yêu cầu hủy toàn bộ trước giờ chơi đầu tiên. Đơn Guest không có nút yêu cầu hủy. Lịch vẫn được giữ trong lúc chờ.
+
+STAFF và OWNER vào **Quản lý sân → Xem đơn đặt**, chọn bộ lọc **Yêu cầu hủy → Chờ duyệt hủy** để thấy các đơn cần xử lý. Mọi người được phân công vào cụm đều có thể xử lý từ chi tiết đơn. Người xử lý đầu tiên chốt kết quả. Duyệt trước giờ chơi đầu tiên hủy đơn và trả tất cả khung giờ về lịch trống. Từ chối giữ nguyên đơn và lịch. Người xử lý có thể ghi phản hồi để khách xem trong chi tiết đơn. Giao dịch đã thanh toán giữ nguyên kết quả, không hoàn tiền.
+
+- `POST /api/bookings/:id/cancellation` nhận `{reason}` từ tài khoản đã đặt đơn.
+- `POST /api/management/venues/:venueId/bookings/:bookingId/cancellation/decision` nhận `{decision: "APPROVED" | "REJECTED", response?}` từ STAFF hoặc OWNER của cụm.
 
 ## Cấu hình VNPay Sandbox
 
 Đã áp dụng migration `20261105131608_vnpay_sandbox` và sinh Prisma Client cho bảng thanh toán. Backend nạp cấu hình `vnpay` qua NestJS Config. `PaymentsModule` tạo URL, nhận IPN, xử lý Return URL và đối chiếu QueryDr; React hiển thị thanh toán trong chi tiết đơn và trang `/payments/result`.
 
-Các biến trong `.env` tại thư mục `project`:
+Các biến trong `.env` tại thư mục gốc của repo:
 
 ```dotenv
 VNPAY_ENABLED=false
@@ -185,13 +196,19 @@ ngrok version
 ngrok config add-authtoken "YOUR_NGROK_AUTHTOKEN"
 ```
 
-Chạy backend/frontend như hướng dẫn đầu README. Trong terminal riêng, mở đường dẫn HTTPS cho backend cổng 3000:
+Chạy backend/frontend như hướng dẫn đầu README. Trong terminal riêng, dùng tên miền trong mục Domains của tài khoản ngrok để mở đường dẫn HTTPS cho backend cổng `3000`.
 
 ```powershell
-ngrok http 3000
+ngrok http 3000 --url https://YOUR_DOMAIN
 ```
 
-Thay tên miền ngrok thực tế vào các biến dưới đây. Website vẫn mở bằng `http://localhost:5173` và dùng proxy API hiện tại:
+Ví dụ với tài khoản sở hữu tên miền đang dùng trong dự án:
+
+```powershell
+ngrok http 3000 --url https://shopper-march-playroom.ngrok-free.dev
+```
+
+Người chạy trên máy khác dùng tên miền gắn với tài khoản ngrok của mình. Giữ terminal mở và kiểm tra `https://YOUR_DOMAIN/api/health` trả `"status":"ok"`. Dùng cùng tên miền cho hai biến dưới đây. Website vẫn mở bằng `http://localhost:5173` và dùng proxy API hiện tại:
 
 ```dotenv
 VNPAY_RETURN_URL=https://YOUR_DOMAIN/api/payments/vnpay/return
@@ -238,7 +255,7 @@ Trong `ReactJS/.env.local`, đặt `VITE_GOOGLE_CLIENT_ID` giống `GOOGLE_CLIEN
 
 ### Tài khoản demo trong seed
 
-Chạy `npm run db:seed` tại thư mục `project` để bổ sung các tài khoản còn thiếu:
+Chạy `npm run db:seed` tại thư mục gốc của repo để bổ sung các tài khoản còn thiếu:
 
 | Email đăng nhập | Vai trò | Phạm vi quản lý ban đầu |
 |---|---|---|
@@ -253,7 +270,7 @@ Chạy lại seed không tạo trùng tài khoản, không khôi phục mật kh
 
 ### Cấp ADMIN cho tài khoản riêng
 
-Đăng ký và xác thực email trên website trước. Sau đó, tại thư mục `project`, chạy lệnh cục bộ sau với email của tài khoản đó:
+Đăng ký và xác thực email trên website trước. Sau đó, tại thư mục gốc của repo, chạy lệnh cục bộ sau với email của tài khoản đó:
 
 ```powershell
 npm run auth:admin -- --email=your-email@example.com

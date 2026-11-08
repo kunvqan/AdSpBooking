@@ -124,6 +124,9 @@ export async function bookingFixture({ origins = [], paymentConfig } = {}) {
         });
         const bookingIds = [...new Set(rows.map((row) => row.maDon))];
         // Only records belonging to the newly created fixture courts are removed.
+        await prisma.yeuCauHuy.deleteMany({
+          where: { maDon: { in: bookingIds } },
+        });
         await prisma.thanhToan.deleteMany({
           where: { maDon: { in: bookingIds } },
         });

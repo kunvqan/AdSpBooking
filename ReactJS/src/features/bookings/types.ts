@@ -2,6 +2,21 @@ export type SlotState =
   'AVAILABLE' | 'HELD' | 'BOOKED' | 'UNAVAILABLE' | 'PAST' | 'NO_PRICE'
 export type BookingStatus =
   'PENDING_PAYMENT' | 'CONFIRMED' | 'EXPIRED' | 'RELEASED' | 'CANCELLED'
+export type CancellationStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+export const cancellationStatusNames: Record<CancellationStatus, string> = {
+  PENDING: 'Chờ duyệt hủy',
+  APPROVED: 'Đã duyệt hủy',
+  REJECTED: 'Đã từ chối hủy',
+}
+export type CancellationRequest = {
+  id: number
+  status: CancellationStatus
+  reason: string
+  response: string | null
+  requestedAt: string
+  decidedAt: string | null
+  decidedBy: string | null
+}
 export const bookingStatusNames: Record<BookingStatus, string> = {
   PENDING_PAYMENT: 'Chờ thanh toán',
   CONFIRMED: 'Đã xác nhận',
@@ -67,6 +82,8 @@ export type Booking = {
   paymentEnabled: boolean
   canPay: boolean
   canRelease: boolean
+  canRequestCancellation: boolean
+  cancellation: CancellationRequest | null
   payments: {
     reference: string
     provider: 'VNPAY'

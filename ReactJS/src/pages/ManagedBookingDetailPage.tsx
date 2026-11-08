@@ -1,7 +1,8 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { ErrorState, LoadingState } from '../components/RequestState'
 import { useAuth } from '../features/auth/auth.context'
+import { CancellationSummary } from '../features/bookings/CancellationSummary'
 import {
   getManagedBooking,
   managementBookingsPath,
@@ -14,6 +15,7 @@ import {
   money,
 } from '../features/bookings/types'
 import { useApiResource } from '../lib/useApiResource'
+import { ApiError } from '../lib/api'
 
 export function ManagedBookingDetailPage({
   venueId,
@@ -22,7 +24,8 @@ export function ManagedBookingDetailPage({
   venueId: string
   bookingId: string
 }) {
-  const userId = useAuth().session?.user?.id
+  const auth = useAuth()
+  const userId = auth.session?.user?.id
   const { search } = useLocation()
   const load = useCallback(
     (signal: AbortSignal) => getManagedBooking(venueId, bookingId, signal),
@@ -33,10 +36,37 @@ export function ManagedBookingDetailPage({
     load,
   )
   const order = resource.status === 'success' ? resource.data : null
+  const [response, setResponse] = useState('')
+  const [deciding, setDeciding] = useState(false)
+  const [decisionError, setDecisionError] = useState('')
 
   useEffect(() => {
     document.title = `Đơn đặt #${bookingId} | AdSpBooking`
   }, [bookingId])
+
+  async function decideCancellation(decision: 'APPROVED' | 'REJECTED') {
+    setDeciding(true)
+    setDecisionError('')
+    try {
+      await auth.post(
+        `${managementBookingsPath(venueId)}/${bookingId}/cancellation/decision`,
+        {
+          decision,
+          response: response.trim(),
+        },
+      )
+      setResponse('')
+      retry()
+    } catch (cause) {
+      setDecisionError(
+        cause instanceof Error ? cause.message : 'Chưa xử lý được yêu cầu hủy.',
+      )
+      if (cause instanceof ApiError && [403, 404, 409].includes(cause.status))
+        retry()
+    } finally {
+      setDeciding(false)
+    }
+  }
 
   return (
     <section className="container account-page managed-bookings">
@@ -50,6 +80,11 @@ export function ManagedBookingDetailPage({
       )}
       {resource.status === 'error' && (
         <ErrorState message={resource.error.message} retry={retry} />
+      )}
+      {decisionError && (
+        <p className="auth-error" role="alert">
+          {decisionError}
+        </p>
       )}
       {order && (
         <>
@@ -104,6 +139,55 @@ export function ManagedBookingDetailPage({
               </dl>
             </section>
           </div>
+          {order.cancellation && (
+            <section className="management-card booking-cancellation">
+              <CancellationSummary request={order.cancellation} />
+              {order.cancellation.status === 'PENDING' && (
+                <>
+                  <p>
+                    {order.canApproveCancellation
+                      ? 'Duyệt sẽ hủy toàn bộ đơn và giải phóng lịch. Khoản đã thanh toán không được hoàn.'
+                      : 'Đơn đã đến giờ chơi hoặc không còn đủ điều kiện duyệt hủy.'}
+                  </p>
+                  <div className="form-field">
+                    <label htmlFor="cancellation-response">
+                      Phản hồi cho khách (không bắt buộc)
+                    </label>
+                    <textarea
+                      id="cancellation-response"
+                      rows={3}
+                      maxLength={1000}
+                      value={response}
+                      onChange={(event) => setResponse(event.target.value)}
+                      disabled={deciding}
+                    />
+                  </div>
+                  <div className="booking-actions">
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      disabled={deciding}
+                      onClick={() => {
+                        void decideCancellation('REJECTED')
+                      }}
+                    >
+                      Từ chối yêu cầu
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      disabled={deciding || !order.canApproveCancellation}
+                      onClick={() => {
+                        void decideCancellation('APPROVED')
+                      }}
+                    >
+                      Duyệt hủy toàn bộ đơn
+                    </button>
+                  </div>
+                </>
+              )}
+            </section>
+          )}
           <section
             className="managed-booking-section"
             aria-labelledby="managed-slots-title"

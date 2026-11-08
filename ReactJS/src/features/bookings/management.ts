@@ -1,5 +1,10 @@
 import { requestJson } from '../../lib/api'
-import type { Booking, BookingStatus } from './types'
+import type {
+  Booking,
+  BookingStatus,
+  CancellationRequest,
+  CancellationStatus,
+} from './types'
 
 type PaymentStatus = Booking['payments'][number]['status']
 
@@ -8,6 +13,7 @@ type ManagedBookingSummary = {
   contactName: string
   isGuest: boolean
   status: BookingStatus
+  cancellationStatus: CancellationStatus | null
   paymentStatus: PaymentStatus | 'NEEDS_REVIEW' | null
   total: string
   createdAt: string
@@ -26,6 +32,8 @@ type ManagedBookings = {
 }
 
 type ManagedBookingDetail = ManagedBookingSummary & {
+  cancellation: CancellationRequest | null
+  canApproveCancellation: boolean
   venue: ManagedBookings['venue']
   contact: { phone: string; email: string }
   slots: {
