@@ -194,7 +194,7 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
                           <td>
                             {order.contactName}
                             <small>
-                              {order.isGuest ? 'Guest' : 'Có tài khoản'}
+                              {order.isGuest ? 'Không đăng nhập' : 'Có tài khoản'}
                             </small>
                           </td>
                           <td>

@@ -736,14 +736,6 @@
   background: #2b7750;
   border-color: #2b7750;
 }
-.court-footnote {
-  margin: 20px 0 0;
-  padding-top: 16px;
-  border-top: 1px solid #edf0e7;
-  color: #7b8574;
-  font-size: 10px;
-  line-height: 1.8;
-}
 .pricing-panel {
   padding: 26px;
 }
@@ -862,26 +854,6 @@
 .table-note {
   margin: 12px 0 0;
   color: #7e8978;
-  font-size: 10px;
-  line-height: 1.8;
-}
-.pricing-notice {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  margin-top: 25px;
-  padding: 14px;
-  border-radius: 7px;
-  background: #f1f5ec;
-  color: #617457;
-}
-.pricing-notice .icon {
-  width: 17px;
-  height: 17px;
-  margin-top: 1px;
-}
-.pricing-notice p {
-  margin: 0;
   font-size: 10px;
   line-height: 1.8;
 }

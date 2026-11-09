@@ -4,6 +4,7 @@ import { useAuth } from '../features/auth/auth.context'
 import { ErrorState, LoadingState } from '../components/RequestState'
 import { getBooking } from '../features/bookings/api'
 import { CancellationSummary } from '../features/bookings/CancellationSummary'
+import { CancellationChat } from '../features/bookings/CancellationChat'
 import { BookingPaymentPanel } from '../features/payments/BookingPaymentPanel'
 import { usePollingResource } from '../features/bookings/usePollingResource'
 import {
@@ -31,6 +32,7 @@ export function BookingDetailPage({
   const location = useLocation(),
     auth = useAuth()
   const token = accessToken ?? bookingToken(id, location.hash)
+  const user = auth.session?.user
   const load = useCallback(
     async (signal: AbortSignal) => {
       const result = await getBooking(id, token, signal)
@@ -130,7 +132,7 @@ export function BookingDetailPage({
               <Link to={`/login?next=${encodeURIComponent(`/bookings/${id}`)}`}>
                 Đăng nhập
               </Link>{' '}
-              để xem đơn gắn với tài khoản, hoặc mở liên kết Guest đã lưu.
+              để xem đơn đặt bằng tài khoản, hoặc mở liên kết tra cứu đã lưu.
             </p>
           )}
         </>
@@ -207,7 +209,7 @@ export function BookingDetailPage({
             remaining={remaining}
             autoCheck={autoCheckPayment}
           />
-          {auth.session?.user && !data.isGuest && data.cancellation && (
+          {user && !data.isGuest && data.cancellation && (
             <section className="management-card booking-cancellation">
               <CancellationSummary request={data.cancellation} />
               {data.cancellation.status === 'PENDING' && (
@@ -218,6 +220,9 @@ export function BookingDetailPage({
                   Toàn bộ lịch trong đơn đã được hủy. Khoản đã thanh toán không
                   được hoàn.
                 </p>
+              )}
+              {data.cancellation.status === 'APPROVED' && user.role !== 'ADMIN' && (
+                <CancellationChat key={`${id}:${user.id}`} bookingId={id} userId={user.id} />
               )}
             </section>
           )}
@@ -238,11 +243,11 @@ export function BookingDetailPage({
             <div className="guest-receipt-link">
               <h3>Lưu liên kết tra cứu đơn</h3>
               <p>
-                Liên kết này cho phép truy cập đơn Guest và thực hiện các thao
-                tác của đơn. Hãy lưu riêng để mở lại khi cần.
+                Hãy lưu liên kết này để mở lại đơn khi cần. Chỉ chia sẻ với
+                người bạn muốn cho phép truy cập đơn.
               </p>
               <input
-                aria-label="Liên kết tra cứu đơn Guest"
+                aria-label="Liên kết tra cứu đơn"
                 readOnly
                 value={`${window.location.origin}${bookingLink(id, token)}`}
                 onFocus={(event) => event.target.select()}

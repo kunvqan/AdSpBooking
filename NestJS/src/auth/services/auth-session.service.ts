@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import type { Request } from 'express';
+import type { SessionData } from 'express-session';
 import { randomBytes } from 'node:crypto';
 import { authConfig } from '../../config/auth.config.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -41,6 +42,12 @@ export class AuthSessionService {
   }
   async current(req: Request): Promise<AuthUser | null> {
     const identity = req.session.auth;
+    const user = await this.resolveIdentity(identity);
+    if (identity && !user) await this.renew(req);
+    return user;
+  }
+
+  async resolveIdentity(identity: SessionData['auth']): Promise<AuthUser | null> {
     if (!identity) return null;
     const account =
       identity.expiresAt > Date.now()
@@ -53,10 +60,8 @@ export class AuthSessionService {
       !account ||
       account.phienBanXacThuc !== identity.version ||
       !account.ngayXacThucEmail
-    ) {
-      await this.renew(req);
+    )
       return null;
-    }
     return {
       id: account.maTaiKhoan,
       name: account.hoTen,

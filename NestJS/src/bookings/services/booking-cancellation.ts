@@ -5,6 +5,7 @@ export const cancellationDetails = {
   take: 1,
   select: {
     maYeuCauHuy: true,
+    maNguoiXuLy: true,
     trangThai: true,
     lyDo: true,
     phanHoi: true,

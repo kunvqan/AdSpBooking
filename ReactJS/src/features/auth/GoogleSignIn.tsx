@@ -9,6 +9,7 @@ import type { AuthResult } from './types'
 
 export function GoogleSignIn({ next }: { next: string }) {
   const auth = useAuth()
+  const googleEnabled = isGoogleConfigured && auth.session?.googleEnabled === true
   const navigate = useNavigate()
   const [nonce, setNonce] = useState('')
   const [error, setError] = useState('')
@@ -21,7 +22,7 @@ export function GoogleSignIn({ next }: { next: string }) {
     return result.nonce
   }, [])
   useEffect(() => {
-    if (!isGoogleConfigured || auth.status !== 'ready') return
+    if (!googleEnabled || auth.status !== 'ready') return
     const controller = new AbortController()
     void load(controller.signal).then(
       (value) => {
@@ -33,7 +34,7 @@ export function GoogleSignIn({ next }: { next: string }) {
       },
     )
     return () => controller.abort()
-  }, [auth.status, load])
+  }, [auth.status, googleEnabled, load])
   async function login(credential?: string) {
     if (!credential || !nonce) return
     setBusy(true)
@@ -63,10 +64,7 @@ export function GoogleSignIn({ next }: { next: string }) {
       setBusy(false)
     }
   }
-  if (!isGoogleConfigured)
-    return (
-      <p className="auth-google-note">Đăng nhập Google chưa được cấu hình.</p>
-    )
+  if (!googleEnabled) return null
   return (
     <div className="google-signin">
       <div className="auth-divider">

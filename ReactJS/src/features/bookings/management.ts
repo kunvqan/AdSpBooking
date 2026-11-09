@@ -34,6 +34,7 @@ type ManagedBookings = {
 type ManagedBookingDetail = ManagedBookingSummary & {
   cancellation: CancellationRequest | null
   canApproveCancellation: boolean
+  canOpenCancellationChat: boolean
   venue: ManagedBookings['venue']
   contact: { phone: string; email: string }
   slots: {

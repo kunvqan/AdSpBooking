@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router'
 import { ErrorState, LoadingState } from '../components/RequestState'
 import { useAuth } from '../features/auth/auth.context'
 import { CancellationSummary } from '../features/bookings/CancellationSummary'
+import { CancellationChat } from '../features/bookings/CancellationChat'
 import {
   getManagedBooking,
   managementBookingsPath,
@@ -100,7 +101,7 @@ export function ManagedBookingDetailPage({
                   <dt>Họ tên</dt>
                   <dd>
                     {order.contactName} ·{' '}
-                    {order.isGuest ? 'Guest' : 'Có tài khoản'}
+                    {order.isGuest ? 'Không đăng nhập' : 'Có tài khoản'}
                   </dd>
                 </div>
                 <div>
@@ -142,6 +143,9 @@ export function ManagedBookingDetailPage({
           {order.cancellation && (
             <section className="management-card booking-cancellation">
               <CancellationSummary request={order.cancellation} />
+              {order.canOpenCancellationChat && userId !== undefined && (
+                <CancellationChat key={`${order.id}:${userId}`} bookingId={order.id} userId={userId} />
+              )}
               {order.cancellation.status === 'PENDING' && (
                 <>
                   <p>

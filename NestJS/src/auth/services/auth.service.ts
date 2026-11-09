@@ -17,6 +17,7 @@ import { GoogleIdentityService } from '../google/google-identity.service.js';
 import { OtpService } from './otp.service.js';
 import { normalizeEmail, normalizePhone } from '../auth.types.js';
 import type {
+  ChangePasswordDto,
   GoogleLoginDto,
   LoginDto,
   RegisterDto,
@@ -301,6 +302,50 @@ export class AuthService implements OnModuleInit {
       session: await this.sessions.info(req),
       message: 'Đã đổi mật khẩu. Vui lòng đăng nhập lại.',
     };
+  }
+  async changePassword(dto: ChangePasswordDto, req: Request) {
+    const { userId, version } = req.session.auth!;
+    this.matchPasswords(dto.password, dto.confirmPassword);
+    await this.security.limit(
+      'change-password-account',
+      String(userId),
+      5,
+      300,
+    );
+
+    const account = await this.prisma.taiKhoan.findUnique({
+      where: { maTaiKhoan: userId, phienBanXacThuc: version },
+      select: { matKhauHash: true },
+    });
+    if (!account)
+      throw new UnauthorizedException('Vui lòng đăng nhập lại để đổi mật khẩu.');
+    if (!account.matKhauHash)
+      throw new BadRequestException(
+        'Tài khoản chưa có mật khẩu. Hãy đặt mật khẩu qua email.',
+      );
+    const valid = await argon2
+      .verify(account.matKhauHash, dto.currentPassword)
+      .catch(() => false);
+    if (!valid)
+      throw new BadRequestException('Mật khẩu hiện tại không đúng.');
+    if (dto.password === dto.currentPassword)
+      throw new BadRequestException('Mật khẩu mới cần khác mật khẩu hiện tại.');
+
+    const result = await this.prisma.taiKhoan.updateMany({
+      where: { maTaiKhoan: userId, phienBanXacThuc: version },
+      data: {
+        matKhauHash: await this.hash(dto.password),
+        phienBanXacThuc: { increment: 1 },
+      },
+    });
+    if (result.count !== 1)
+      throw new ConflictException(
+        'Tài khoản vừa thay đổi. Vui lòng đăng nhập lại.',
+      );
+    return this.sessions.establish(req, {
+      maTaiKhoan: userId,
+      phienBanXacThuc: version + 1,
+    });
   }
   resend(id: string, req: Request) {
     return this.otp.resend(id, req.sessionID, this.ip(req));

@@ -166,9 +166,6 @@ function VenueContent({
               Cụm sân chưa cập nhật danh sách sân.
             </p>
           )}
-          <p className="court-footnote">
-            Trạng thái hoạt động không thể hiện lịch còn trống.
-          </p>
         </section>
         <section className="pricing-panel" aria-labelledby="pricing-heading">
           <div className="panel-heading pricing-heading">
@@ -232,31 +229,17 @@ function VenueContent({
               <p>Chưa có sân để tra cứu bảng giá.</p>
             </div>
           )}
-          <div className="pricing-notice">
-            <Icon name="clock" />
-            <p>
-              {canBook
-                ? 'Mở lịch trực quan để chọn các ô còn trống và thêm vào đơn đặt.'
-                : 'Bảng giá dùng để tham khảo chi phí, không thể hiện lịch còn trống của sân.'}
-            </p>
-          </div>
         </section>
       </div>
       {canBook && (
         <div className="venue-booking-entry">
-          <div>
-            <h2>Chọn giờ chơi theo lịch trực quan</h2>
-            <p>
-              Xem các sân trong cùng một bảng, chọn nhiều ô giờ và giữ chỗ 10
-              phút.
-            </p>
-          </div>
+          <h2>Xem giờ còn trống và đặt sân</h2>
           <Link
             className="button button-primary"
             to={`/venues/${venue.id}/booking${validDate(date) ? `?date=${date}` : ''}`}
             state={{ from: backTo }}
           >
-            Đặt lịch trực quan
+            Đặt lịch
           </Link>
         </div>
       )}

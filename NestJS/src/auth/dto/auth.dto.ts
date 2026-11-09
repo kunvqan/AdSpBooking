@@ -64,6 +64,14 @@ export class ResetPasswordDto {
   @IsString() @Length(12, 128) confirmPassword!: string;
 }
 
+export class ChangePasswordDto {
+  @IsString() @Length(1, 128) currentPassword!: string;
+  @IsString()
+  @Length(12, 128, { message: 'Mật khẩu mới cần từ 12 đến 128 ký tự.' })
+  password!: string;
+  @IsString() @Length(12, 128) confirmPassword!: string;
+}
+
 export class GoogleLoginDto {
   @IsString() @MinLength(1) @MaxLength(8192) credential!: string;
   @IsString() @Matches(/^[a-f0-9]{48}$/) nonce!: string;

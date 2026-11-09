@@ -124,7 +124,7 @@ export function BookingCheckout({
         <h3>Thông tin liên hệ</h3>
         {!user && (
           <p className="muted">
-            Bạn có thể tiếp tục với tư cách Guest.{' '}
+            Bạn có thể đặt sân không cần đăng nhập.{' '}
             <Link
               to={`/login?next=${encodeURIComponent(`/venues/${quote.venueId}/booking`)}`}
             >
