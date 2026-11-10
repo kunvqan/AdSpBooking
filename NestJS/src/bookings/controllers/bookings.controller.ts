@@ -17,6 +17,10 @@ import { AuthSessionService } from '../../auth/services/auth-session.service.js'
 import { AuthSecurityService } from '../../auth/services/auth-security.service.js';
 import { positiveInteger } from '../../venues/params.js';
 import { RequestCancellationDto } from '../dto/booking-cancellation.dto.js';
+import {
+  ConfirmRescheduleDto,
+  QuoteRescheduleDto,
+} from '../dto/booking-reschedule.dto.js';
 import { BookingsService } from '../services/bookings.service.js';
 import {
   CreateBookingDto,
@@ -90,6 +94,34 @@ export class BookingsController {
       positiveInteger(id, 'Mã đơn'),
       await this.actor(req),
       dto.accessToken,
+    );
+  }
+  @Post('bookings/:id/reschedule/quote')
+  @UseGuards(AuthGuard)
+  @HttpCode(200)
+  quoteReschedule(
+    @Param('id') id: string,
+    @Body() dto: QuoteRescheduleDto,
+    @Req() req: Request,
+  ) {
+    return this.bookings.quoteReschedule(
+      positiveInteger(id, 'Mã đơn'),
+      req.currentUser!.id,
+      dto,
+    );
+  }
+  @Post('bookings/:id/reschedule')
+  @UseGuards(AuthGuard)
+  @HttpCode(200)
+  confirmReschedule(
+    @Param('id') id: string,
+    @Body() dto: ConfirmRescheduleDto,
+    @Req() req: Request,
+  ) {
+    return this.bookings.confirmReschedule(
+      positiveInteger(id, 'Mã đơn'),
+      req.currentUser!.id,
+      dto,
     );
   }
   @Post('bookings/:id/cancellation')

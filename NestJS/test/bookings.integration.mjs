@@ -69,7 +69,7 @@ test('daily recurring bookings validate the full range and hold it as one order'
       assert.equal(response.body.code, 'SLOT_UNAVAILABLE');
       assert(
         response.body.message.includes(
-          dateAt(12).split('-').reverse().join('/'),
+          `${dateAt(12).split('-').reverse().join('/')} (18:00–19:00)`,
         ),
       );
     }

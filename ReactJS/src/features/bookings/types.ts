@@ -3,6 +3,25 @@ export type SlotState =
 export type BookingStatus =
   'PENDING_PAYMENT' | 'CONFIRMED' | 'EXPIRED' | 'RELEASED' | 'CANCELLED'
 export type CancellationStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+export type RescheduleSlot = {
+  courtId: number
+  courtName: string
+  startsAt: string
+  endsAt: string
+}
+export type RescheduleRecord = {
+  id: number
+  previous: RescheduleSlot
+  next: RescheduleSlot
+  changedAt: string
+}
+
+export function rescheduleSlotText(slot: RescheduleSlot) {
+  const first = bookingDate(slot.startsAt)
+  const last = bookingDate(slot.endsAt)
+  const dates = first === last ? first : `${first} đến ${last}, mỗi ngày`
+  return `${slot.courtName} · ${dates} · ${bookingTime(slot.startsAt)}–${bookingTime(slot.endsAt)}`
+}
 export const cancellationStatusNames: Record<CancellationStatus, string> = {
   PENDING: 'Chờ duyệt hủy',
   APPROVED: 'Đã duyệt hủy',
@@ -89,6 +108,8 @@ export type Booking = {
   canPay: boolean
   canRelease: boolean
   canRequestCancellation: boolean
+  canReschedule: boolean
+  rescheduleHistory?: RescheduleRecord[]
   cancellation: CancellationRequest | null
   payments: {
     reference: string
@@ -119,6 +140,7 @@ export type Booking = {
   timeZone: string
   guestAccessToken?: string
   blocks: {
+    id: number
     courtId: number
     courtName: string
     startsAt: string

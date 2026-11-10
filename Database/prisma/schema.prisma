@@ -82,6 +82,7 @@ model TaiKhoan {
 
   yeuCauHuyDaGui  YeuCauHuy[] @relation("NguoiYeuCauHuy")
   yeuCauHuyDaXuLy YeuCauHuy[] @relation("NguoiXuLyHuy")
+  lichSuDoiDatSan LichSuDoiDatSan[]
 
   @@map("tai_khoan")
 }
@@ -172,6 +173,7 @@ model DonDat {
   thanhToan     ThanhToan[]
   yeuCauHuy     YeuCauHuy[]
   tinNhan       TinNhan[]
+  lichSuDoiDatSan LichSuDoiDatSan[]
 
   @@index([maTaiKhoan, ngayTao])
   @@index([trangThai, hanGiuCho])
@@ -216,6 +218,22 @@ model LichDatCoDinh {
   donDat DonDat @relation(fields: [maDon], references: [maDon], onDelete: Restrict, onUpdate: Cascade)
 
   @@map("lich_dat_co_dinh")
+}
+
+model LichSuDoiDatSan {
+  maLichSu   Int      @id @default(autoincrement())
+  maDon      Int
+  maNguoiDoi Int
+  lichCu     Json
+  lichMoi    Json
+  ngayDoi    DateTime @default(now()) @db.DateTime(0)
+
+  donDat   DonDat   @relation(fields: [maDon], references: [maDon], onDelete: Restrict, onUpdate: Cascade)
+  nguoiDoi TaiKhoan @relation(fields: [maNguoiDoi], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([maDon, maLichSu])
+  @@index([maNguoiDoi])
+  @@map("lich_su_doi_dat_san")
 }
 
 model YeuCauHuy {

@@ -13,6 +13,10 @@ import {
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { BookingClock } from '../scheduling/booking-clock.js';
 import {
+  rescheduleHistoryDetails,
+  rescheduleHistoryView,
+} from './booking-reschedule.js';
+import {
   bookingTransactionOptions,
   lockBooking,
 } from '../scheduling/booking-locks.js';
@@ -234,6 +238,7 @@ export class ManagedBookingsService {
       select: {
         ...summaryFields,
         yeuCauHuy: cancellationDetails,
+        lichSuDoiDatSan: rescheduleHistoryDetails,
         soDienThoaiLienHe: true,
         emailLienHe: true,
         chiTietDatSan: {
@@ -257,6 +262,7 @@ export class ManagedBookingsService {
     return {
       ...summarize(order, now),
       cancellation: cancellationView(order.yeuCauHuy[0]),
+      rescheduleHistory: rescheduleHistoryView(order.lichSuDoiDatSan),
       canOpenCancellationChat:
         order.yeuCauHuy[0]?.trangThai === 'APPROVED' &&
         order.yeuCauHuy[0].maNguoiXuLy === userId &&

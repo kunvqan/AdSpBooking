@@ -3,6 +3,8 @@ import { Link, useLocation } from 'react-router'
 import { useAuth } from '../features/auth/auth.context'
 import { ErrorState, LoadingState } from '../components/RequestState'
 import { getBooking } from '../features/bookings/api'
+import { BookingReschedule } from '../features/bookings/BookingReschedule'
+import { RescheduleHistory } from '../features/bookings/RescheduleHistory'
 import { CancellationSummary } from '../features/bookings/CancellationSummary'
 import { CancellationChat } from '../features/bookings/CancellationChat'
 import { BookingPaymentPanel } from '../features/payments/BookingPaymentPanel'
@@ -50,6 +52,8 @@ export function BookingDetailPage({
     [busy, setBusy] = useState(false),
     [actionError, setActionError] = useState(''),
     [confirm, setConfirm] = useState(false),
+    [showReschedule, setShowReschedule] = useState(false),
+    [rescheduleDone, setRescheduleDone] = useState(false),
     [showCancellation, setShowCancellation] = useState(false),
     [cancellationSent, setCancellationSent] = useState(false),
     [copied, setCopied] = useState(false)
@@ -211,6 +215,7 @@ export function BookingDetailPage({
             remaining={remaining}
             autoCheck={autoCheckPayment}
           />
+          <RescheduleHistory records={data.rescheduleHistory ?? []} />
           {user && !data.isGuest && data.cancellation && (
             <section className="management-card booking-cancellation">
               <CancellationSummary request={data.cancellation} />
@@ -279,6 +284,11 @@ export function BookingDetailPage({
               {actionError}
             </p>
           )}
+          {rescheduleDone && (
+            <p className="booking-help" role="status">
+              Đã cập nhật lịch đặt sân.
+            </p>
+          )}
           <div className="booking-actions">
             <Link
               className="button button-secondary"
@@ -295,9 +305,28 @@ export function BookingDetailPage({
                 Bỏ giữ chỗ
               </button>
             )}
+            {user &&
+              !data.isGuest &&
+              data.canReschedule &&
+              !showReschedule &&
+              !showCancellation &&
+              !cancellationSent && (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={Boolean(error)}
+                  onClick={() => {
+                    setRescheduleDone(false)
+                    setShowReschedule(true)
+                  }}
+                >
+                  Đổi lịch / Đổi sân
+                </button>
+              )}
             {auth.session?.user &&
               !data.isGuest &&
               data.canRequestCancellation &&
+              !showReschedule &&
               !showCancellation &&
               !cancellationSent && (
                 <button
@@ -310,6 +339,17 @@ export function BookingDetailPage({
                 </button>
               )}
           </div>
+          {user && !data.isGuest && data.canReschedule && showReschedule && (
+            <BookingReschedule
+              booking={data}
+              close={() => setShowReschedule(false)}
+              onChanged={() => {
+                setShowReschedule(false)
+                setRescheduleDone(true)
+                retry()
+              }}
+            />
+          )}
           {auth.session?.user &&
             !data.isGuest &&
             data.canRequestCancellation &&

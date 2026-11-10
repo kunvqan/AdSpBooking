@@ -32,6 +32,10 @@ import {
   selectionTimes,
 } from '../scheduling/booking-time.js';
 import type { CreateBookingDto, QuoteBookingDto } from '../dto/booking.dto.js';
+import type {
+  ConfirmRescheduleDto,
+  QuoteRescheduleDto,
+} from '../dto/booking-reschedule.dto.js';
 import { normalizeSelection } from '../scheduling/booking-selection.js';
 import {
   bookingTransactionOptions,
@@ -42,16 +46,25 @@ import {
   cancellationDetails,
   cancellationView,
 } from './booking-cancellation.js';
+import {
+  rescheduleHistoryDetails,
+  rescheduleHistoryView,
+} from './booking-reschedule.js';
 
 const detailsInclude = {
   thanhToan: { orderBy: { maThanhToan: 'desc' as const } },
   yeuCauHuy: cancellationDetails,
+  lichDatCoDinh: true,
   chiTietDatSan: {
-    orderBy: { batDau: 'asc' as const },
+    orderBy: [{ batDau: 'asc' as const }, { maChiTiet: 'asc' as const }],
     include: { san: { include: { cumSan: true } } },
   },
-} as const;
-type Booking = Prisma.DonDatGetPayload<{ include: typeof detailsInclude }>;
+} satisfies Prisma.DonDatInclude;
+type Booking = Prisma.DonDatGetPayload<{ include: typeof detailsInclude }> & {
+  lichSuDoiDatSan?: Prisma.LichSuDoiDatSanGetPayload<{
+    select: typeof rescheduleHistoryDetails.select;
+  }>[];
+};
 type Db = Pick<Prisma.TransactionClient, 'san' | 'bangGia' | 'chiTietDatSan'>;
 export type BookingActor = { user: AuthUser | null; sessionId: string };
 
@@ -355,6 +368,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
     }[],
     now: Date,
     recurring?: { from: string; to: string },
+    ignoredBlockIds?: number[],
   ) {
     const intervals = recurring
       ? blocks
@@ -367,6 +381,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
     const conflicts = await db.chiTietDatSan.findMany({
       where: {
         trangThai: 'ACTIVE',
+        maChiTiet: ignoredBlockIds ? { notIn: ignoredBlockIds } : undefined,
         OR: intervals.map((block) => ({
           maSan: block.courtId,
           batDau: { lt: block.endsAt },
@@ -375,25 +390,50 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
         donDat: this.blocking(now),
       },
       take: recurring ? undefined : 1,
+      orderBy: recurring ? { batDau: 'asc' } : undefined,
       select: { batDau: true, ketThuc: true },
     });
     if (!conflicts.length) return;
-    const dates = recurring
-      ? intervals
-          .filter((interval) =>
-            conflicts.some(
-              (conflict) =>
-                interval.startsAt < conflict.ketThuc &&
-                interval.endsAt > conflict.batDau,
-            ),
-          )
-          .map((interval) => interval.date.split('-').reverse().join('/'))
-      : [];
+
+    let message =
+      'Khung giờ vừa được đặt hoặc giữ chỗ. Vui lòng chọn lại lịch trống.';
+    if (recurring) {
+      const time = new Intl.DateTimeFormat('vi-VN', {
+        timeZone: BOOKING_TIME_ZONE,
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      });
+      const days: string[] = [];
+      for (const interval of intervals) {
+        const ranges: { start: Date; end: Date }[] = [];
+        for (const conflict of conflicts) {
+          if (conflict.batDau >= interval.endsAt) break;
+          if (conflict.ketThuc <= interval.startsAt) continue;
+          const start =
+            conflict.batDau > interval.startsAt ? conflict.batDau : interval.startsAt;
+          const end =
+            conflict.ketThuc < interval.endsAt ? conflict.ketThuc : interval.endsAt;
+          const previous = ranges.at(-1);
+          if (previous && start <= previous.end) {
+            if (end > previous.end) previous.end = end;
+          } else {
+            ranges.push({ start, end });
+          }
+        }
+        if (ranges.length) {
+          const date = interval.date.split('-').reverse().join('/');
+          const hours = ranges.map(
+            ({ start, end }) => `${time.format(start)}–${time.format(end)}`,
+          );
+          days.push(`${date} (${hours.join(', ')})`);
+        }
+      }
+      message = `Các khung giờ đã được đặt hoặc giữ chỗ gồm ${days.join(' · ')}. Vui lòng chọn lại lịch.`;
+    }
     throw new ConflictException({
       code: 'SLOT_UNAVAILABLE',
-      message: recurring
-        ? `Khung giờ ${recurring.from}–${recurring.to} đã được đặt hoặc giữ chỗ vào ngày ${dates.join(', ')}. Vui lòng chọn lại lịch.`
-        : 'Khung giờ vừa được đặt hoặc giữ chỗ. Vui lòng chọn lại lịch trống.',
+      message,
     });
   }
 
@@ -671,6 +711,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async receipt(order: Booking) {
+    const history = order.lichSuDoiDatSan;
     if (
       order.trangThai === 'PENDING_PAYMENT' &&
       order.hanGiuCho <= this.clock.now()
@@ -722,6 +763,8 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
         order.maTaiKhoan !== null &&
         !order.yeuCauHuy.length &&
         canCancelOrder(status, order.chiTietDatSan, now),
+      canReschedule: this.canReschedule(order, now),
+      ...(history ? { rescheduleHistory: rescheduleHistoryView(history) } : {}),
       cancellation: cancellationView(order.yeuCauHuy[0]),
       payments: order.thanhToan.map((p) => ({
         reference: p.maYeuCau,
@@ -761,6 +804,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
       serverNow: now.toISOString(),
       timeZone: BOOKING_TIME_ZONE,
       blocks: order.chiTietDatSan.map((b) => ({
+        id: b.maChiTiet,
         courtId: b.maSan,
         courtName: b.san.tenSan,
         startsAt: b.batDau.toISOString(),
@@ -772,10 +816,18 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  async authorizedOrder(id: number, actor: BookingActor, token?: string) {
+  async authorizedOrder(
+    id: number,
+    actor: BookingActor,
+    token?: string,
+    includeHistory = false,
+  ): Promise<Booking> {
     const order = await this.prisma.donDat.findUnique({
       where: { maDon: id },
-      include: detailsInclude,
+      include: {
+        ...detailsInclude,
+        ...(includeHistory ? { lichSuDoiDatSan: rescheduleHistoryDetails } : {}),
+      },
     });
     if (!order) this.hidden();
     this.authorize(order, actor, token);
@@ -783,7 +835,253 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async detail(id: number, actor: BookingActor, token?: string) {
-    return this.receipt(await this.authorizedOrder(id, actor, token));
+    return this.receipt(await this.authorizedOrder(id, actor, token, true));
+  }
+
+  private canReschedule(order: Booking, now: Date): boolean {
+    if (
+      order.maTaiKhoan === null ||
+      order.trangThai !== 'CONFIRMED' ||
+      order.yeuCauHuy[0]?.trangThai === 'PENDING'
+    )
+      return false;
+    const isFuture = (block: Booking['chiTietDatSan'][number]) =>
+      block.trangThai === 'ACTIVE' && block.batDau > now;
+    return order.loaiDon === 'RECURRING'
+      ? Boolean(order.lichDatCoDinh) &&
+          order.chiTietDatSan.length > 0 &&
+          order.chiTietDatSan.every(isFuture)
+      : order.chiTietDatSan.some(isFuture);
+  }
+
+  private async rescheduleSelection(
+    db: Db,
+    order: Booking,
+    dto: QuoteRescheduleDto,
+    now: Date,
+  ) {
+    if (!this.canReschedule(order, now))
+      throw new ConflictException(
+        'Đơn không còn đủ điều kiện đổi lịch hoặc đổi sân.',
+      );
+
+    const recurring = order.loaiDon === 'RECURRING';
+    if (recurring ? dto.blockIds !== undefined : !dto.blockIds?.length)
+      throw new BadRequestException(
+        recurring
+          ? 'Đơn cố định phải đổi cả chuỗi.'
+          : 'Chọn buổi chơi cần đổi.',
+      );
+    const source = recurring
+      ? order.chiTietDatSan
+      : order.chiTietDatSan.filter((block) =>
+          dto.blockIds?.includes(block.maChiTiet),
+        );
+    const first = source[0],
+      last = source.at(-1);
+    if (
+      !first ||
+      !last ||
+      (!recurring && source.length !== dto.blockIds?.length)
+    )
+      throw new ConflictException('Lịch cũ đã thay đổi. Hãy tải lại đơn.');
+    if (
+      source.some(
+        (block) => block.trangThai !== 'ACTIVE' || block.batDau <= now,
+      )
+    )
+      throw new ConflictException('Chỉ có thể đổi khung giờ chưa bắt đầu.');
+    if (
+      !recurring &&
+      source.some(
+        (block, index) =>
+          block.maSan !== first.maSan ||
+          (index > 0 &&
+            block.batDau.getTime() !== source[index - 1].ketThuc.getTime()),
+      )
+    )
+      throw new BadRequestException('Chọn các ô liền nhau trên cùng một sân.');
+
+    const series = order.lichDatCoDinh;
+    const recurringDays =
+      recurring && series
+        ? (series.ngayKetThuc.getTime() - series.ngayBatDau.getTime()) /
+            86400000 +
+          1
+        : undefined;
+    const duration =
+      (source.length / (recurringDays ?? 1)) * COURT_HOURS.blockMinutes;
+    if (!Number.isInteger(duration) || duration % COURT_HOURS.blockMinutes)
+      throw new ConflictException('Lịch hiện tại có thời lượng không hợp lệ.');
+    const to = clockText(clockMinutes(dto.from) + duration);
+    const target = await this.selection(
+      db,
+      {
+        courtId: dto.courtId,
+        date: dto.date,
+        from: dto.from,
+        to,
+        recurringDays,
+      },
+      now,
+    );
+    if (target.court.maCumSan !== first.san.maCumSan)
+      throw new BadRequestException(
+        'Chỉ có thể chuyển sang sân trong cùng cụm.',
+      );
+    if (
+      target.blocks.every(
+        (block, index) =>
+          block.courtId === source[index].maSan &&
+          block.startsAt.getTime() === source[index].batDau.getTime(),
+      )
+    )
+      throw new BadRequestException('Hãy chọn ngày, giờ hoặc sân khác.');
+
+    const sourceIds = source.map((block) => block.maChiTiet);
+    await this.checkAvailable(
+      db,
+      target.blocks,
+      now,
+      { from: dto.from, to },
+      sourceIds,
+    );
+    const previousTotal = source.reduce(
+      (sum, block) => sum.add(block.thanhTien),
+      new Prisma.Decimal(0),
+    );
+    const quoteHash = this.sign(
+      'reschedule',
+      JSON.stringify([
+        order.maDon,
+        order.chiTietDatSan.map((block) => block.maChiTiet),
+        sourceIds,
+        previousTotal.toFixed(2),
+        target.quoteHash,
+      ]),
+    );
+    const previous = {
+      courtId: first.maSan,
+      courtName: first.san.tenSan,
+      startsAt: first.batDau.toISOString(),
+      endsAt: last.ketThuc.toISOString(),
+    };
+    const next = {
+      courtId: dto.courtId,
+      courtName: target.court.tenSan,
+      startsAt: target.blocks[0].startsAt.toISOString(),
+      endsAt: target.blocks.at(-1)!.endsAt.toISOString(),
+    };
+    return {
+      sourceIds,
+      target,
+      recurringDays,
+      to,
+      previous,
+      next,
+      quote: {
+        previous,
+        next,
+        previousTotal: previousTotal.toFixed(2),
+        nextTotal: target.total.toFixed(2),
+        canConfirm: target.total.equals(previousTotal),
+        quoteHash,
+      },
+    };
+  }
+
+  async quoteReschedule(id: number, userId: number, dto: QuoteRescheduleDto) {
+    const order = await this.prisma.donDat.findFirst({
+      where: { maDon: id, maTaiKhoan: userId },
+      include: detailsInclude,
+    });
+    if (!order) this.hidden();
+    return (
+      await this.rescheduleSelection(this.prisma, order, dto, this.clock.now())
+    ).quote;
+  }
+
+  async confirmReschedule(
+    id: number,
+    userId: number,
+    dto: ConfirmRescheduleDto,
+  ) {
+    const where = { maDon: id, maTaiKhoan: userId };
+    const original = await this.prisma.donDat.findFirst({
+      where,
+      select: { chiTietDatSan: { select: { maSan: true } } },
+    });
+    if (!original) this.hidden();
+    const courtIds = new Set([
+      dto.courtId,
+      ...original.chiTietDatSan.map((block) => block.maSan),
+    ]);
+    const order = await this.prisma.$transaction(async (tx) => {
+      await lockBooking(tx, id, [...courtIds]);
+      const current = await tx.donDat.findFirst({
+        where,
+        include: detailsInclude,
+      });
+      if (!current) this.hidden();
+      if (current.chiTietDatSan.some((block) => !courtIds.has(block.maSan)))
+        throw new ConflictException('Lịch vừa thay đổi. Hãy tải lại đơn.');
+      const now = this.clock.now();
+      const change = await this.rescheduleSelection(tx, current, dto, now);
+      if (change.quote.quoteHash !== dto.quoteHash)
+        throw new ConflictException(
+          'Lịch hoặc giá vừa thay đổi. Hãy kiểm tra lại.',
+        );
+      if (!change.quote.canConfirm)
+        throw new ConflictException(
+          'Chỉ có thể đổi sang lịch có cùng giá đã trả.',
+        );
+
+      await tx.chiTietDatSan.deleteMany({
+        where: { maDon: id, maChiTiet: { in: change.sourceIds } },
+      });
+      return tx.donDat.update({
+        where: { maDon: id },
+        data: {
+          ngayCapNhat: now,
+          chiTietDatSan: {
+            createMany: {
+              data: change.target.blocks.map((block) => ({
+                maSan: block.courtId,
+                batDau: block.startsAt,
+                ketThuc: block.endsAt,
+                donGiaGio: block.rate,
+                tyLeGiam: change.target.discountRate,
+                thanhTien: block.amount,
+              })),
+            },
+          },
+          ...(change.recurringDays
+            ? {
+                lichDatCoDinh: {
+                  update: {
+                    ngayBatDau: calendarDate(dto.date),
+                    ngayKetThuc: calendarDate(
+                      change.target.blocks.at(-1)!.date,
+                    ),
+                    gioBatDau: new Date(`1970-01-01T${dto.from}:00Z`),
+                    gioKetThuc: new Date(`1970-01-01T${change.to}:00Z`),
+                  },
+                },
+              }
+            : {}),
+          lichSuDoiDatSan: {
+            create: {
+              maNguoiDoi: userId,
+              lichCu: change.previous,
+              lichMoi: change.next,
+              ngayDoi: now,
+            },
+          },
+        },
+        include: { ...detailsInclude, lichSuDoiDatSan: rescheduleHistoryDetails },
+      });
+    }, bookingTransactionOptions);
+    return this.receipt(order);
   }
 
   async requestCancellation(id: number, userId: number, reason: string) {

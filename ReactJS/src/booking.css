@@ -655,6 +655,7 @@
   font-weight: 600;
 }
 .booking-selection select,
+.booking-selection input,
 .booking-contact input,
 .guest-receipt-link input {
   width: 100%;

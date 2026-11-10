@@ -4,6 +4,7 @@ import type {
   BookingStatus,
   CancellationRequest,
   CancellationStatus,
+  RescheduleRecord,
 } from './types'
 
 type PaymentStatus = Booking['payments'][number]['status']
@@ -35,6 +36,7 @@ type ManagedBookingDetail = ManagedBookingSummary & {
   cancellation: CancellationRequest | null
   canApproveCancellation: boolean
   canOpenCancellationChat: boolean
+  rescheduleHistory: RescheduleRecord[]
   venue: ManagedBookings['venue']
   contact: { phone: string; email: string | null }
   slots: {

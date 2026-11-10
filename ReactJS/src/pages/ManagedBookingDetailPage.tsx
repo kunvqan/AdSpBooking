@@ -4,6 +4,7 @@ import { ErrorState, LoadingState } from '../components/RequestState'
 import { useAuth } from '../features/auth/auth.context'
 import { CancellationSummary } from '../features/bookings/CancellationSummary'
 import { CancellationChat } from '../features/bookings/CancellationChat'
+import { RescheduleHistory } from '../features/bookings/RescheduleHistory'
 import {
   getManagedBooking,
   managementBookingsPath,
@@ -194,6 +195,7 @@ export function ManagedBookingDetailPage({
               )}
             </section>
           )}
+          <RescheduleHistory records={order.rescheduleHistory ?? []} />
           <section
             className="managed-booking-section"
             aria-labelledby="managed-slots-title"
