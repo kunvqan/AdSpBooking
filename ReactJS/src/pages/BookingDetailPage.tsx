@@ -170,10 +170,12 @@ export function BookingDetailPage({
               <dt>Số điện thoại</dt>
               <dd>{data.contact.phone}</dd>
             </div>
-            <div>
-              <dt>Email</dt>
-              <dd>{data.contact.email}</dd>
-            </div>
+            {data.contact.email && (
+              <div>
+                <dt>Email</dt>
+                <dd>{data.contact.email}</dd>
+              </div>
+            )}
           </dl>
           {status === 'PENDING_PAYMENT' && (
             <div

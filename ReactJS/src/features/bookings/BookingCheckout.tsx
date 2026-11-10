@@ -29,8 +29,7 @@ export function BookingCheckout({
     navigate = useNavigate(),
     dialog = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState(user?.name ?? ''),
-    [phone, setPhone] = useState(user?.phone ?? ''),
-    [email, setEmail] = useState(user?.email ?? '')
+    [phone, setPhone] = useState(user?.phone ?? '')
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   useEffect(() => {
@@ -45,10 +44,9 @@ export function BookingCheckout({
         ? `account:${user.id}`
         : `guest:${auth.session?.csrfToken ?? ''}`
       const payload = prepareBooking(actor, {
-        slots: quote.slots,
+        ...(quote.recurring ?? { slots: quote.slots }),
         contactName: name.trim(),
         contactPhone: phone.trim(),
-        contactEmail: email.trim().toLowerCase(),
         quoteHash: quote.quoteHash,
       })
       const result = await auth.post<Booking>('/bookings', payload)
@@ -74,7 +72,9 @@ export function BookingCheckout({
     >
       <div className="checkout-title">
         <div>
-          <p className="eyebrow">ĐẶT SÂN VÃNG LAI</p>
+          <p className="eyebrow">
+            {quote.recurring ? 'ĐẶT LỊCH CỐ ĐỊNH' : 'ĐẶT SÂN VÃNG LAI'}
+          </p>
           <h2 id="checkout-title">Kiểm tra đơn đặt</h2>
         </div>
         <button
@@ -91,9 +91,15 @@ export function BookingCheckout({
           <div>
             <h3>{quote.venueName}</h3>
             <p>
-              {quote.courtCount} sân · {quote.slots.length} ô ·{' '}
-              {durationText(quote.totalMinutes)}
+              {quote.courtCount} sân ·{' '}
+              {quote.recurring
+                ? `${quote.recurring.recurringDays} ngày`
+                : `${quote.slots.length} ô`}{' '}
+              · {durationText(quote.totalMinutes)}
             </p>
+            {quote.originalTotal !== undefined && (
+              <p>Giá gốc {money(quote.originalTotal)} · Giảm 10% mỗi giờ</p>
+            )}
           </div>
           <strong>{money(quote.total)}</strong>
         </div>
@@ -135,7 +141,7 @@ export function BookingCheckout({
         )}
         <div className="booking-contact-grid">
           <label>
-            Họ và tên
+            Tên của bạn
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -143,30 +149,23 @@ export function BookingCheckout({
               minLength={2}
               maxLength={100}
               autoComplete="name"
+              placeholder="Nhập tên của bạn"
             />
           </label>
           <label>
             Số điện thoại
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              required
-              maxLength={20}
-              autoComplete="tel"
-              placeholder="Số điện thoại Việt Nam"
-            />
-          </label>
-          <label>
-            Email liên hệ
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              maxLength={254}
-              autoComplete="email"
-            />
+            <span className="booking-contact-phone">
+              <span aria-hidden="true">🇻🇳 +84</span>
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                required
+                maxLength={20}
+                autoComplete="tel"
+                placeholder="Nhập số điện thoại"
+              />
+            </span>
           </label>
         </div>
         {error && (

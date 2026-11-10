@@ -702,11 +702,51 @@
 }
 .booking-contact-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
+  gap: 16px;
+  padding: 18px;
+  border-radius: 8px;
+  background: #006837;
 }
-.booking-contact-grid label:last-child {
-  grid-column: 1 / -1;
+.booking-contact-grid label {
+  color: #fff;
+  text-transform: uppercase;
+}
+.booking-contact-phone {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+  background: #fff;
+  color: #285134;
+}
+.booking-contact-phone > span {
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.booking-contact-phone > input {
+  border-color: transparent;
+}
+.visual-booking-mode, .visual-recurring-fields {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.visual-booking-mode button[aria-pressed='true'] {
+  background: #006837;
+  border-color: #006837;
+  color: #fff;
+}
+.visual-recurring-fields label {
+  display: grid;
+  gap: 4px;
+}
+.visual-recurring-fields input, .visual-recurring-fields select {
+  border: 1px solid #d1ddcb;
+  border-radius: 6px;
+  padding: 8px;
+  background: #fff;
+  color: #285134;
 }
 .booking-help,
 .booking-warning {
@@ -1119,12 +1159,8 @@
   .booking-slots {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .booking-selection,
-  .booking-contact-grid {
+  .booking-selection {
     grid-template-columns: 1fr;
-  }
-  .booking-contact-grid label:last-child {
-    grid-column: auto;
   }
   .receipt-fields > div {
     grid-template-columns: 1fr;

@@ -133,6 +133,9 @@ export async function bookingFixture({ origins = [], paymentConfig } = {}) {
         await prisma.thanhToan.deleteMany({
           where: { maDon: { in: bookingIds } },
         });
+        await prisma.lichDatCoDinh.deleteMany({
+          where: { maDon: { in: bookingIds } },
+        });
         await prisma.chiTietDatSan.deleteMany({
           where: { maDon: { in: bookingIds } },
         });

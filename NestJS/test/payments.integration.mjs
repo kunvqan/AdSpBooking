@@ -104,6 +104,44 @@ test('VNPay payment API uses real MySQL/Redis with isolated merchant credentials
     });
 
     await t.test(
+      'one signed VNPay callback confirms all 30 daily slots of a Guest order',
+      async () => {
+        const selection = {
+          courtId: f.courts[1].maSan,
+          date: f.date,
+          from: '22:00',
+          to: '22:30',
+          recurringDays: 30,
+        };
+        const quote = (await guest.post('/bookings/quote', selection)).body;
+        const order = (
+          await guest.post(
+            '/bookings',
+            {
+              ...selection,
+              contactName: f.contact.contactName,
+              contactPhone: f.contact.contactPhone,
+              quoteHash: quote.quoteHash,
+              requestKey: randomUUID(),
+            },
+            201,
+          )
+        ).body;
+        const payment = (await pay(guest, order)).body;
+        assert.equal(
+          new URL(payment.paymentUrl).searchParams.get('vnp_Amount'),
+          '135000000',
+        );
+        assert.equal((await ipn(fields(payment))).body.RspCode, '00');
+        const receipt = (await detail(guest, order)).body;
+        assert.equal(receipt.status, 'CONFIRMED');
+        assert.equal(receipt.blocks.length, 30);
+        assert.equal(receipt.payments.length, 1);
+        assert.equal(receipt.contact.email, null);
+      },
+    );
+
+    await t.test(
       'Guest URL contains server amount and original deadline; concurrent requests reuse one attempt',
       async () => {
         const order = await newOrder(guest, [

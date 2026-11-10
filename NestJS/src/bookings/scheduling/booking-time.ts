@@ -4,6 +4,9 @@ import { COURT_HOURS } from '../../venues/pricing.js';
 
 export const HOLD_SECONDS = 600;
 export const BOOKING_TIME_ZONE = 'Asia/Ho_Chi_Minh';
+export const RECURRING_MIN_DAYS = 30;
+export const RECURRING_MAX_DAYS = 90;
+export const RECURRING_DISCOUNT = 0.1;
 
 export function clockMinutes(value: string): number {
   if (!/^\d{2}:\d{2}$/.test(value))

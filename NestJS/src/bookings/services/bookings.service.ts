@@ -24,6 +24,7 @@ import { BookingHoldsService } from './booking-holds.service.js';
 import {
   BOOKING_TIME_ZONE,
   HOLD_SECONDS,
+  RECURRING_DISCOUNT,
   clockMinutes,
   clockText,
   localInstant,
@@ -142,14 +143,18 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
   private digest(value: string): string {
     return createHash('sha256').update(value).digest('hex');
   }
-  private requestHash(dto: CreateBookingDto): string {
+  private requestHash(
+    dto: CreateBookingDto,
+    slots: ReturnType<typeof normalizeSelection>,
+  ): string {
     return this.digest(
       JSON.stringify([
-        normalizeSelection(dto),
+        slots,
         dto.contactName,
         dto.contactPhone,
         dto.contactEmail,
         dto.quoteHash,
+        ...(dto.recurringDays ? [dto.recurringDays] : []),
       ]),
     );
   }
@@ -203,8 +208,12 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  private async selection(db: Db, dto: QuoteBookingDto, now: Date) {
-    const slots = normalizeSelection(dto);
+  private async selection(
+    db: Db,
+    dto: QuoteBookingDto,
+    now: Date,
+    slots = normalizeSelection(dto),
+  ) {
     const courtIds = [...new Set(slots.map((slot) => slot.courtId))];
     const courts = await db.san.findMany({
       where: { maSan: { in: courtIds } },
@@ -246,28 +255,53 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
       startsAt: Date;
       endsAt: Date;
       rate: Prisma.Decimal;
+      originalAmount: Prisma.Decimal;
       amount: Prisma.Decimal;
     }[] = [];
+    const discountRate = dto.recurringDays ? RECURRING_DISCOUNT : 0;
+    const priceMultiplier = new Prisma.Decimal(1).minus(discountRate);
+    let recurringSubtotal = new Prisma.Decimal(0);
+    const pricesByCourt = new Map(
+      courtIds.map((id) => [id, rules.filter((rule) => rule.maSan === id)]),
+    );
+    const periodsByDay = new Map<string, ReturnType<typeof resolvePrices>>();
     for (const slot of slots) {
       const start = clockMinutes(slot.from);
       const end = start + COURT_HOURS.blockMinutes;
       const times = selectionTimes(slot.date, slot.from, clockText(end), now);
-      const periods = resolvePrices(
-        rules.filter((rule) => rule.maSan === slot.courtId),
-        times.calendar,
-      );
+      const key = `${slot.courtId}:${slot.date}`;
+      let periods = periodsByDay.get(key);
+      if (!periods) {
+        periods = resolvePrices(
+          pricesByCourt.get(slot.courtId) ?? [],
+          times.calendar,
+        );
+        periodsByDay.set(key, periods);
+      }
       const period = periods.find(
         (p) => clockMinutes(p.from) <= start && clockMinutes(p.to) >= end,
       );
       if (!period?.hourlyRate)
         throw new ConflictException(
-          'Một phần khung giờ chưa có bảng giá, chưa thể đặt.',
+          dto.recurringDays
+            ? `Ngày ${slot.date.split('-').reverse().join('/')}, khung giờ ${slot.from}–${clockText(end)} chưa có bảng giá.`
+            : 'Một phần khung giờ chưa có bảng giá, chưa thể đặt.',
         );
       const rate = new Prisma.Decimal(period.hourlyRate);
       if (rate.isNegative())
         throw new ConflictException(
           'Bảng giá chưa hợp lệ. Vui lòng liên hệ người quản lý sân.',
         );
+      const base = rate.mul(COURT_HOURS.blockMinutes).div(60);
+      let amount = base.toDecimalPlaces(2);
+      if (discountRate) {
+        const nextSubtotal = recurringSubtotal.add(base.mul(priceMultiplier));
+        // Allocate whole VND while rounding the complete VNPay total only once.
+        amount = nextSubtotal
+          .toDecimalPlaces(0)
+          .minus(recurringSubtotal.toDecimalPlaces(0));
+        recurringSubtotal = nextSubtotal;
+      }
       blocks.push({
         courtId: slot.courtId,
         courtName: courts.find((court) => court.maSan === slot.courtId)!.tenSan,
@@ -277,7 +311,8 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
         startsAt: times.startsAt,
         endsAt: times.endsAt,
         rate,
-        amount: rate.mul(COURT_HOURS.blockMinutes).div(60).toDecimalPlaces(2),
+        originalAmount: base.toDecimalPlaces(2),
+        amount,
       });
     }
     const total = blocks.reduce(
@@ -296,6 +331,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
           b.amount.toFixed(2),
         ]),
         total.toFixed(2),
+        ...(dto.recurringDays ? [dto.recurringDays, discountRate] : []),
       ]),
     );
     return {
@@ -304,32 +340,61 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
       slots,
       blocks,
       total,
+      discountRate,
       quoteHash,
     };
   }
   private async checkAvailable(
     db: Db,
-    blocks: { courtId: number; startsAt: Date; endsAt: Date }[],
+    blocks: {
+      courtId: number;
+      date: string;
+      from: string;
+      startsAt: Date;
+      endsAt: Date;
+    }[],
     now: Date,
+    recurring?: { from: string; to: string },
   ) {
-    const conflict = await db.chiTietDatSan.findFirst({
+    const intervals = recurring
+      ? blocks
+          .filter((block) => block.from === recurring.from)
+          .map((block) => ({
+            ...block,
+            endsAt: localInstant(block.date, clockMinutes(recurring.to)),
+          }))
+      : blocks;
+    const conflicts = await db.chiTietDatSan.findMany({
       where: {
         trangThai: 'ACTIVE',
-        OR: blocks.map((block) => ({
+        OR: intervals.map((block) => ({
           maSan: block.courtId,
           batDau: { lt: block.endsAt },
           ketThuc: { gt: block.startsAt },
         })),
         donDat: this.blocking(now),
       },
-      select: { maChiTiet: true },
+      take: recurring ? undefined : 1,
+      select: { batDau: true, ketThuc: true },
     });
-    if (conflict)
-      throw new ConflictException({
-        code: 'SLOT_UNAVAILABLE',
-        message:
-          'Khung giờ vừa được đặt hoặc giữ chỗ. Vui lòng chọn lại lịch trống.',
-      });
+    if (!conflicts.length) return;
+    const dates = recurring
+      ? intervals
+          .filter((interval) =>
+            conflicts.some(
+              (conflict) =>
+                interval.startsAt < conflict.ketThuc &&
+                interval.endsAt > conflict.batDau,
+            ),
+          )
+          .map((interval) => interval.date.split('-').reverse().join('/'))
+      : [];
+    throw new ConflictException({
+      code: 'SLOT_UNAVAILABLE',
+      message: recurring
+        ? `Khung giờ ${recurring.from}–${recurring.to} đã được đặt hoặc giữ chỗ vào ngày ${dates.join(', ')}. Vui lòng chọn lại lịch.`
+        : 'Khung giờ vừa được đặt hoặc giữ chỗ. Vui lòng chọn lại lịch trống.',
+    });
   }
 
   async availability(courtId: number, date: string) {
@@ -446,7 +511,16 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
   async quote(dto: QuoteBookingDto) {
     const now = this.clock.now(),
       result = await this.selection(this.prisma, dto, now);
-    await this.checkAvailable(this.prisma, result.blocks, now);
+    const recurring = dto.recurringDays
+      ? {
+          courtId: result.slots[0].courtId,
+          date: result.blocks[0].date,
+          from: result.blocks[0].from,
+          to: result.blocks.at(-1)!.to,
+          recurringDays: dto.recurringDays,
+        }
+      : undefined;
+    await this.checkAvailable(this.prisma, result.blocks, now, recurring);
     return {
       slots: result.slots,
       totalMinutes: result.blocks.length * COURT_HOURS.blockMinutes,
@@ -459,6 +533,17 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
       from: dto.from,
       to: dto.to,
       total: result.total.toFixed(2),
+      ...(recurring
+        ? {
+            recurring,
+            originalTotal: result.blocks
+              .reduce(
+                (sum, block) => sum.add(block.originalAmount),
+                new Prisma.Decimal(0),
+              )
+              .toFixed(2),
+          }
+        : {}),
       quoteHash: result.quoteHash,
       holdSeconds: HOLD_SECONDS,
       blocks: result.blocks.map((b) => ({
@@ -474,11 +559,12 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async create(dto: CreateBookingDto, actor: BookingActor) {
-    const courtIds = [
-      ...new Set(normalizeSelection(dto).map((slot) => slot.courtId)),
-    ].sort((a, b) => a - b);
+    const slots = normalizeSelection(dto);
+    const courtIds = [...new Set(slots.map((slot) => slot.courtId))].sort(
+      (a, b) => a - b,
+    );
     const key = this.key(dto, actor),
-      hash = this.requestHash(dto);
+      hash = this.requestHash(dto, slots);
     let order: Booking;
     try {
       order = await this.prisma.$transaction(
@@ -492,21 +578,26 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
           });
           if (previous) return this.sameRequest(previous, hash);
           const now = this.clock.now(),
-            result = await this.selection(tx, dto, now);
+            result = await this.selection(tx, dto, now, slots);
           if (dto.quoteHash !== result.quoteHash)
             throw new ConflictException({
               code: 'PRICE_CHANGED',
               message:
                 'Bảng giá đã thay đổi. Vui lòng xem lại tiền trước khi giữ chỗ.',
             });
-          await this.checkAvailable(tx, result.blocks, now);
+          const first = result.blocks[0],
+            last = result.blocks.at(-1)!;
+          const recurring = dto.recurringDays
+            ? { from: first.from, to: last.to }
+            : undefined;
+          await this.checkAvailable(tx, result.blocks, now, recurring);
           return tx.donDat.create({
             data: {
               maTaiKhoan: actor.user?.id ?? null,
-              loaiDon: 'CASUAL',
+              loaiDon: recurring ? 'RECURRING' : 'CASUAL',
               tenLienHe: dto.contactName,
               soDienThoaiLienHe: dto.contactPhone,
-              emailLienHe: dto.contactEmail,
+              emailLienHe: dto.contactEmail ?? actor.user?.email ?? null,
               tongTien: result.total,
               hanGiuCho: new Date(now.getTime() + HOLD_SECONDS * 1000),
               ngayTao: now,
@@ -516,12 +607,26 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
               maTraCuuHash: actor.user
                 ? null
                 : this.digest(this.guestToken(key)),
+              ...(recurring
+                ? {
+                    lichDatCoDinh: {
+                      create: {
+                        ngayBatDau: calendarDate(first.date),
+                        ngayKetThuc: calendarDate(last.date),
+                        gioBatDau: new Date(`1970-01-01T${recurring.from}:00Z`),
+                        gioKetThuc: new Date(`1970-01-01T${recurring.to}:00Z`),
+                        cacThu: [0, 1, 2, 3, 4, 5, 6],
+                      },
+                    },
+                  }
+                : {}),
               chiTietDatSan: {
                 create: result.blocks.map((b) => ({
                   maSan: b.courtId,
                   batDau: b.startsAt,
                   ketThuc: b.endsAt,
                   donGiaGio: b.rate,
+                  tyLeGiam: result.discountRate,
                   thanhTien: b.amount,
                 })),
               },

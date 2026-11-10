@@ -52,6 +52,10 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
   const [cart, setCart] = useState<CartSlot[]>([]),
     [expanded, setExpanded] = useState(false),
     [zoom, setZoom] = useState(50)
+  const [recurring, setRecurring] = useState(false),
+    [recurringSlot, setRecurringSlot] = useState<CartSlot | null>(null),
+    [recurringTo, setRecurringTo] = useState(''),
+    [recurringDays, setRecurringDays] = useState('30')
   const [quote, setQuote] = useState<BookingQuote | null>(null),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
@@ -64,7 +68,22 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
     load,
   )
   const data = resource.data
-  const selected = new Set(cart.map(slotKey))
+  const dayCount = Number(recurringDays)
+  const validDayCount =
+    Number.isInteger(dayCount) && dayCount >= 30 && dayCount <= 90
+  const recurringEndOptions: string[] = []
+  if (recurringSlot) {
+    const slots =
+      data?.courts.find((court) => court.id === recurringSlot.courtId)?.slots ??
+      []
+    for (const slot of slots) {
+      if (slot.from < recurringSlot.from) continue
+      if (slot.state !== 'AVAILABLE') break
+      recurringEndOptions.push(slot.to)
+    }
+  }
+  const activeCart = recurring ? [] : cart
+  const selected = new Set(activeCart.map(slotKey))
   const days = Array.from({ length: 21 }, (_, index) => addDays(anchor, index))
   const sorted = [...cart].sort(
     (a, b) =>
@@ -79,14 +98,17 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
   const available = Boolean(
     data &&
     !resource.error &&
-    cart.every(
-      (item) =>
-        item.date !== date ||
-        data.courts
-          .find((court) => court.id === item.courtId)
-          ?.slots.find((slot) => slot.from === item.from)?.state ===
-          'AVAILABLE',
-    ),
+    (recurring
+      ? recurringSlot?.date === date &&
+        recurringEndOptions.includes(recurringTo)
+      : cart.every(
+          (item) =>
+            item.date !== date ||
+            data.courts
+              .find((court) => court.id === item.courtId)
+              ?.slots.find((slot) => slot.from === item.from)?.state ===
+              'AVAILABLE',
+        )),
   )
   function toggle(item: CartSlot) {
     setCart((old) =>
@@ -103,13 +125,24 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
     setBusy(true)
     setError('')
     try {
-      const result = await auth.post<BookingQuote>('/bookings/quote', {
-        slots: sorted.map(({ courtId, date: slotDate, from }) => ({
-          courtId,
-          date: slotDate,
-          from,
-        })),
-      })
+      const result = await auth.post<BookingQuote>(
+        '/bookings/quote',
+        recurringSlot && recurring
+          ? {
+              courtId: recurringSlot.courtId,
+              date,
+              from: recurringSlot.from,
+              to: recurringTo,
+              recurringDays: dayCount,
+            }
+          : {
+              slots: sorted.map(({ courtId, date: slotDate, from }) => ({
+                courtId,
+                date: slotDate,
+                from,
+              })),
+            },
+      )
       setQuote(result)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Chưa thể xem tiền.')
@@ -193,6 +226,7 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
               disabled={busy || day < today}
               onClick={() => {
                 setParams({ date: day })
+                if (day !== date) setRecurringSlot(null)
                 setError('')
               }}
             >
@@ -214,9 +248,32 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
           Xem sân &amp; bảng giá
         </Link>
       </div>
+      <div
+        className="visual-booking-mode"
+        role="group"
+        aria-label="Hình thức đặt sân"
+      >
+        {[false, true].map((fixed) => (
+          <button
+            key={String(fixed)}
+            type="button"
+            className="button button-secondary"
+            aria-pressed={recurring === fixed}
+            disabled={busy}
+            onClick={() => {
+              setRecurring(fixed)
+              setError('')
+              setQuote(null)
+            }}
+          >
+            {fixed ? 'Đặt lịch cố định' : 'Đặt vãng lai'}
+          </button>
+        ))}
+      </div>
       <p className="visual-instruction">
-        Chọn ô trống để thêm vào giỏ, nhấn lại để bỏ chọn. Mỗi ô 30 phút · Giờ
-        Việt Nam. Chỉ giữ chỗ sau khi bạn xác nhận đơn.
+        {recurring
+          ? 'Chọn ngày bắt đầu và ô giờ trống. Lịch tự lặp cùng sân, cùng khung giờ mỗi ngày, giảm 10% giá mỗi giờ.'
+          : 'Chọn ô trống để thêm vào giỏ, nhấn lại để bỏ chọn. Mỗi ô 30 phút · Giờ Việt Nam. Chỉ giữ chỗ sau khi bạn xác nhận đơn.'}
       </p>
       {!data && !resource.error && (
         <LoadingState message="Đang tải lịch sân…" />
@@ -267,7 +324,12 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
                           to: slot.to,
                           amount: slot.amount ?? '0.00',
                         },
-                        isSelected = selected.has(slotKey(item))
+                        isSelected = recurring
+                          ? recurringSlot?.courtId === item.courtId &&
+                            recurringSlot.date === date &&
+                            item.from >= recurringSlot.from &&
+                            item.from < recurringTo
+                          : selected.has(slotKey(item))
                       return (
                         <td key={slot.from}>
                           <button
@@ -277,13 +339,19 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
                               busy ||
                               (!isSelected &&
                                 (slot.state !== 'AVAILABLE' ||
-                                  cart.length >= 200)) ||
+                                  (!recurring && cart.length >= 200))) ||
                               Boolean(resource.error)
                             }
                             aria-pressed={isSelected}
                             aria-label={`${court.name}, ${date}, ${slot.from}–${slot.to}, ${isSelected ? 'Đang chọn' : slotStateNames[slot.state]}`}
                             title={`${court.name} · ${slot.from}–${slot.to} · ${isSelected ? 'Đang chọn' : slotStateNames[slot.state]}${slot.amount !== null ? ` · ${money(slot.amount)}` : ''}`}
-                            onClick={() => toggle(item)}
+                            onClick={() => {
+                              if (!recurring) return toggle(item)
+                              setRecurringSlot(item)
+                              setRecurringTo(item.to)
+                              setError('')
+                              setQuote(null)
+                            }}
                           >
                             {isSelected ? '✓' : ''}
                           </button>
@@ -316,57 +384,109 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
         />
       </div>
       <section className="visual-cart" aria-label="Giỏ đặt sân">
-        <button
-          className="visual-cart-toggle"
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
-        >
-          {expanded ? '⌄ Thu gọn giỏ' : `⌃ Xem ${cart.length} ô đã chọn`}
-        </button>
-        {expanded && (
-          <div className="visual-cart-items">
-            {sorted.length ? (
-              sorted.map((item) => (
-                <div key={slotKey(item)}>
-                  <span>
-                    <strong>{item.courtName}</strong> ·{' '}
-                    {item.date.split('-').reverse().join('/')} · {item.from}–
-                    {item.to}
-                  </span>
-                  <strong>{money(item.amount)}</strong>
-                  <button
-                    type="button"
-                    aria-label={`Bỏ ${item.courtName}, ${item.date}, ${item.from}`}
-                    disabled={busy}
-                    onClick={() => toggle(item)}
-                  >
-                    ×
-                  </button>
-                </div>
-              ))
-            ) : (
-              <p>Giỏ đang trống. Chọn các ô giờ trên lịch để bắt đầu.</p>
+        {recurring ? (
+          <div className="visual-recurring-fields">
+            <label>
+              Số ngày liên tiếp
+              <input
+                type="number"
+                min={30}
+                max={90}
+                step={1}
+                value={recurringDays}
+                disabled={busy}
+                onChange={(event) => {
+                  setRecurringDays(event.target.value)
+                  setError('')
+                }}
+              />
+            </label>
+            {recurringSlot && (
+              <label>
+                Giờ kết thúc mỗi ngày
+                <select
+                  value={recurringTo}
+                  disabled={busy || !recurringEndOptions.length}
+                  onChange={(event) => {
+                    setRecurringTo(event.target.value)
+                    setError('')
+                  }}
+                >
+                  {recurringEndOptions.map((end) => (
+                    <option key={end}>{end}</option>
+                  ))}
+                </select>
+              </label>
             )}
+            <p>
+              {!validDayCount
+                ? 'Chọn từ 30 đến 90 ngày.'
+                : recurringSlot?.date === date
+                  ? `${recurringSlot.courtName} · ${recurringSlot.from}–${recurringTo} mỗi ngày · ${date.split('-').reverse().join('/')} đến ${addDays(
+                      date,
+                      dayCount - 1,
+                    )
+                      .split('-')
+                      .reverse()
+                      .join('/')}`
+                  : 'Chọn ngày bắt đầu và giờ trên lịch.'}
+            </p>
           </div>
-        )}
-        <div className="visual-cart-totals">
-          <strong>Tổng giờ: {durationText(cart.length * 30)}</strong>
-          {cart.length > 0 && (
+        ) : (
+          <>
             <button
+              className="visual-cart-toggle"
               type="button"
-              className="visual-clear-cart"
-              disabled={busy}
-              onClick={() => {
-                setCart([])
-                setError('')
-              }}
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
             >
-              Bỏ chọn tất cả ({cart.length} ô)
+              {expanded ? '⌄ Thu gọn giỏ' : `⌃ Xem ${cart.length} ô đã chọn`}
             </button>
-          )}
-          <strong>Tổng tiền: {money(total)}</strong>
-        </div>
+            {expanded && (
+              <div className="visual-cart-items">
+                {sorted.length ? (
+                  sorted.map((item) => (
+                    <div key={slotKey(item)}>
+                      <span>
+                        <strong>{item.courtName}</strong> ·{' '}
+                        {item.date.split('-').reverse().join('/')} · {item.from}
+                        –{item.to}
+                      </span>
+                      <strong>{money(item.amount)}</strong>
+                      <button
+                        type="button"
+                        aria-label={`Bỏ ${item.courtName}, ${item.date}, ${item.from}`}
+                        disabled={busy}
+                        onClick={() => toggle(item)}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))
+                ) : (
+                  <p>Giỏ đang trống. Chọn các ô giờ trên lịch để bắt đầu.</p>
+                )}
+              </div>
+            )}
+            <div className="visual-cart-totals">
+              <strong>Tổng giờ: {durationText(cart.length * 30)}</strong>
+              {cart.length > 0 && (
+                <button
+                  type="button"
+                  className="visual-clear-cart"
+                  disabled={busy}
+                  onClick={() => {
+                    setCart([])
+                    setError('')
+                  }}
+                >
+                  Bỏ chọn tất cả ({cart.length} ô)
+                </button>
+              )}
+              <strong>Tổng tiền: {money(total)}</strong>
+            </div>
+          </>
+        )}
         {error && (
           <p className="visual-cart-error" role="alert">
             {error}
@@ -375,7 +495,10 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
         <button
           className="visual-next"
           disabled={
-            !cart.length || !available || busy || auth.status !== 'ready'
+            (recurring ? !validDayCount : !cart.length) ||
+            !available ||
+            busy ||
+            auth.status !== 'ready'
           }
           onClick={() => {
             void next()

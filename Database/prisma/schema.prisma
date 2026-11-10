@@ -149,7 +149,7 @@ model DonDat {
 
   tenLienHe         String @db.VarChar(100)
   soDienThoaiLienHe String @db.VarChar(20)
-  emailLienHe       String @db.VarChar(254)
+  emailLienHe       String? @db.VarChar(254)
 
   trangThai TrangThaiDonDat @default(PENDING_PAYMENT)
   tongTien  Decimal         @db.Decimal(12, 2)

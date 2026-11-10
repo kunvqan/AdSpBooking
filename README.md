@@ -1,6 +1,6 @@
 # AdSpBooking
 
-Website đặt sân cầu lông. Đã có tra cứu cụm sân, bản đồ, bảng giá, xác thực, đặt sân vãng lai, giữ chỗ 10 phút, thanh toán VNPay Sandbox và quản lý đơn theo cụm. Khách có tài khoản có thể yêu cầu hủy, nhân viên và chủ sân được phân công có thể duyệt hoặc từ chối. Đặt cố định và chat chưa triển khai API/giao diện.
+Website đặt sân cầu lông. Khách có thể tra cứu cụm sân, xem bản đồ và bảng giá, đặt sân vãng lai hoặc cố định, giữ chỗ 10 phút và thanh toán qua VNPay Sandbox. Nhân viên và chủ sân được phân công có thể quản lý đơn theo cụm và xử lý yêu cầu hủy. Sau khi yêu cầu hủy được duyệt, người duyệt và khách có tài khoản có thể chat trong đơn.
 
 ## Công nghệ và cấu trúc
 
@@ -60,7 +60,7 @@ Sau đó mở hai terminal chạy frontend/backend như phần trên.
 | `/venues/map?q=...&bbox=...&selected=...` | Bản đồ, ghim và thông tin cụm sân | `GET /api/venues/map?q=...&bbox=...` |
 | `/venues/:id` | Cụm sân và sân con | `GET /api/venues/:id` |
 | Trong trang chi tiết | Chọn sân/ngày, xem giá | `GET /api/courts/:id/prices?date=YYYY-MM-DD` |
-| `/venues/:id/booking?date=YYYY-MM-DD` | Lịch trực quan: chọn nhiều ô 30 phút ở nhiều sân trong cùng cụm | `GET /api/venues/:id/availability?date=YYYY-MM-DD` |
+| `/venues/:id/booking?date=YYYY-MM-DD` | Đặt vãng lai nhiều ô 30 phút hoặc đặt cố định một sân từ 30 đến 90 ngày liên tiếp | `GET /api/venues/:id/availability?date=YYYY-MM-DD` |
 | `/bookings` | Lịch sử đơn của tài khoản; liên kết Guest lưu trong phiên trình duyệt | `GET /api/me/bookings?page=1` cho tài khoản |
 | `/bookings/:id` | Chi tiết, đếm ngược và bỏ giữ chỗ | `GET /api/bookings/:id`, `POST /api/bookings/:id/release` |
 
@@ -90,13 +90,16 @@ API `GET /api/venues/map` không phân trang theo danh sách sáu mục. `bbox=w
 
 `npm run test:maps` kiểm tra MySQL/Redis thật với dữ liệu và tài khoản tạm: Guest/tài khoản, tọa độ 0, thiếu tọa độ, lọc tên/địa chỉ, biên vùng, tham số sai/lặp và giới hạn 200 độc lập với phân trang sáu mục. Chạy kiểm thử trình duyệt cho chọn ghim/danh sách, popup, tìm kiếm, không có kết quả, chi tiết/đặt sân/quay lại và thử lại khi API/bản đồ nền gián đoạn.
 
-## Đặt sân vãng lai và giữ chỗ
+## Đặt sân vãng lai, đặt sân cố định và giữ chỗ
 
-Từ chi tiết cụm sân, chọn **Đặt lịch trực quan**. Lịch hiển thị các sân theo hàng và giờ theo cột. Nhấn ô trống để thêm vào giỏ; nhấn lại để bỏ riêng ô đó. Có thể chọn nhiều sân trong cùng cụm, các giờ không liền nhau và nhiều ngày. Chuyển ngày không xóa các ô đã chọn. Thanh dưới cùng hiển thị tổng giờ/tiền, danh sách ô và nút **Tiếp theo**. Có điều chỉnh độ rộng cột; không có chức năng sự kiện.
+Từ chi tiết cụm sân, chọn **Đặt lịch trực quan**. Lịch hiển thị các sân theo hàng và giờ theo cột.
 
-Chọn **Tiếp theo** để backend kiểm tra toàn bộ giỏ và tính tiền, sau đó nhập thông tin liên hệ và chọn **Giữ chỗ 10 phút**. Chọn ô chỉ tạo giỏ tạm trên giao diện, chưa chiếm lịch của người khác. Giỏ tối đa 200 ô; mỗi ô dài 30 phút, trong 06:00–23:00 giờ Việt Nam. Thiếu giá, sân ngừng hoạt động, giờ đã bắt đầu, ô lặp hoặc sân khác cụm đều bị từ chối.
+- **Đặt vãng lai.** Nhấn ô trống để thêm vào giỏ và nhấn lại để bỏ ô đó. Có thể chọn tối đa 200 ô ở nhiều sân trong cùng cụm, nhiều ngày hoặc nhiều khoảng giờ rời nhau. Chuyển ngày vẫn giữ các ô đã chọn.
+- **Đặt lịch cố định.** Chọn một sân, ngày bắt đầu và khung giờ một lần. Mặc định đặt 30 ngày liên tiếp tính cả ngày bắt đầu, có thể tăng đến 90 ngày. Cùng sân và khung giờ được lặp mỗi ngày. Backend giảm 10% theo giá thực tế của từng khung giờ. Nếu có xung đột, giao diện báo ngày bị trùng để khách chọn lại. Một giao dịch VNPay thành công xác nhận toàn bộ lịch trong đơn.
 
-Backend lưu từng ô cùng giá tại thời điểm đặt, dùng Decimal để tính tiền. Khi giá thay đổi sau lúc xem tiền, khách phải kiểm tra lại trước khi giữ. Mỗi lần tạo đơn khóa các hàng sân theo thứ tự mã sân trong transaction MySQL, kiểm tra từng ô rồi mới ghi toàn bộ đơn. Chỉ một ô xung đột cũng từ chối cả giỏ; các khoảng không được chọn vẫn còn trống.
+Mỗi ô dài 30 phút trong giờ hoạt động 06:00–23:00 theo giờ Việt Nam. Chọn **Tiếp theo** để kiểm tra lịch và xem giá. Form giữ chỗ yêu cầu tên và số điện thoại. Khách đăng nhập được điền sẵn tên và số điện thoại nếu hồ sơ đã có. Guest có thể giữ chỗ mà không cần cung cấp email.
+
+Khi khách chọn **Giữ chỗ 10 phút**, backend khóa các hàng sân theo thứ tự mã sân trong transaction MySQL, kiểm tra lại lịch và giá rồi mới ghi toàn bộ đơn. Chỉ một ô xung đột cũng từ chối cả đơn. Nếu giá thay đổi sau khi xem báo giá, khách cần kiểm tra lại trước khi giữ chỗ. Backend lưu giá và mức giảm đã chốt cho từng ô.
 
 Đơn mới có trạng thái `PENDING_PAYMENT`, hạn giữ 600 giây. Tải lại trang hoặc gửi lại cùng yêu cầu không kéo dài hạn và không tạo thêm đơn. Backend cập nhật đơn hết hạn mỗi 15 giây; truy vấn lịch luôn xét hạn thực tế nên ô hết hạn có thể đặt lại ngay cả khi tác vụ cập nhật chưa chạy. Redis lưu metadata giữ chỗ có TTL; MySQL lưu dữ liệu và hạn chính thức. Mốc thời gian đơn do backend ghi là UTC, giao diện hiển thị theo Việt Nam.
 
@@ -106,15 +109,15 @@ API mới dùng cùng session/CSRF của chức năng xác thực:
 
 - `GET /api/courts/:id/availability?date=YYYY-MM-DD`: lịch một sân.
 - `GET /api/venues/:id/availability?date=YYYY-MM-DD`: lịch toàn cụm; không trả thông tin người đặt.
-- `POST /api/bookings/quote`: nhận `{slots: [{courtId, date, from}, ...]}`, trả tổng tiền, từng ô và `quoteHash`.
-- `POST /api/bookings`: cùng `slots`, thêm `contactName`, `contactPhone`, `contactEmail`, `quoteHash`, `requestKey` (UUID). Backend xác định tài khoản từ session. Cùng khóa/nội dung trả lại đơn cũ; đổi nội dung với khóa cũ bị từ chối.
+- `POST /api/bookings/quote` nhận `{slots: [{courtId, date, from}, ...]}` cho đơn vãng lai hoặc `{courtId, date, from, to, recurringDays}` cho đơn cố định. Ví dụ, `recurringDays: 30` áp dụng từ `date` đến hết 29 ngày tiếp theo. Phản hồi gồm từng ô, tổng tiền và `quoteHash`, cùng tổng trước giảm đối với đơn cố định.
+- `POST /api/bookings` nhận cùng dữ liệu chọn lịch, kèm `contactName`, `contactPhone`, `quoteHash` và `requestKey` (UUID). `contactEmail` là tùy chọn. Nếu bỏ trống, backend dùng email tài khoản đang đăng nhập hoặc lưu `NULL` cho Guest. Gửi lại cùng khóa và nội dung sẽ trả đơn cũ. Đổi nội dung với khóa cũ sẽ bị từ chối.
 - `GET /api/bookings/:id`: chủ tài khoản hoặc Guest có header `X-Booking-Token`.
 - `POST /api/bookings/:id/release`: `{}` cho tài khoản, `{accessToken}` cho Guest.
 - `GET /api/me/bookings?page=1`: danh sách của tài khoản đang đăng nhập, 20 đơn/trang.
 
 Nếu mất phản hồi sau khi gửi giữ chỗ, mở `/bookings` và chọn **Kiểm tra yêu cầu giữ chỗ** để lấy lại kết quả với cùng khóa. Việc phục hồi dùng bản yêu cầu lưu trong sessionStorage, không tạo yêu cầu mới.
 
-`npm run test:bookings` build backend rồi chạy kiểm tra đặt sân, quản lý đơn và yêu cầu hủy với MySQL/Redis thật. Bài kiểm tra tự tạo cụm sân, tài khoản và đơn tạm, dùng namespace Redis riêng rồi dọn dữ liệu của mình; không gửi email hoặc gọi cổng thanh toán.
+`npm run test:bookings` build backend rồi kiểm tra đặt vãng lai, đặt cố định, quản lý đơn và yêu cầu hủy với MySQL/Redis. Các bài kiểm tra tự tạo cụm sân, tài khoản và đơn tạm, dùng namespace Redis riêng rồi dọn dữ liệu của mình. Bộ `npm run test:payments` kiểm tra thêm việc một callback VNPay có chữ ký xác nhận toàn bộ lịch cố định.
 
 ## Yêu cầu hủy đơn
 

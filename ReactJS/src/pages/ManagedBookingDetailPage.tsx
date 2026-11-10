@@ -108,10 +108,12 @@ export function ManagedBookingDetailPage({
                   <dt>Số điện thoại</dt>
                   <dd>{order.contact.phone}</dd>
                 </div>
-                <div>
-                  <dt>Email</dt>
-                  <dd>{order.contact.email}</dd>
-                </div>
+                {order.contact.email && (
+                  <div>
+                    <dt>Email</dt>
+                    <dd>{order.contact.email}</dd>
+                  </div>
+                )}
               </dl>
             </section>
             <section className="management-card managed-booking-card">

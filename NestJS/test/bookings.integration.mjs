@@ -3,6 +3,126 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { bookingFixture } from './booking-fixture.mjs';
 
+test('daily recurring bookings validate the full range and hold it as one order', async () => {
+  const f = await bookingFixture();
+  try {
+    const guest = await f.agent(),
+      customer = await f.agent(f.users[0]);
+    const dateAt = (offset) =>
+      new Date(Date.parse(f.date + 'T00:00:00Z') + offset * 86400000)
+        .toISOString()
+        .slice(0, 10);
+    const selection = {
+      courtId: f.courts[0].maSan,
+      date: f.date,
+      from: '18:00',
+      to: '19:00',
+    };
+    const recurring = { ...selection, recurringDays: 30 };
+    const { contactName, contactPhone } = f.contact;
+    const payload = (selected, quote) => ({
+      ...selected,
+      contactName,
+      contactPhone,
+      quoteHash: quote.quoteHash,
+      requestKey: randomUUID(),
+    });
+    await guest.post(
+      '/bookings/quote',
+      { ...recurring, recurringDays: 29 },
+      400,
+    );
+    await guest.post(
+      '/bookings/quote',
+      { ...recurring, recurringDays: 91 },
+      400,
+    );
+    await guest.post(
+      '/bookings/quote',
+      {
+        ...recurring,
+        slots: [{ courtId: selection.courtId, date: f.date, from: '18:00' }],
+      },
+      400,
+    );
+    const quote = (await guest.post('/bookings/quote', recurring)).body;
+    assert.equal(quote.blocks.length, 60);
+    assert.equal(quote.blocks.at(-1).date, dateAt(29));
+    assert.equal(quote.originalTotal, '3020000.00');
+    assert.equal(quote.total, '2718000.00');
+    const longer = (
+      await guest.post('/bookings/quote', { ...recurring, recurringDays: 31 })
+    ).body;
+    assert.equal(longer.blocks.at(-1).date, dateAt(30));
+    assert.equal(longer.blocks.length, 62);
+
+    const clash = { ...selection, date: dateAt(12) };
+    const clashQuote = (await customer.post('/bookings/quote', clash)).body;
+    const occupied = (
+      await customer.post('/bookings', payload(clash, clashQuote), 201)
+    ).body;
+    assert.equal(occupied.contact.email, f.users[0].email);
+    for (const response of [
+      await guest.post('/bookings/quote', recurring, 409),
+      await guest.post('/bookings', payload(recurring, quote), 409),
+    ]) {
+      assert.equal(response.body.code, 'SLOT_UNAVAILABLE');
+      assert(
+        response.body.message.includes(
+          dateAt(12).split('-').reverse().join('/'),
+        ),
+      );
+    }
+    assert.equal(
+      await f.prisma.lichDatCoDinh.count({
+        where: {
+          donDat: { chiTietDatSan: { some: { maSan: selection.courtId } } },
+        },
+      }),
+      0,
+    );
+    await customer.post(`/bookings/${occupied.id}/release`);
+    await guest.post(
+      '/bookings',
+      { ...payload(recurring, quote), contactEmail: 'invalid' },
+      400,
+    );
+
+    const body = payload(recurring, quote);
+    const order = (await guest.post('/bookings', body, 201)).body;
+    assert.equal(order.type, 'RECURRING');
+    assert.equal(order.contact.email, null);
+    assert.equal(order.total, quote.total);
+    assert.equal(
+      Date.parse(order.holdExpiresAt) - Date.parse(order.createdAt),
+      600000,
+    );
+    assert(order.blocks.every((block) => block.discountRate === '0.1000'));
+    assert.equal((await guest.post('/bookings', body, 201)).body.id, order.id);
+    const row = await f.prisma.lichDatCoDinh.findUniqueOrThrow({
+      where: { maDon: order.id },
+    });
+    assert.equal(row.ngayBatDau.toISOString().slice(0, 10), f.date);
+    assert.equal(row.ngayKetThuc.toISOString().slice(0, 10), dateAt(29));
+    assert.deepEqual(row.cacThu, [0, 1, 2, 3, 4, 5, 6]);
+    await f.prisma.donDat.update({
+      where: { maDon: order.id },
+      data: { hanGiuCho: new Date(0) },
+    });
+    await f.service.expireDue();
+    const retry = (await guest.post('/bookings', body, 201)).body;
+    assert.equal(retry.status, 'EXPIRED');
+    const accountOrder = (
+      await customer.post('/bookings', payload(recurring, quote), 201)
+    ).body;
+    assert.equal(accountOrder.type, 'RECURRING');
+    assert.equal(accountOrder.blocks.length, 60);
+    assert.equal(accountOrder.contact.email, f.users[0].email);
+  } finally {
+    await f.cleanup();
+  }
+});
+
 test('casual bookings with real MySQL/Redis and production HTTP middleware', async (t) => {
   const f = await bookingFixture();
   const selection = (
