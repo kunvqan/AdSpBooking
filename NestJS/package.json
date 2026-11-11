@@ -26,6 +26,7 @@
     "test:bookings": "npm run build && node --test --test-concurrency=1 test/bookings.integration.mjs test/managed-bookings.integration.mjs test/booking-reschedule.integration.mjs test/court-management.integration.mjs",
     "test:chat": "npm run build && node --test test/booking-chat.integration.mjs",
     "test:maps": "npm run build && node --test test/venues-map.integration.mjs",
+    "test:account": "npm run build && node --test test/account.integration.mjs",
     "test:payments": "npm run build && node --test test/payments.integration.mjs test/vnpay.gateway.mjs test/payment-panel.mjs",
     "auth:admin": "npm run build && node dist/cli/promote-admin.js"
   },
