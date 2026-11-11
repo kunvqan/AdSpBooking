@@ -247,6 +247,20 @@ export async function bookingFixture({ origins = [], paymentConfig } = {}) {
     fixture.agent = async (user) => {
       const agent = request.agent(app.getHttpServer());
       let sessionInfo = (await agent.get('/api/auth/session')).body;
+      const send = async (method, url, body, expected) => {
+        const response = await agent[method]('/api' + url)
+          .set('Origin', 'http://localhost:5173')
+          .set('X-CSRF-Token', sessionInfo.csrfToken)
+          .send(body);
+        if (expected !== null)
+          assert.equal(
+            response.status,
+            expected,
+            `${url}: unexpected HTTP ${response.status}`,
+          );
+        if (response.body.csrfToken) sessionInfo = response.body;
+        return response;
+      };
       const api = {
         agent,
         get: (url) => agent.get('/api' + url),
@@ -255,21 +269,11 @@ export async function bookingFixture({ origins = [], paymentConfig } = {}) {
           sessionInfo = response.body;
           return response;
         },
-        post: async (url, body = {}, expected = 200) => {
-          const response = await agent
-            .post('/api' + url)
-            .set('Origin', 'http://localhost:5173')
-            .set('X-CSRF-Token', sessionInfo.csrfToken)
-            .send(body);
-          if (expected !== null)
-            assert.equal(
-              response.status,
-              expected,
-              `${url}: unexpected HTTP ${response.status}`,
-            );
-          if (response.body.csrfToken) sessionInfo = response.body;
-          return response;
-        },
+        post: (url, body = {}, expected = 200) =>
+          send('post', url, body, expected),
+        patch: (url, body, expected = 200) =>
+          send('patch', url, body, expected),
+        delete: (url, expected = 200) => send('delete', url, {}, expected),
       };
       if (user)
         await api.post('/auth/login', {

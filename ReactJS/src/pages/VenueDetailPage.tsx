@@ -3,13 +3,12 @@ import { Link, useLocation } from 'react-router'
 import { Icon } from '../components/Icon'
 import { ErrorState, LoadingState } from '../components/RequestState'
 import { CourtArtwork } from '../features/venues/VenueCard'
-import { PriceTable } from '../features/venues/PriceTable'
-import {
-  getCourtPrices,
-  getVenue,
-  getManagedVenue,
-} from '../features/venues/api'
-import type { Court, VenueDetail } from '../features/venues/types'
+import { CourtPricePreview } from '../features/venues/PriceTable'
+import { CourtManagement } from '../features/venues/CourtManagement'
+import { courtStatus } from '../features/venues/court-status'
+import { useAuth } from '../features/auth/auth.context'
+import { getVenue, getManagedVenue } from '../features/venues/api'
+import type { VenueDetail } from '../features/venues/types'
 import { ApiError } from '../lib/api'
 import { useApiResource } from '../lib/useApiResource'
 import { NotFoundPage } from './NotFoundPage'
@@ -35,51 +34,24 @@ function validDate(value: string) {
   )
 }
 
-function courtStatus(status: string) {
-  if (status === 'ACTIVE') return 'Đang hoạt động'
-  if (status === 'MAINTENANCE') return 'Đang bảo trì'
-  if (status === 'INACTIVE' || status === 'CLOSED') return 'Ngừng hoạt động'
-  return 'Chưa xác định trạng thái'
-}
-
-function Prices({ court, date }: { court: Court; date: string }) {
-  const load = useCallback(
-    (signal: AbortSignal) => getCourtPrices(court.id, date, signal),
-    [court.id, date],
-  )
-  const { resource, retry } = useApiResource(`prices:${court.id}:${date}`, load)
-
-  return (
-    <div className="prices-result" aria-live="polite">
-      {resource.status === 'loading' && (
-        <LoadingState message="Đang tải bảng giá…" />
-      )}
-      {resource.status === 'error' && (
-        <ErrorState message={resource.error.message} retry={retry} />
-      )}
-      {resource.status === 'success' && <PriceTable prices={resource.data} />}
-    </div>
-  )
-}
-
 function VenueContent({
   venue,
   backTo,
   canBook,
+  canManage,
 }: {
   venue: VenueDetail
   backTo: string
   canBook: boolean
+  canManage: boolean
 }) {
+  const [courts, setCourts] = useState(venue.courts)
   const [courtId, setCourtId] = useState(
-    (venue.courts.find((court) => court.status === 'ACTIVE') ?? venue.courts[0])
-      ?.id,
+    (courts.find((court) => court.status === 'ACTIVE') ?? courts[0])?.id,
   )
   const [date, setDate] = useState(() => todayIn(venue.timeZone))
   const court = venue.courts.find((item) => item.id === courtId)
-  const activeCount = venue.courts.filter(
-    (item) => item.status === 'ACTIVE',
-  ).length
+  const activeCount = courts.filter((item) => item.status === 'ACTIVE').length
 
   useEffect(() => {
     document.title = `${venue.name} | AdSpBooking`
@@ -108,7 +80,7 @@ function VenueContent({
             </span>
             <span>
               <Icon name="court" />
-              {venue.courts.length} sân
+              {courts.length} sân
             </span>
           </div>
           <span className="overview-active">
@@ -121,116 +93,139 @@ function VenueContent({
           <span className="artwork-caption">KHÔNG GIAN CHO NHỮNG TRẬN CẦU</span>
         </div>
       </section>
-      <div className="detail-grid">
-        <section className="courts-panel" aria-labelledby="courts-heading">
-          <div className="panel-heading">
-            <p className="eyebrow">KHÁM PHÁ KHÔNG GIAN</p>
-            <h2 id="courts-heading">Các sân trong cụm</h2>
-          </div>
-          <p className="muted">Chọn một sân để xem bảng giá.</p>
-          {venue.courts.length ? (
-            <ul className="court-list">
-              {venue.courts.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className={`court-choice ${item.id === courtId ? 'is-selected' : ''}`}
-                    aria-pressed={item.id === courtId}
-                    onClick={() => setCourtId(item.id)}
-                  >
-                    <span className="court-choice-icon">
-                      <Icon name="court" />
-                    </span>
-                    <span className="court-choice-copy">
-                      <strong>{item.name}</strong>
-                      <span
-                        className={
-                          item.status === 'ACTIVE'
-                            ? 'court-active'
-                            : 'court-unavailable'
-                        }
-                      >
-                        <span className="status-dot" />
-                        {courtStatus(item.status)}
+      {canManage ? (
+        <CourtManagement
+          venueId={venue.id}
+          courts={courts}
+          opensAt={venue.opensAt}
+          closesAt={venue.closesAt}
+          blockMinutes={venue.blockMinutes}
+          date={date}
+          onDateChange={setDate}
+          onCourtSaved={(updated) =>
+            setCourts((current) =>
+              current.some((item) => item.id === updated.id)
+                ? current.map((item) =>
+                    item.id === updated.id ? updated : item,
+                  )
+                : [...current, updated],
+            )
+          }
+        />
+      ) : (
+        <div className="detail-grid">
+          <section className="courts-panel" aria-labelledby="courts-heading">
+            <div className="panel-heading">
+              <p className="eyebrow">KHÁM PHÁ KHÔNG GIAN</p>
+              <h2 id="courts-heading">Các sân trong cụm</h2>
+            </div>
+            <p className="muted">Chọn một sân để xem bảng giá.</p>
+            {venue.courts.length ? (
+              <ul className="court-list">
+                {venue.courts.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className={`court-choice ${item.id === courtId ? 'is-selected' : ''}`}
+                      aria-pressed={item.id === courtId}
+                      onClick={() => setCourtId(item.id)}
+                    >
+                      <span className="court-choice-icon">
+                        <Icon name="court" />
                       </span>
-                    </span>
-                    <span className="selection-indicator" aria-hidden="true">
-                      {item.id === courtId ? '✓' : ''}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="inline-notice">
-              Cụm sân chưa cập nhật danh sách sân.
-            </p>
-          )}
-        </section>
-        <section className="pricing-panel" aria-labelledby="pricing-heading">
-          <div className="panel-heading pricing-heading">
-            <div>
-              <p className="eyebrow">LÊN KẾ HOẠCH BUỔI CHƠI</p>
-              <h2 id="pricing-heading">Bảng giá thuê sân</h2>
-            </div>
-            <span className="view-only-tag">Thông tin giá</span>
-          </div>
-          {court ? (
-            <>
-              <div className="price-controls">
-                <div className="form-field">
-                  <label htmlFor="price-court">Sân</label>
-                  <select
-                    id="price-court"
-                    value={courtId}
-                    onChange={(event) => setCourtId(Number(event.target.value))}
-                  >
-                    {venue.courts.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name} — {courtStatus(item.status)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="form-field">
-                  <label htmlFor="price-date">Ngày chơi / xem giá</label>
-                  <input
-                    id="price-date"
-                    type="date"
-                    value={date}
-                    min="0001-01-01"
-                    max="9999-12-31"
-                    onChange={(event) => setDate(event.target.value)}
-                    aria-describedby="price-date-note"
-                  />
-                </div>
-              </div>
-              <p id="price-date-note" className="date-note">
-                {validDate(date) &&
-                  `Giá ngày ${date.split('-').reverse().join('/')} · `}
-                Giờ Việt Nam (UTC+7).
+                      <span className="court-choice-copy">
+                        <strong>{item.name}</strong>
+                        <span
+                          className={
+                            item.status === 'ACTIVE'
+                              ? 'court-active'
+                              : 'court-unavailable'
+                          }
+                        >
+                          <span className="status-dot" />
+                          {courtStatus(item.status)}
+                        </span>
+                      </span>
+                      <span className="selection-indicator" aria-hidden="true">
+                        {item.id === courtId ? '✓' : ''}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="inline-notice">
+                Cụm sân chưa cập nhật danh sách sân.
               </p>
-              {court.status !== 'ACTIVE' && (
-                <p className="inline-notice maintenance-notice">
-                  {court.name}: {courtStatus(court.status).toLowerCase()}. Bạn
-                  vẫn có thể tham khảo bảng giá.
-                </p>
-              )}
-              {validDate(date) ? (
-                <Prices court={court} date={date} />
-              ) : (
-                <p className="inline-notice" role="alert">
-                  Vui lòng chọn ngày hợp lệ để xem bảng giá.
-                </p>
-              )}
-            </>
-          ) : (
-            <div className="request-state">
-              <p>Chưa có sân để tra cứu bảng giá.</p>
+            )}
+          </section>
+          <section className="pricing-panel" aria-labelledby="pricing-heading">
+            <div className="panel-heading pricing-heading">
+              <div>
+                <p className="eyebrow">LÊN KẾ HOẠCH BUỔI CHƠI</p>
+                <h2 id="pricing-heading">Bảng giá thuê sân</h2>
+              </div>
+              <span className="view-only-tag">Thông tin giá</span>
             </div>
-          )}
-        </section>
-      </div>
+            {court ? (
+              <>
+                <div className="price-controls">
+                  <div className="form-field">
+                    <label htmlFor="price-court">Sân</label>
+                    <select
+                      id="price-court"
+                      value={courtId}
+                      onChange={(event) =>
+                        setCourtId(Number(event.target.value))
+                      }
+                    >
+                      {venue.courts.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name} — {courtStatus(item.status)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="price-date">Ngày chơi / xem giá</label>
+                    <input
+                      id="price-date"
+                      type="date"
+                      value={date}
+                      min="0001-01-01"
+                      max="9999-12-31"
+                      onChange={(event) => setDate(event.target.value)}
+                      aria-describedby="price-date-note"
+                    />
+                  </div>
+                </div>
+                <p id="price-date-note" className="date-note">
+                  {validDate(date) &&
+                    `Giá ngày ${date.split('-').reverse().join('/')} · `}
+                  Giờ Việt Nam (UTC+7).
+                </p>
+                {court.status !== 'ACTIVE' && (
+                  <p className="inline-notice maintenance-notice">
+                    {court.name}: {courtStatus(court.status).toLowerCase()}. Bạn
+                    vẫn có thể tham khảo bảng giá.
+                  </p>
+                )}
+                {validDate(date) ? (
+                  <CourtPricePreview courtId={court.id} date={date} />
+                ) : (
+                  <p className="inline-notice" role="alert">
+                    Vui lòng chọn ngày hợp lệ để xem bảng giá.
+                  </p>
+                )}
+              </>
+            ) : (
+              <div className="request-state">
+                <p>Chưa có sân để tra cứu bảng giá.</p>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
       {canBook && (
         <div className="venue-booking-entry">
           <h2>Xem giờ còn trống và đặt sân</h2>
@@ -255,6 +250,7 @@ export function VenueDetailPage({
   managed?: boolean
 }) {
   const location = useLocation()
+  const auth = useAuth()
   const from: unknown = location.state?.from
   const backTo = managed ? '/management' : venueReturnTo(from)
   const validId = /^[1-9]\d*$/.test(id) && Number(id) <= 2_147_483_647
@@ -293,6 +289,11 @@ export function VenueDetailPage({
       </div>
     )
   return (
-    <VenueContent venue={resource.data} backTo={backTo} canBook={!managed} />
+    <VenueContent
+      venue={resource.data}
+      backTo={backTo}
+      canBook={!managed}
+      canManage={managed && auth.session?.user?.role === 'OWNER'}
+    />
   )
 }

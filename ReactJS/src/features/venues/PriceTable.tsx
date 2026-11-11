@@ -1,13 +1,42 @@
+import { useCallback } from 'react'
+import { ErrorState, LoadingState } from '../../components/RequestState'
+import { useApiResource } from '../../lib/useApiResource'
+import { money } from '../bookings/types'
+import { getCourtPrices } from './api'
 import type { CourtPrices } from './types'
 
-const money = new Intl.NumberFormat('vi-VN', {
-  style: 'currency',
-  currency: 'VND',
-  maximumFractionDigits: 2,
-})
-
 function formatPrice(value: string | null) {
-  return value === null ? '—' : money.format(Number(value))
+  return value === null ? '—' : money(value)
+}
+
+export function CourtPricePreview({
+  courtId,
+  date,
+  revision = 0,
+}: {
+  courtId: number
+  date: string
+  revision?: number
+}) {
+  const load = useCallback(
+    (signal: AbortSignal) => getCourtPrices(courtId, date, signal),
+    [courtId, date],
+  )
+  const { resource, retry } = useApiResource(
+    `prices:${courtId}:${date}:${revision}`,
+    load,
+  )
+  return (
+    <div className="prices-result" aria-live="polite">
+      {resource.status === 'loading' && (
+        <LoadingState message="Đang tải bảng giá…" />
+      )}
+      {resource.status === 'error' && (
+        <ErrorState message={resource.error.message} retry={retry} />
+      )}
+      {resource.status === 'success' && <PriceTable prices={resource.data} />}
+    </div>
+  )
 }
 
 export function PriceTable({ prices }: { prices: CourtPrices }) {

@@ -233,7 +233,7 @@ Tham khảo [cài ngrok trên Windows](https://ngrok.com/download/windows?tab=in
 | `/reset-password` | Đặt mật khẩu mới sau bước OTP |
 | `/account` | Xem thông tin tài khoản đang đăng nhập |
 | `/management` | ADMIN xem mọi cụm sân; OWNER/STAFF chỉ xem các cụm được phân công |
-| `/management/venues/:id` | Chi tiết cụm sân trong phạm vi quản lý; hiện chưa có sửa/xóa sân |
+| `/management/venues/:id` | Xem cụm trong phạm vi quản lý. OWNER được phân công có thể thêm sân, đổi tên, đổi trạng thái và quản lý bảng giá |
 | `/admin/users` | ADMIN tìm tài khoản, cấp vai trò và phân công cụm sân |
 
 Mật khẩu dài 12–128 ký tự, băm bằng Argon2id. Số điện thoại được chuẩn hóa về dạng `0xxxxxxxxx`; email chuyển về chữ thường. Đăng ký thông thường bắt buộc cả số điện thoại và email. Tài khoản mới luôn là CUSTOMER. Tài khoản Google mới có thể chưa có số điện thoại hoặc mật khẩu; nếu muốn dùng mật khẩu, người dùng có thể thực hiện quên mật khẩu bằng email đã xác thực.

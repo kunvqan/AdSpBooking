@@ -40,6 +40,7 @@ import { normalizeSelection } from '../scheduling/booking-selection.js';
 import {
   bookingTransactionOptions,
   lockBooking,
+  lockCourts,
 } from '../scheduling/booking-locks.js';
 import {
   canCancelOrder,
@@ -332,6 +333,8 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
       (sum, block) => sum.add(block.amount),
       new Prisma.Decimal(0),
     );
+    if (total.gte('10000000000'))
+      throw new BadRequestException('Tổng tiền đơn vượt mức hệ thống hỗ trợ.');
     const quoteHash = this.sign(
       'quote',
       JSON.stringify([
@@ -611,7 +614,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
         async (tx) => {
           // All writers of court occupancy must acquire this row lock first.
           // ReadCommitted makes the overlap query see the preceding lock owner's commit.
-          await tx.$queryRaw`SELECT maSan FROM san WHERE maSan IN (${Prisma.join(courtIds)}) ORDER BY maSan FOR UPDATE`;
+          await lockCourts(tx, courtIds);
           const previous = await tx.donDat.findUnique({
             where: { khoaYeuCauHash: key },
             include: detailsInclude,

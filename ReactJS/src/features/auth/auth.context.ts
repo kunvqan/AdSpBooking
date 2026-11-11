@@ -9,7 +9,7 @@ export type AuthContextValue = {
   post: <T>(
     path: string,
     body?: unknown,
-    method?: 'POST' | 'PATCH',
+    method?: 'POST' | 'PATCH' | 'DELETE',
   ) => Promise<T>
   logout: () => Promise<void>
 }
