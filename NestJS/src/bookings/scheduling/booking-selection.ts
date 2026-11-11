@@ -1,22 +1,38 @@
 import { BadRequestException } from '@nestjs/common';
-import { calendarDate } from '../venues/params.js';
-import { COURT_HOURS } from '../venues/pricing.js';
-import { clockMinutes, clockText } from './booking-time.js';
-import type { BookingSlotDto, QuoteBookingDto } from './booking.dto.js';
+import { calendarDate } from '../../venues/params.js';
+import { COURT_HOURS } from '../../venues/pricing.js';
+import {
+  RECURRING_MAX_DAYS,
+  RECURRING_MIN_DAYS,
+  clockMinutes,
+  clockText,
+} from './booking-time.js';
+import type { BookingSlotDto, QuoteBookingDto } from '../dto/booking.dto.js';
 
 // Canonical order makes the cart independent of click order and retry order.
 // Do not check current time here: retries must still retrieve an expired order.
 export function normalizeSelection(dto: QuoteBookingDto): BookingSlotDto[] {
   let slots: BookingSlotDto[];
+  const recurringDays = dto.recurringDays ?? 0;
+  if (
+    dto.recurringDays !== undefined &&
+    (!Number.isInteger(recurringDays) ||
+      recurringDays < RECURRING_MIN_DAYS ||
+      recurringDays > RECURRING_MAX_DAYS)
+  )
+    throw new BadRequestException(
+      'Lịch cố định cần từ 30 đến 90 ngày liên tiếp.',
+    );
   if (dto.slots !== undefined) {
     if (
       !Array.isArray(dto.slots) ||
+      recurringDays > 0 ||
       [dto.courtId, dto.date, dto.from, dto.to].some(
         (value) => value !== undefined,
       )
     )
       throw new BadRequestException(
-        'Chỉ gửi danh sách ô hoặc một khoảng giờ, không gửi cả hai.',
+        'Chỉ gửi danh sách ô hoặc một khoảng giờ. Lịch cố định cần một khoảng giờ.',
       );
     slots = dto.slots;
   } else {
@@ -26,15 +42,20 @@ export function normalizeSelection(dto: QuoteBookingDto): BookingSlotDto[] {
       end = clockMinutes(dto.to);
     if (end <= start || start < 360 || end > 1380)
       throw new BadRequestException('Chọn giờ trong khoảng 06:00–23:00.');
+    const date = calendarDate(dto.date);
     slots = [];
-    for (let value = start; value < end; value += COURT_HOURS.blockMinutes)
-      slots.push({
-        courtId: dto.courtId,
-        date: dto.date,
-        from: clockText(value),
-      });
+    for (let day = 0; day < (recurringDays || 1); day++) {
+      const slotDate = date.toISOString().slice(0, 10);
+      for (let value = start; value < end; value += COURT_HOURS.blockMinutes)
+        slots.push({
+          courtId: dto.courtId,
+          date: slotDate,
+          from: clockText(value),
+        });
+      date.setUTCDate(date.getUTCDate() + 1);
+    }
   }
-  if (!slots.length || slots.length > 200)
+  if (!slots.length || (!recurringDays && slots.length > 200))
     throw new BadRequestException('Mỗi đơn chọn từ 1 đến 200 ô 30 phút.');
   const keys = new Set<string>();
   for (const slot of slots) {

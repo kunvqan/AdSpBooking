@@ -49,18 +49,14 @@ function Result({ reference }: { reference: string }) {
   return (
     <>
       <section className="container payment-return">
-        <p className="eyebrow">KẾT QUẢ THANH TOÁN SANDBOX</p>
-        <h1>Kiểm tra đơn đặt sau thanh toán</h1>
-        <p>
-          Kết quả hiển thị bên dưới được lấy từ máy chủ. Quay về từ VNPay chưa
-          đồng nghĩa đơn đã được xác nhận.
-        </p>
-        {!recovery && !error && (
-          <LoadingState message="Đang xác minh thông tin đơn đặt…" />
+        <p className="eyebrow">VNPay Sandbox · Thử nghiệm</p>
+        <h1>Kết quả thanh toán</h1>
+        {!recovery && !error && status !== 'error' && (
+          <LoadingState message="Đang kiểm tra kết quả thanh toán…" />
         )}
         {status === 'error' && (
           <p className="auth-error">
-            Chưa kiểm tra được phiên truy cập. Hãy tải lại trang.
+            Chưa kiểm tra được thông tin đăng nhập. Hãy tải lại trang.
           </p>
         )}
         {error && (
@@ -70,8 +66,8 @@ function Result({ reference }: { reference: string }) {
               retry={() => setAttempt((value) => value + 1)}
             />
             <p>
-              Khách Guest có thể mở liên kết tra cứu đơn đã lưu. Với đơn của tài
-              khoản, hãy đăng nhập lại đúng tài khoản.
+              Hãy đăng nhập để xem đơn đặt bằng tài khoản, hoặc mở liên kết tra
+              cứu đã lưu nếu bạn đặt sân không đăng nhập.
             </p>
             <Link
               className="button button-secondary"
@@ -103,10 +99,10 @@ export function PaymentResultPage() {
   if (params.has('error') || !/^ASB[a-f0-9]{32}$/.test(reference))
     return (
       <section className="container payment-return">
-        <h1>Chưa xác thực được thông tin quay về</h1>
+        <h1>Chưa kiểm tra được kết quả thanh toán</h1>
         <p>
-          Thông tin trên đường dẫn không hợp lệ. Hãy mở đơn đặt để kiểm tra kết
-          quả; không thanh toán lại chỉ vì trang này báo lỗi.
+          Hãy mở lại đơn đặt để kiểm tra trạng thái trước khi thử thanh toán
+          lại.
         </p>
         <Link className="button button-primary" to="/bookings">
           Đơn đặt của tôi

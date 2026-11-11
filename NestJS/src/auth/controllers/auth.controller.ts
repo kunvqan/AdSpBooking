@@ -1,15 +1,25 @@
-import { Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import type { Request } from 'express';
 import {
   ChallengeDto,
+  ChangePasswordDto,
   EmailDto,
   GoogleLoginDto,
   LoginDto,
   RegisterDto,
   ResetPasswordDto,
   VerifyOtpDto,
-} from './auth.dto.js';
-import { AuthService } from './auth.service.js';
+} from '../dto/auth.dto.js';
+import { AuthGuard } from '../guards/auth.guards.js';
+import { AuthService } from '../services/auth.service.js';
 
 @Controller('auth')
 export class AuthController {
@@ -58,6 +68,12 @@ export class AuthController {
     @Req() req: Request,
   ) {
     return this.auth.resetPassword(dto, req);
+  }
+  @Post('change-password')
+  @HttpCode(200)
+  @UseGuards(AuthGuard)
+  changePassword(@Body() dto: ChangePasswordDto, @Req() req: Request) {
+    return this.auth.changePassword(dto, req);
   }
   @Get('google/challenge') googleChallenge(@Req() req: Request) {
     return this.auth.googleChallenge(req);

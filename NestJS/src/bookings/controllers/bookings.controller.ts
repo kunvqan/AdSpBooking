@@ -12,16 +12,21 @@ import {
   HttpCode,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { AuthGuard } from '../auth/auth.guards.js';
-import { AuthSessionService } from '../auth/auth-session.service.js';
-import { AuthSecurityService } from '../auth/auth-security.service.js';
-import { positiveInteger } from '../venues/params.js';
-import { BookingsService } from './bookings.service.js';
+import { AuthGuard } from '../../auth/guards/auth.guards.js';
+import { AuthSessionService } from '../../auth/services/auth-session.service.js';
+import { AuthSecurityService } from '../../auth/services/auth-security.service.js';
+import { positiveInteger } from '../../venues/params.js';
+import { RequestCancellationDto } from '../dto/booking-cancellation.dto.js';
+import {
+  ConfirmRescheduleDto,
+  QuoteRescheduleDto,
+} from '../dto/booking-reschedule.dto.js';
+import { BookingsService } from '../services/bookings.service.js';
 import {
   CreateBookingDto,
   QuoteBookingDto,
   ReleaseBookingDto,
-} from './booking.dto.js';
+} from '../dto/booking.dto.js';
 
 @Controller()
 export class BookingsController {
@@ -89,6 +94,47 @@ export class BookingsController {
       positiveInteger(id, 'Mã đơn'),
       await this.actor(req),
       dto.accessToken,
+    );
+  }
+  @Post('bookings/:id/reschedule/quote')
+  @UseGuards(AuthGuard)
+  @HttpCode(200)
+  quoteReschedule(
+    @Param('id') id: string,
+    @Body() dto: QuoteRescheduleDto,
+    @Req() req: Request,
+  ) {
+    return this.bookings.quoteReschedule(
+      positiveInteger(id, 'Mã đơn'),
+      req.currentUser!.id,
+      dto,
+    );
+  }
+  @Post('bookings/:id/reschedule')
+  @UseGuards(AuthGuard)
+  @HttpCode(200)
+  confirmReschedule(
+    @Param('id') id: string,
+    @Body() dto: ConfirmRescheduleDto,
+    @Req() req: Request,
+  ) {
+    return this.bookings.confirmReschedule(
+      positiveInteger(id, 'Mã đơn'),
+      req.currentUser!.id,
+      dto,
+    );
+  }
+  @Post('bookings/:id/cancellation')
+  @UseGuards(AuthGuard)
+  requestCancellation(
+    @Param('id') id: string,
+    @Body() dto: RequestCancellationDto,
+    @Req() req: Request,
+  ) {
+    return this.bookings.requestCancellation(
+      positiveInteger(id, 'Mã đơn'),
+      req.currentUser!.id,
+      dto.reason,
     );
   }
   @Get('me/bookings') @UseGuards(AuthGuard) mine(

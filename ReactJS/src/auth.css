@@ -325,11 +325,6 @@
   color: #fff0c4;
   font-size: 13px;
 }
-.auth-google-note {
-  margin: 0;
-  color: #eff9ed;
-  font-size: 12px;
-}
 #otp-code {
   text-align: center;
   letter-spacing: 8px;
@@ -415,6 +410,19 @@
   margin: 4px 0 9px;
   color: #234e31;
   font-size: 23px;
+  overflow-wrap: anywhere;
+}
+.account-name-editor,
+.account-security {
+  grid-column: 1 / -1;
+}
+.account-password-form {
+  display: grid;
+  gap: 14px;
+  max-width: 520px;
+}
+.account-password-form > p {
+  margin: 0;
 }
 .account-role {
   color: #667e5e;

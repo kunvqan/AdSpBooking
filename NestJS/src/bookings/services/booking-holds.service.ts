@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { RedisService } from '../redis/redis.service.js';
-import { BookingClock } from './booking-clock.js';
+import { RedisService } from '../../redis/redis.service.js';
+import { BookingClock } from '../scheduling/booking-clock.js';
 
 @Injectable()
 export class BookingHoldsService {

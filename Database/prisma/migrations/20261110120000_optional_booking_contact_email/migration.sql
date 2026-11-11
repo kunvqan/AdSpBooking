@@ -1,0 +1,1 @@
+ALTER TABLE `don_dat` MODIFY `emailLienHe` VARCHAR(254) NULL;

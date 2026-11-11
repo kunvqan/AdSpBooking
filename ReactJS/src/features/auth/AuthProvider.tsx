@@ -54,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async <T,>(
       path: string,
       body: unknown = {},
-      method: 'POST' | 'PATCH' = 'POST',
+      method: 'POST' | 'PATCH' | 'DELETE' = 'POST',
     ): Promise<T> => {
       const current = latest.current ?? (await refresh())
       try {

@@ -130,8 +130,7 @@ export function VenuesPage() {
         </div>
         <p className="availability-note">
           <span className="status-dot" />
-          “Đang hoạt động” là trạng thái vận hành của sân, không phải lịch còn
-          trống.
+          Xem giờ còn trống trong chi tiết cụm sân.
         </p>
         {resource.status === 'loading' && (
           <LoadingState message="Đang tìm các cụm sân…" />

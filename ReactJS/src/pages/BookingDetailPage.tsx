@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useAuth } from '../features/auth/auth.context'
 import { ErrorState, LoadingState } from '../components/RequestState'
 import { getBooking } from '../features/bookings/api'
+import { BookingReschedule } from '../features/bookings/BookingReschedule'
+import { RescheduleHistory } from '../features/bookings/RescheduleHistory'
+import { CancellationSummary } from '../features/bookings/CancellationSummary'
+import { CancellationChat } from '../features/bookings/CancellationChat'
 import { BookingPaymentPanel } from '../features/payments/BookingPaymentPanel'
 import { usePollingResource } from '../features/bookings/usePollingResource'
 import {
@@ -30,6 +34,7 @@ export function BookingDetailPage({
   const location = useLocation(),
     auth = useAuth()
   const token = accessToken ?? bookingToken(id, location.hash)
+  const user = auth.session?.user
   const load = useCallback(
     async (signal: AbortSignal) => {
       const result = await getBooking(id, token, signal)
@@ -47,6 +52,10 @@ export function BookingDetailPage({
     [busy, setBusy] = useState(false),
     [actionError, setActionError] = useState(''),
     [confirm, setConfirm] = useState(false),
+    [showReschedule, setShowReschedule] = useState(false),
+    [rescheduleDone, setRescheduleDone] = useState(false),
+    [showCancellation, setShowCancellation] = useState(false),
+    [cancellationSent, setCancellationSent] = useState(false),
     [copied, setCopied] = useState(false)
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
@@ -86,6 +95,31 @@ export function BookingDetailPage({
       setBusy(false)
     }
   }
+
+  async function requestCancellation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const reason = String(
+      new FormData(event.currentTarget).get('reason') ?? '',
+    ).trim()
+    if (!reason) {
+      setActionError('Vui lòng nhập lý do hủy.')
+      return
+    }
+    setBusy(true)
+    setActionError('')
+    try {
+      await auth.post(`/bookings/${id}/cancellation`, { reason })
+      setCancellationSent(true)
+      setShowCancellation(false)
+    } catch (cause) {
+      setActionError(
+        cause instanceof Error ? cause.message : 'Chưa gửi được yêu cầu hủy.',
+      )
+    } finally {
+      retry()
+      setBusy(false)
+    }
+  }
   return (
     <section className="container booking-detail-page">
       <Link className="back-link" to="/bookings">
@@ -102,7 +136,7 @@ export function BookingDetailPage({
               <Link to={`/login?next=${encodeURIComponent(`/bookings/${id}`)}`}>
                 Đăng nhập
               </Link>{' '}
-              để xem đơn gắn với tài khoản, hoặc mở liên kết Guest đã lưu.
+              để xem đơn đặt bằng tài khoản, hoặc mở liên kết tra cứu đã lưu.
             </p>
           )}
         </>
@@ -140,10 +174,12 @@ export function BookingDetailPage({
               <dt>Số điện thoại</dt>
               <dd>{data.contact.phone}</dd>
             </div>
-            <div>
-              <dt>Email</dt>
-              <dd>{data.contact.email}</dd>
-            </div>
+            {data.contact.email && (
+              <div>
+                <dt>Email</dt>
+                <dd>{data.contact.email}</dd>
+              </div>
+            )}
           </dl>
           {status === 'PENDING_PAYMENT' && (
             <div
@@ -179,6 +215,24 @@ export function BookingDetailPage({
             remaining={remaining}
             autoCheck={autoCheckPayment}
           />
+          <RescheduleHistory records={data.rescheduleHistory ?? []} />
+          {user && !data.isGuest && data.cancellation && (
+            <section className="management-card booking-cancellation">
+              <CancellationSummary request={data.cancellation} />
+              {data.cancellation.status === 'PENDING' && (
+                <p>Lịch của bạn vẫn được giữ trong lúc chờ duyệt.</p>
+              )}
+              {data.cancellation.status === 'APPROVED' && (
+                <p>
+                  Toàn bộ lịch trong đơn đã được hủy. Khoản đã thanh toán không
+                  được hoàn.
+                </p>
+              )}
+              {data.cancellation.status === 'APPROVED' && user.role !== 'ADMIN' && (
+                <CancellationChat key={`${id}:${user.id}`} bookingId={id} userId={user.id} />
+              )}
+            </section>
+          )}
           <details className="booking-price-breakdown" open>
             <summary>Chi tiết tiền đã chốt</summary>
             {data.blocks.map((b) => (
@@ -196,11 +250,11 @@ export function BookingDetailPage({
             <div className="guest-receipt-link">
               <h3>Lưu liên kết tra cứu đơn</h3>
               <p>
-                Liên kết này cho phép truy cập đơn Guest và thực hiện các thao
-                tác của đơn. Hãy lưu riêng để mở lại khi cần.
+                Hãy lưu liên kết này để mở lại đơn khi cần. Chỉ chia sẻ với
+                người bạn muốn cho phép truy cập đơn.
               </p>
               <input
-                aria-label="Liên kết tra cứu đơn Guest"
+                aria-label="Liên kết tra cứu đơn"
                 readOnly
                 value={`${window.location.origin}${bookingLink(id, token)}`}
                 onFocus={(event) => event.target.select()}
@@ -230,6 +284,11 @@ export function BookingDetailPage({
               {actionError}
             </p>
           )}
+          {rescheduleDone && (
+            <p className="booking-help" role="status">
+              Đã cập nhật lịch đặt sân.
+            </p>
+          )}
           <div className="booking-actions">
             <Link
               className="button button-secondary"
@@ -246,7 +305,99 @@ export function BookingDetailPage({
                 Bỏ giữ chỗ
               </button>
             )}
+            {user &&
+              !data.isGuest &&
+              data.canReschedule &&
+              !showReschedule &&
+              !showCancellation &&
+              !cancellationSent && (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={Boolean(error)}
+                  onClick={() => {
+                    setRescheduleDone(false)
+                    setShowReschedule(true)
+                  }}
+                >
+                  Đổi lịch / Đổi sân
+                </button>
+              )}
+            {auth.session?.user &&
+              !data.isGuest &&
+              data.canRequestCancellation &&
+              !showReschedule &&
+              !showCancellation &&
+              !cancellationSent && (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={Boolean(error)}
+                  onClick={() => setShowCancellation(true)}
+                >
+                  Yêu cầu hủy đơn
+                </button>
+              )}
           </div>
+          {user && !data.isGuest && data.canReschedule && showReschedule && (
+            <BookingReschedule
+              booking={data}
+              close={() => setShowReschedule(false)}
+              onChanged={() => {
+                setShowReschedule(false)
+                setRescheduleDone(true)
+                retry()
+              }}
+            />
+          )}
+          {auth.session?.user &&
+            !data.isGuest &&
+            data.canRequestCancellation &&
+            showCancellation && (
+              <form
+                className="management-card booking-cancellation"
+                onSubmit={(event) => {
+                  void requestCancellation(event)
+                }}
+              >
+                <h2>Yêu cầu hủy toàn bộ đơn</h2>
+                <p>
+                  Nếu được duyệt, toàn bộ khung giờ sẽ được giải phóng. Khoản đã
+                  thanh toán không được hoàn.
+                </p>
+                <div className="form-field">
+                  <label htmlFor="cancellation-reason">Lý do hủy</label>
+                  <textarea
+                    id="cancellation-reason"
+                    name="reason"
+                    rows={3}
+                    maxLength={1000}
+                    required
+                    disabled={busy}
+                  />
+                </div>
+                <div className="booking-actions">
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      setShowCancellation(false)
+                      setActionError('')
+                    }}
+                  >
+                    Quay lại
+                  </button>
+                  <button
+                    type="submit"
+                    className="button button-primary"
+                    disabled={busy || Boolean(error)}
+                  >
+                    {busy ? 'Đang gửi…' : 'Gửi yêu cầu'}
+                  </button>
+                </div>
+              </form>
+            )}
           {confirm && status === 'PENDING_PAYMENT' && data.canRelease && (
             <div className="release-confirm">
               <p>Bạn muốn bỏ giữ chỗ của đơn này?</p>

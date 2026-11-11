@@ -7,10 +7,11 @@ import {
   AdminUsersController,
   ManagementController,
 } from './access.controller.js';
+import { ProfileController } from './profile.controller.js';
 
 @Module({
   imports: [AuthModule, PrismaModule, VenuesModule],
   providers: [AccessService],
-  controllers: [AdminUsersController, ManagementController],
+  controllers: [AdminUsersController, ManagementController, ProfileController],
 })
 export class UsersModule {}

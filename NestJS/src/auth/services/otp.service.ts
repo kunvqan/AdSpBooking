@@ -6,9 +6,9 @@ import {
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { randomInt } from 'node:crypto';
-import { authConfig } from '../config/auth.config.js';
-import { MailService, type OtpPurpose } from '../mail/mail.service.js';
-import { RedisService } from '../redis/redis.service.js';
+import { authConfig } from '../../config/auth.config.js';
+import { MailService, type OtpPurpose } from '../../mail/mail.service.js';
+import { RedisService } from '../../redis/redis.service.js';
 import { AuthSecurityService } from './auth-security.service.js';
 
 export type PendingAuth =

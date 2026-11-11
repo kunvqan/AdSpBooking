@@ -11,8 +11,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { AuthSessionService } from '../auth/auth-session.service.js';
-import { AuthSecurityService } from '../auth/auth-security.service.js';
+import { AuthSessionService } from '../auth/services/auth-session.service.js';
+import { AuthSecurityService } from '../auth/services/auth-security.service.js';
 import { positiveInteger } from '../venues/params.js';
 import { PaymentsService } from './payments.service.js';
 import {

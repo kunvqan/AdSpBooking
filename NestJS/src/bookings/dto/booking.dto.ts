@@ -15,7 +15,11 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { normalizeEmail, normalizePhone } from '../auth/auth.types.js';
+import { normalizeEmail, normalizePhone } from '../../auth/auth.types.js';
+import {
+  RECURRING_MAX_DAYS,
+  RECURRING_MIN_DAYS,
+} from '../scheduling/booking-time.js';
 
 export class BookingSlotDto {
   @IsInt() @Min(1) @Max(2147483647) courtId!: number;
@@ -24,6 +28,16 @@ export class BookingSlotDto {
 }
 
 export class QuoteBookingDto {
+  @IsOptional()
+  @IsInt()
+  @Min(RECURRING_MIN_DAYS, {
+    message: 'Lịch cố định cần ít nhất 30 ngày liên tiếp.',
+  })
+  @Max(RECURRING_MAX_DAYS, {
+    message: 'Mỗi lịch cố định được đặt tối đa 90 ngày.',
+  })
+  recurringDays?: number;
+
   @IsOptional()
   @IsArray()
   @ArrayMinSize(1)
@@ -65,10 +79,14 @@ export class CreateBookingDto extends QuoteBookingDto {
     message: 'Số điện thoại liên hệ Việt Nam không hợp lệ.',
   })
   contactPhone!: string;
-  @Transform(({ value }: { value: unknown }) => normalizeEmail(value))
+  @Transform(({ value }: { value: unknown }) => {
+    const email = normalizeEmail(value);
+    return email === '' ? undefined : email;
+  })
+  @IsOptional()
   @IsEmail({}, { message: 'Email liên hệ không hợp lệ.' })
   @MaxLength(254)
-  contactEmail!: string;
+  contactEmail?: string | null;
   @IsString() @Matches(/^[a-zA-Z0-9_-]{32,64}$/) requestKey!: string;
   @IsString() @Matches(/^[a-f0-9]{64}$/) quoteHash!: string;
 }

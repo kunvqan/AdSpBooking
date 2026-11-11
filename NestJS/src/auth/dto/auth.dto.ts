@@ -8,7 +8,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { normalizeEmail, normalizePhone } from './auth.types.js';
+import { normalizeEmail, normalizePhone } from '../auth.types.js';
 
 export class RegisterDto {
   @Transform(({ value }: { value: unknown }) =>
@@ -60,6 +60,14 @@ export class ResetPasswordDto {
   @IsString() @Matches(/^[a-f0-9]{48}$/) resetToken!: string;
   @IsString()
   @Length(12, 128, { message: 'Mật khẩu cần từ 12 đến 128 ký tự.' })
+  password!: string;
+  @IsString() @Length(12, 128) confirmPassword!: string;
+}
+
+export class ChangePasswordDto {
+  @IsString() @Length(1, 128) currentPassword!: string;
+  @IsString()
+  @Length(12, 128, { message: 'Mật khẩu mới cần từ 12 đến 128 ký tự.' })
   password!: string;
   @IsString() @Length(12, 128) confirmPassword!: string;
 }

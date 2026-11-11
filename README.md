@@ -1,6 +1,6 @@
 # AdSpBooking
 
-Website đặt sân cầu lông. Đã có danh sách/chi tiết cụm sân, bảng giá, xác thực/phân quyền, đặt sân vãng lai với lịch trực quan, giữ chỗ 10 phút và API/giao diện thanh toán VNPay Sandbox cho tài khoản và Guest. Đặt cố định, yêu cầu hủy và chat chưa triển khai API/giao diện.
+Website đặt sân cầu lông. Khách có thể tra cứu cụm sân, xem bản đồ và bảng giá, đặt sân vãng lai hoặc cố định, giữ chỗ 10 phút và thanh toán qua VNPay Sandbox. Nhân viên và chủ sân được phân công có thể quản lý đơn theo cụm và xử lý yêu cầu hủy. Sau khi yêu cầu hủy được duyệt, người duyệt và khách có tài khoản có thể chat trong đơn.
 
 ## Công nghệ và cấu trúc
 
@@ -13,14 +13,14 @@ Frontend sử dụng `maplibre-gl` 6.16.0 và OpenFreeMap cho trang `/venues/map
 
 ## Khởi chạy môi trường đã cấu hình
 
-Từ thư mục `project`, bật Docker Desktop rồi chạy:
+Bật Docker Desktop, rồi chạy các lệnh sau trong thư mục gốc của repo, nơi có `package.json` và `docker-compose.yml`:
 
 ```powershell
 docker compose up -d
 npm run dev:api
 ```
 
-Mở terminal thứ hai, cũng tại `project`:
+Mở terminal thứ hai trong cùng thư mục:
 
 ```powershell
 npm run dev:web
@@ -31,11 +31,13 @@ npm run dev:web
 - MySQL trong Docker: `127.0.0.1:3307`.
 - Redis trong Docker: `127.0.0.1:6379`.
 
+Khi thử thanh toán VNPay Sandbox trên máy local, mở thêm terminal cho ngrok và giữ tunnel chạy để VNPay gửi kết quả về backend. Làm theo mục [Ngrok cho callback trên máy cá nhân](#ngrok-cho-callback-trên-máy-cá-nhân) để chọn URL và cấu hình callback. Các chức năng local khác có thể chạy với `VNPAY_ENABLED=false`.
+
 ## Cài đặt lần đầu trên máy mới
 
-1. Chạy `npm ci` tại thư mục `project`.
-2. Tạo `.env` từ `.env.example`, điền các mật khẩu cho môi trường riêng của bạn. Không ghi đè `.env` nếu máy đã cấu hình.
-3. Tạo `ReactJS/.env.local` từ `ReactJS/.env.example`; mặc định `VITE_API_URL=/api` qua Vite proxy. Tạo riêng `OTP_SECRET` và `SESSION_SECRET` theo hướng dẫn xác thực bên dưới.
+1. Chạy `npm ci` tại thư mục gốc của repo.
+2. Trên máy mới, chạy `Copy-Item .env.example .env` và `Copy-Item ReactJS/.env.example ReactJS/.env.local`. Điền mật khẩu MySQL và Redis trong `.env` cho máy của bạn. Nếu đã có file môi trường, cập nhật file hiện có.
+3. Tạo hai giá trị riêng cho `OTP_SECRET` và `SESSION_SECRET`. Chạy `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` hai lần và điền mỗi kết quả vào một biến. Frontend dùng `VITE_API_URL=/api` qua Vite proxy. SMTP và Google cần cấu hình riêng khi thử các luồng OTP và đăng nhập Google.
 4. Chạy lần lượt:
 
 ```powershell
@@ -58,7 +60,7 @@ Sau đó mở hai terminal chạy frontend/backend như phần trên.
 | `/venues/map?q=...&bbox=...&selected=...` | Bản đồ, ghim và thông tin cụm sân | `GET /api/venues/map?q=...&bbox=...` |
 | `/venues/:id` | Cụm sân và sân con | `GET /api/venues/:id` |
 | Trong trang chi tiết | Chọn sân/ngày, xem giá | `GET /api/courts/:id/prices?date=YYYY-MM-DD` |
-| `/venues/:id/booking?date=YYYY-MM-DD` | Lịch trực quan: chọn nhiều ô 30 phút ở nhiều sân trong cùng cụm | `GET /api/venues/:id/availability?date=YYYY-MM-DD` |
+| `/venues/:id/booking?date=YYYY-MM-DD` | Đặt vãng lai nhiều ô 30 phút hoặc đặt cố định một sân từ 30 đến 90 ngày liên tiếp | `GET /api/venues/:id/availability?date=YYYY-MM-DD` |
 | `/bookings` | Lịch sử đơn của tài khoản; liên kết Guest lưu trong phiên trình duyệt | `GET /api/me/bookings?page=1` cho tài khoản |
 | `/bookings/:id` | Chi tiết, đếm ngược và bỏ giữ chỗ | `GET /api/bookings/:id`, `POST /api/bookings/:id/release` |
 
@@ -88,37 +90,49 @@ API `GET /api/venues/map` không phân trang theo danh sách sáu mục. `bbox=w
 
 `npm run test:maps` kiểm tra MySQL/Redis thật với dữ liệu và tài khoản tạm: Guest/tài khoản, tọa độ 0, thiếu tọa độ, lọc tên/địa chỉ, biên vùng, tham số sai/lặp và giới hạn 200 độc lập với phân trang sáu mục. Chạy kiểm thử trình duyệt cho chọn ghim/danh sách, popup, tìm kiếm, không có kết quả, chi tiết/đặt sân/quay lại và thử lại khi API/bản đồ nền gián đoạn.
 
-## Đặt sân vãng lai và giữ chỗ
+## Đặt sân vãng lai, đặt sân cố định và giữ chỗ
 
-Từ chi tiết cụm sân, chọn **Đặt lịch trực quan**. Lịch hiển thị các sân theo hàng và giờ theo cột. Nhấn ô trống để thêm vào giỏ; nhấn lại để bỏ riêng ô đó. Có thể chọn nhiều sân trong cùng cụm, các giờ không liền nhau và nhiều ngày. Chuyển ngày không xóa các ô đã chọn. Thanh dưới cùng hiển thị tổng giờ/tiền, danh sách ô và nút **Tiếp theo**. Có điều chỉnh độ rộng cột; không có chức năng sự kiện.
+Từ chi tiết cụm sân, chọn **Đặt lịch trực quan**. Lịch hiển thị các sân theo hàng và giờ theo cột.
 
-Chọn **Tiếp theo** để backend kiểm tra toàn bộ giỏ và tính tiền, sau đó nhập thông tin liên hệ và chọn **Giữ chỗ 10 phút**. Chọn ô chỉ tạo giỏ tạm trên giao diện, chưa chiếm lịch của người khác. Giỏ tối đa 200 ô; mỗi ô dài 30 phút, trong 06:00–23:00 giờ Việt Nam. Thiếu giá, sân ngừng hoạt động, giờ đã bắt đầu, ô lặp hoặc sân khác cụm đều bị từ chối.
+- **Đặt vãng lai.** Nhấn ô trống để thêm vào giỏ và nhấn lại để bỏ ô đó. Có thể chọn tối đa 200 ô ở nhiều sân trong cùng cụm, nhiều ngày hoặc nhiều khoảng giờ rời nhau. Chuyển ngày vẫn giữ các ô đã chọn.
+- **Đặt lịch cố định.** Chọn một sân, ngày bắt đầu và khung giờ một lần. Mặc định đặt 30 ngày liên tiếp tính cả ngày bắt đầu, có thể tăng đến 90 ngày. Cùng sân và khung giờ được lặp mỗi ngày. Backend giảm 10% theo giá thực tế của từng khung giờ. Nếu có xung đột, giao diện báo ngày bị trùng để khách chọn lại. Một giao dịch VNPay thành công xác nhận toàn bộ lịch trong đơn.
 
-Backend lưu từng ô cùng giá tại thời điểm đặt, dùng Decimal để tính tiền. Khi giá thay đổi sau lúc xem tiền, khách phải kiểm tra lại trước khi giữ. Mỗi lần tạo đơn khóa các hàng sân theo thứ tự mã sân trong transaction MySQL, kiểm tra từng ô rồi mới ghi toàn bộ đơn. Chỉ một ô xung đột cũng từ chối cả giỏ; các khoảng không được chọn vẫn còn trống.
+Mỗi ô dài 30 phút trong giờ hoạt động 06:00–23:00 theo giờ Việt Nam. Chọn **Tiếp theo** để kiểm tra lịch và xem giá. Form giữ chỗ yêu cầu tên và số điện thoại. Khách đăng nhập được điền sẵn tên và số điện thoại nếu hồ sơ đã có. Guest có thể giữ chỗ mà không cần cung cấp email.
+
+Khi khách chọn **Giữ chỗ 10 phút**, backend khóa các hàng sân theo thứ tự mã sân trong transaction MySQL, kiểm tra lại lịch và giá rồi mới ghi toàn bộ đơn. Chỉ một ô xung đột cũng từ chối cả đơn. Nếu giá thay đổi sau khi xem báo giá, khách cần kiểm tra lại trước khi giữ chỗ. Backend lưu giá và mức giảm đã chốt cho từng ô.
 
 Đơn mới có trạng thái `PENDING_PAYMENT`, hạn giữ 600 giây. Tải lại trang hoặc gửi lại cùng yêu cầu không kéo dài hạn và không tạo thêm đơn. Backend cập nhật đơn hết hạn mỗi 15 giây; truy vấn lịch luôn xét hạn thực tế nên ô hết hạn có thể đặt lại ngay cả khi tác vụ cập nhật chưa chạy. Redis lưu metadata giữ chỗ có TTL; MySQL lưu dữ liệu và hạn chính thức. Mốc thời gian đơn do backend ghi là UTC, giao diện hiển thị theo Việt Nam.
 
-Khách đăng nhập xem đơn trong `/bookings`; Guest được cấp liên kết bí mật dạng `/bookings/:id#access=...`. Token được gửi trong header khi đọc đơn, chỉ mã băm được lưu trong MySQL. Liên kết gần đây lưu trong sessionStorage của trình duyệt; cần sao chép liên kết nếu muốn mở lại sau khi đóng phiên. Chỉ chủ tài khoản hoặc người có liên kết Guest hợp lệ mới xem, thanh toán hoặc bỏ giữ chỗ được; biết mã đơn không đủ quyền. Khi bỏ giữ chỗ, toàn bộ ô được giải phóng và đơn chuyển `RELEASED`. Khi đã bắt đầu thanh toán và đang chờ kết quả, backend tạm chặn bỏ giữ chỗ; thời hạn giữ ban đầu vẫn được giữ nguyên. Chưa có hoàn tiền hoặc hủy đơn đã thanh toán.
+Khách đăng nhập xem đơn trong `/bookings`; Guest được cấp liên kết bí mật dạng `/bookings/:id#access=...`. Token được gửi trong header khi đọc đơn, chỉ mã băm được lưu trong MySQL. Liên kết gần đây lưu trong sessionStorage của trình duyệt; cần sao chép liên kết nếu muốn mở lại sau khi đóng phiên. Chỉ chủ tài khoản hoặc người có liên kết Guest hợp lệ mới xem, thanh toán hoặc bỏ giữ chỗ được; biết mã đơn không đủ quyền. Khi bỏ giữ chỗ, toàn bộ ô được giải phóng và đơn chuyển `RELEASED`. Khi đã bắt đầu thanh toán và đang chờ kết quả, backend tạm chặn bỏ giữ chỗ; thời hạn giữ ban đầu vẫn được giữ nguyên.
 
 API mới dùng cùng session/CSRF của chức năng xác thực:
 
 - `GET /api/courts/:id/availability?date=YYYY-MM-DD`: lịch một sân.
 - `GET /api/venues/:id/availability?date=YYYY-MM-DD`: lịch toàn cụm; không trả thông tin người đặt.
-- `POST /api/bookings/quote`: nhận `{slots: [{courtId, date, from}, ...]}`, trả tổng tiền, từng ô và `quoteHash`.
-- `POST /api/bookings`: cùng `slots`, thêm `contactName`, `contactPhone`, `contactEmail`, `quoteHash`, `requestKey` (UUID). Backend xác định tài khoản từ session. Cùng khóa/nội dung trả lại đơn cũ; đổi nội dung với khóa cũ bị từ chối.
+- `POST /api/bookings/quote` nhận `{slots: [{courtId, date, from}, ...]}` cho đơn vãng lai hoặc `{courtId, date, from, to, recurringDays}` cho đơn cố định. Ví dụ, `recurringDays: 30` áp dụng từ `date` đến hết 29 ngày tiếp theo. Phản hồi gồm từng ô, tổng tiền và `quoteHash`, cùng tổng trước giảm đối với đơn cố định.
+- `POST /api/bookings` nhận cùng dữ liệu chọn lịch, kèm `contactName`, `contactPhone`, `quoteHash` và `requestKey` (UUID). `contactEmail` là tùy chọn. Nếu bỏ trống, backend dùng email tài khoản đang đăng nhập hoặc lưu `NULL` cho Guest. Gửi lại cùng khóa và nội dung sẽ trả đơn cũ. Đổi nội dung với khóa cũ sẽ bị từ chối.
 - `GET /api/bookings/:id`: chủ tài khoản hoặc Guest có header `X-Booking-Token`.
 - `POST /api/bookings/:id/release`: `{}` cho tài khoản, `{accessToken}` cho Guest.
 - `GET /api/me/bookings?page=1`: danh sách của tài khoản đang đăng nhập, 20 đơn/trang.
 
 Nếu mất phản hồi sau khi gửi giữ chỗ, mở `/bookings` và chọn **Kiểm tra yêu cầu giữ chỗ** để lấy lại kết quả với cùng khóa. Việc phục hồi dùng bản yêu cầu lưu trong sessionStorage, không tạo yêu cầu mới.
 
-`npm run test:bookings` build backend rồi chạy kiểm tra tích hợp với MySQL/Redis thật. Bài kiểm tra tự tạo cụm sân, tài khoản và đơn tạm, dùng namespace Redis riêng rồi dọn dữ liệu của mình; không gửi email hoặc gọi cổng thanh toán. Có kiểm tra đặt đồng thời, gửi lặp, quyền Guest/tài khoản, đổi giá, hết hạn, mất metadata Redis và giỏ nhiều sân có khoảng trống.
+`npm run test:bookings` build backend rồi kiểm tra đặt vãng lai, đặt cố định, quản lý đơn và yêu cầu hủy với MySQL/Redis. Các bài kiểm tra tự tạo cụm sân, tài khoản và đơn tạm, dùng namespace Redis riêng rồi dọn dữ liệu của mình. Bộ `npm run test:payments` kiểm tra thêm việc một callback VNPay có chữ ký xác nhận toàn bộ lịch cố định.
+
+## Yêu cầu hủy đơn
+
+Khách đăng nhập mở **Đơn đặt của tôi → Chi tiết đơn → Yêu cầu hủy đơn**. Mỗi đơn đã xác nhận được gửi một yêu cầu hủy toàn bộ trước giờ chơi đầu tiên. Đơn Guest không có nút yêu cầu hủy. Lịch vẫn được giữ trong lúc chờ.
+
+STAFF và OWNER vào **Quản lý sân → Xem đơn đặt**, chọn bộ lọc **Yêu cầu hủy → Chờ duyệt hủy** để thấy các đơn cần xử lý. Mọi người được phân công vào cụm đều có thể xử lý từ chi tiết đơn. Người xử lý đầu tiên chốt kết quả. Duyệt trước giờ chơi đầu tiên hủy đơn và trả tất cả khung giờ về lịch trống. Từ chối giữ nguyên đơn và lịch. Người xử lý có thể ghi phản hồi để khách xem trong chi tiết đơn. Giao dịch đã thanh toán giữ nguyên kết quả, không hoàn tiền.
+
+- `POST /api/bookings/:id/cancellation` nhận `{reason}` từ tài khoản đã đặt đơn.
+- `POST /api/management/venues/:venueId/bookings/:bookingId/cancellation/decision` nhận `{decision: "APPROVED" | "REJECTED", response?}` từ STAFF hoặc OWNER của cụm.
 
 ## Cấu hình VNPay Sandbox
 
 Đã áp dụng migration `20261105131608_vnpay_sandbox` và sinh Prisma Client cho bảng thanh toán. Backend nạp cấu hình `vnpay` qua NestJS Config. `PaymentsModule` tạo URL, nhận IPN, xử lý Return URL và đối chiếu QueryDr; React hiển thị thanh toán trong chi tiết đơn và trang `/payments/result`.
 
-Các biến trong `.env` tại thư mục `project`:
+Các biến trong `.env` tại thư mục gốc của repo:
 
 ```dotenv
 VNPAY_ENABLED=false
@@ -185,13 +199,19 @@ ngrok version
 ngrok config add-authtoken "YOUR_NGROK_AUTHTOKEN"
 ```
 
-Chạy backend/frontend như hướng dẫn đầu README. Trong terminal riêng, mở đường dẫn HTTPS cho backend cổng 3000:
+Chạy backend/frontend như hướng dẫn đầu README. Trong terminal riêng, dùng tên miền trong mục Domains của tài khoản ngrok để mở đường dẫn HTTPS cho backend cổng `3000`.
 
 ```powershell
-ngrok http 3000
+ngrok http 3000 --url https://YOUR_DOMAIN
 ```
 
-Thay tên miền ngrok thực tế vào các biến dưới đây. Website vẫn mở bằng `http://localhost:5173` và dùng proxy API hiện tại:
+Ví dụ với tài khoản sở hữu tên miền đang dùng trong dự án:
+
+```powershell
+ngrok http 3000 --url https://shopper-march-playroom.ngrok-free.dev
+```
+
+Người chạy trên máy khác dùng tên miền gắn với tài khoản ngrok của mình. Giữ terminal mở và kiểm tra `https://YOUR_DOMAIN/api/health` trả `"status":"ok"`. Dùng cùng tên miền cho hai biến dưới đây. Website vẫn mở bằng `http://localhost:5173` và dùng proxy API hiện tại:
 
 ```dotenv
 VNPAY_RETURN_URL=https://YOUR_DOMAIN/api/payments/vnpay/return
@@ -213,7 +233,7 @@ Tham khảo [cài ngrok trên Windows](https://ngrok.com/download/windows?tab=in
 | `/reset-password` | Đặt mật khẩu mới sau bước OTP |
 | `/account` | Xem thông tin tài khoản đang đăng nhập |
 | `/management` | ADMIN xem mọi cụm sân; OWNER/STAFF chỉ xem các cụm được phân công |
-| `/management/venues/:id` | Chi tiết cụm sân trong phạm vi quản lý; hiện chưa có sửa/xóa sân |
+| `/management/venues/:id` | Xem cụm trong phạm vi quản lý. OWNER được phân công có thể thêm sân, đổi tên, đổi trạng thái và quản lý bảng giá |
 | `/admin/users` | ADMIN tìm tài khoản, cấp vai trò và phân công cụm sân |
 
 Mật khẩu dài 12–128 ký tự, băm bằng Argon2id. Số điện thoại được chuẩn hóa về dạng `0xxxxxxxxx`; email chuyển về chữ thường. Đăng ký thông thường bắt buộc cả số điện thoại và email. Tài khoản mới luôn là CUSTOMER. Tài khoản Google mới có thể chưa có số điện thoại hoặc mật khẩu; nếu muốn dùng mật khẩu, người dùng có thể thực hiện quên mật khẩu bằng email đã xác thực.
@@ -238,7 +258,7 @@ Trong `ReactJS/.env.local`, đặt `VITE_GOOGLE_CLIENT_ID` giống `GOOGLE_CLIEN
 
 ### Tài khoản demo trong seed
 
-Chạy `npm run db:seed` tại thư mục `project` để bổ sung các tài khoản còn thiếu:
+Chạy `npm run db:seed` tại thư mục gốc của repo để bổ sung các tài khoản còn thiếu:
 
 | Email đăng nhập | Vai trò | Phạm vi quản lý ban đầu |
 |---|---|---|
@@ -253,7 +273,7 @@ Chạy lại seed không tạo trùng tài khoản, không khôi phục mật kh
 
 ### Cấp ADMIN cho tài khoản riêng
 
-Đăng ký và xác thực email trên website trước. Sau đó, tại thư mục `project`, chạy lệnh cục bộ sau với email của tài khoản đó:
+Đăng ký và xác thực email trên website trước. Sau đó, tại thư mục gốc của repo, chạy lệnh cục bộ sau với email của tài khoản đó:
 
 ```powershell
 npm run auth:admin -- --email=your-email@example.com

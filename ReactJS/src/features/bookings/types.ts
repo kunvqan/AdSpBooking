@@ -2,6 +2,40 @@ export type SlotState =
   'AVAILABLE' | 'HELD' | 'BOOKED' | 'UNAVAILABLE' | 'PAST' | 'NO_PRICE'
 export type BookingStatus =
   'PENDING_PAYMENT' | 'CONFIRMED' | 'EXPIRED' | 'RELEASED' | 'CANCELLED'
+export type CancellationStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+export type RescheduleSlot = {
+  courtId: number
+  courtName: string
+  startsAt: string
+  endsAt: string
+}
+export type RescheduleRecord = {
+  id: number
+  previous: RescheduleSlot
+  next: RescheduleSlot
+  changedAt: string
+}
+
+export function rescheduleSlotText(slot: RescheduleSlot) {
+  const first = bookingDate(slot.startsAt)
+  const last = bookingDate(slot.endsAt)
+  const dates = first === last ? first : `${first} đến ${last}, mỗi ngày`
+  return `${slot.courtName} · ${dates} · ${bookingTime(slot.startsAt)}–${bookingTime(slot.endsAt)}`
+}
+export const cancellationStatusNames: Record<CancellationStatus, string> = {
+  PENDING: 'Chờ duyệt hủy',
+  APPROVED: 'Đã duyệt hủy',
+  REJECTED: 'Đã từ chối hủy',
+}
+export type CancellationRequest = {
+  id: number
+  status: CancellationStatus
+  reason: string
+  response: string | null
+  requestedAt: string
+  decidedAt: string | null
+  decidedBy: string | null
+}
 export const bookingStatusNames: Record<BookingStatus, string> = {
   PENDING_PAYMENT: 'Chờ thanh toán',
   CONFIRMED: 'Đã xác nhận',
@@ -33,12 +67,18 @@ export type Availability = {
 }
 export type SelectedSlot = { courtId: number; date: string; from: string }
 export type Selection = { slots: SelectedSlot[] }
+export type RecurringSelection = SelectedSlot & {
+  to: string
+  recurringDays: number
+}
 export type BookingQuote = Selection & {
   venueId: number
   venueName: string
   courtCount: number
   totalMinutes: number
   total: string
+  recurring?: RecurringSelection
+  originalTotal?: string
   quoteHash: string
   holdSeconds: number
   blocks: {
@@ -51,13 +91,13 @@ export type BookingQuote = Selection & {
     amount: string
   }[]
 }
-export type CreateBooking = Selection & {
+export type BookingRequest = (Selection | RecurringSelection) & {
   contactName: string
   contactPhone: string
-  contactEmail: string
+  contactEmail?: string
   quoteHash: string
-  requestKey: string
 }
+export type CreateBooking = BookingRequest & { requestKey: string }
 export type Booking = {
   id: number
   type: 'CASUAL' | 'RECURRING'
@@ -67,6 +107,10 @@ export type Booking = {
   paymentEnabled: boolean
   canPay: boolean
   canRelease: boolean
+  canRequestCancellation: boolean
+  canReschedule: boolean
+  rescheduleHistory?: RescheduleRecord[]
+  cancellation: CancellationRequest | null
   payments: {
     reference: string
     provider: 'VNPAY'
@@ -84,7 +128,7 @@ export type Booking = {
   }[]
   courtCount: number
   totalMinutes: number
-  contact: { name: string; phone: string; email: string }
+  contact: { name: string; phone: string; email: string | null }
   court: { id: number; name: string }
   venue: { id: number; name: string; address: string }
   startsAt: string
@@ -96,6 +140,7 @@ export type Booking = {
   timeZone: string
   guestAccessToken?: string
   blocks: {
+    id: number
     courtId: number
     courtName: string
     startsAt: string

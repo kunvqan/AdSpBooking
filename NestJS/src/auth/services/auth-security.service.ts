@@ -6,8 +6,8 @@ import {
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { createHmac, randomBytes } from 'node:crypto';
-import { authConfig } from '../config/auth.config.js';
-import { RedisService } from '../redis/redis.service.js';
+import { authConfig } from '../../config/auth.config.js';
+import { RedisService } from '../../redis/redis.service.js';
 
 @Injectable()
 export class AuthSecurityService {

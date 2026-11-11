@@ -142,14 +142,17 @@ export function BookingPaymentPanel({
   }
 
   return (
-    <section className="payment-panel" aria-label="Thanh toán VNPay Sandbox">
+    <section className="payment-panel" aria-label="Thanh toán đơn đặt">
       <div className="payment-panel-heading">
         <h3>Thanh toán đơn đặt</h3>
-        <span className="payment-sandbox">VNPay Sandbox · Thử nghiệm</span>
+        <span className="payment-sandbox">
+          VNPay Sandbox · Chỉ dùng thông tin thử nghiệm
+        </span>
       </div>
       {paid && (
         <p className="payment-success" role="status">
-          Đã thanh toán {money(paid.amount)}. Đơn đặt sân đã được xác nhận.
+          Đã thanh toán {money(paid.amount)}.
+          {order.status === 'CONFIRMED' && ' Đơn đặt sân đã được xác nhận.'}
         </p>
       )}
       {review && (
@@ -178,14 +181,13 @@ export function BookingPaymentPanel({
             ? ` ${reasons[latest.responseCode]}`
             : ''}
           {latest.status === 'PENDING'
-            ? ' Nếu chưa thanh toán, bạn có thể tiếp tục bằng liên kết cũ khi còn hạn. Nếu đã thanh toán tại VNPay, hãy kiểm tra kết quả trước khi thao tác tiếp.'
+            ? ' Nếu đã thanh toán, hãy kiểm tra kết quả trước khi thử lại.'
             : ''}
         </p>
       )}
       {order.status === 'PENDING_PAYMENT' && !order.paymentEnabled && (
         <p className="booking-help">
-          Thanh toán VNPay Sandbox đang tắt. Vui lòng liên hệ người quản lý
-          website.
+          Thanh toán qua VNPay hiện chưa khả dụng.
         </p>
       )}
       {order.status === 'PENDING_PAYMENT' &&
@@ -193,9 +195,8 @@ export function BookingPaymentPanel({
         !review &&
         !paid && (
           <p className="booking-help">
-            Thanh toán toàn bộ {money(order.total)} cho các ô giờ trong đơn.
-            Thời hạn giữ chỗ không được gia hạn khi chuyển sang VNPay. Sử dụng
-            thông tin thanh toán thử nghiệm do VNPay cung cấp.
+            Số tiền cần thanh toán: {money(order.total)}. Hãy thanh toán trước
+            khi hết hạn giữ chỗ.
           </p>
         )}
       <div className="booking-actions">
@@ -213,7 +214,7 @@ export function BookingPaymentPanel({
                 ? 'Tiếp tục thanh toán'
                 : latest
                   ? 'Thử lại thanh toán VNPay'
-                  : 'Thanh toán VNPay Sandbox'}
+                  : 'Thanh toán qua VNPay'}
           </button>
         )}
         {order.paymentEnabled && checkable && !paid && (
@@ -230,14 +231,12 @@ export function BookingPaymentPanel({
       </div>
       {order.canPay && remaining > 0 && pending && !review && !paid && (
         <p className="booking-help">
-          Tiếp tục thanh toán sẽ mở lại liên kết VNPay đã tạo cho đơn này, không
-          tạo giao dịch mới và không bắt đầu lại 10 phút giữ chỗ.
+          Tiếp tục dùng liên kết hiện tại, không tạo giao dịch mới.
         </p>
       )}
       {order.status === 'PENDING_PAYMENT' && pending && (
         <p className="booking-help">
-          Đang chờ kết quả thanh toán nên tạm thời chưa thể bỏ giữ chỗ. Đơn vẫn
-          tự hết hạn theo thời gian ban đầu.
+          Bạn chưa thể bỏ giữ chỗ trong lúc chờ kết quả thanh toán.
         </p>
       )}
       {message && (

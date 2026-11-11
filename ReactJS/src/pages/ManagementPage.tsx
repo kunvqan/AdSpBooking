@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../features/auth/auth.context'
 import { roleNames } from '../features/auth/types'
+import { managementBookingsPath } from '../features/bookings/management'
 import { requestJson } from '../lib/api'
 import { useApiResource } from '../lib/useApiResource'
 import { ErrorState, LoadingState } from '../components/RequestState'
@@ -43,12 +44,22 @@ export function ManagementPage() {
                   {venue.courtCount} sân · {venue.activeCourtCount} sân đang
                   hoạt động
                 </p>
-                <Link
-                  className="button button-secondary"
-                  to={`/management/venues/${venue.id}`}
-                >
-                  Xem cụm sân
-                </Link>
+                <div className="managed-booking-actions">
+                  <Link
+                    className="button button-secondary"
+                    to={`/management/venues/${venue.id}`}
+                  >
+                    Xem cụm sân
+                  </Link>
+                  {(user?.role === 'STAFF' || user?.role === 'OWNER') && (
+                    <Link
+                      className="button button-primary"
+                      to={managementBookingsPath(venue.id)}
+                    >
+                      Xem đơn đặt
+                    </Link>
+                  )}
+                </div>
               </article>
             ))}
           </div>

@@ -655,6 +655,7 @@
   font-weight: 600;
 }
 .booking-selection select,
+.booking-selection input,
 .booking-contact input,
 .guest-receipt-link input {
   width: 100%;
@@ -702,11 +703,51 @@
 }
 .booking-contact-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
+  gap: 16px;
+  padding: 18px;
+  border-radius: 8px;
+  background: #006837;
 }
-.booking-contact-grid label:last-child {
-  grid-column: 1 / -1;
+.booking-contact-grid label {
+  color: #fff;
+  text-transform: uppercase;
+}
+.booking-contact-phone {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+  background: #fff;
+  color: #285134;
+}
+.booking-contact-phone > span {
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.booking-contact-phone > input {
+  border-color: transparent;
+}
+.visual-booking-mode, .visual-recurring-fields {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.visual-booking-mode button[aria-pressed='true'] {
+  background: #006837;
+  border-color: #006837;
+  color: #fff;
+}
+.visual-recurring-fields label {
+  display: grid;
+  gap: 4px;
+}
+.visual-recurring-fields input, .visual-recurring-fields select {
+  border: 1px solid #d1ddcb;
+  border-radius: 6px;
+  padding: 8px;
+  background: #fff;
+  color: #285134;
 }
 .booking-help,
 .booking-warning {
@@ -873,6 +914,84 @@
   justify-self: start;
 }
 .booking-actions,
+.booking-cancellation {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.booking-cancellation h2,
+.booking-cancellation p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.booking-cancellation textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #d5dfcf;
+  border-radius: 7px;
+  font: inherit;
+  resize: vertical;
+}
+
+.booking-chat {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid #dce5d5;
+}
+
+.booking-chat h3 {
+  margin: 0;
+}
+
+.booking-chat-status,
+.booking-chat-message small {
+  color: #4e6255;
+  font-size: 0.85rem;
+}
+
+.booking-chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 6rem;
+  max-height: 20rem;
+  overflow-y: auto;
+  padding: 12px;
+  background: #f7f9f6;
+  border: 1px solid #dce5d5;
+  border-radius: 8px;
+}
+
+.booking-chat-message {
+  align-self: flex-start;
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #e8ede6;
+}
+
+.booking-chat-message.is-own {
+  align-self: flex-end;
+  background: #d8f1e5;
+}
+
+.booking-chat-message p {
+  white-space: pre-wrap;
+}
+
+.booking-chat-form {
+  display: grid;
+  gap: 8px;
+}
+
+.booking-chat .button {
+  justify-self: start;
+}
+
 .release-confirm {
   display: flex;
   flex-wrap: wrap;
@@ -1041,12 +1160,8 @@
   .booking-slots {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .booking-selection,
-  .booking-contact-grid {
+  .booking-selection {
     grid-template-columns: 1fr;
-  }
-  .booking-contact-grid label:last-child {
-    grid-column: auto;
   }
   .receipt-fields > div {
     grid-template-columns: 1fr;

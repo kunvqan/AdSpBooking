@@ -9,7 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { AuthGuard, Roles, RolesGuard } from '../auth/auth.guards.js';
+import { AuthGuard, Roles, RolesGuard } from '../auth/guards/auth.guards.js';
 import { VaiTro } from '../generated/prisma/client.js';
 import { positiveInteger, searchText } from '../venues/params.js';
 import { AccessService } from './access.service.js';

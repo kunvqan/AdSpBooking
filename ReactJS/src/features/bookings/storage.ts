@@ -1,4 +1,4 @@
-import type { Booking, CreateBooking } from './types'
+import type { Booking, BookingRequest, CreateBooking } from './types'
 
 type SavedBooking = {
   id: number
@@ -70,8 +70,12 @@ export function pendingBooking(): PendingBooking | null {
       data.payload &&
       typeof data.payload.requestKey === 'string' &&
       typeof data.payload.quoteHash === 'string' &&
-      Array.isArray(data.payload.slots) &&
-      data.payload.slots.length > 0
+      ((Array.isArray(data.payload.slots) && data.payload.slots.length > 0) ||
+        (Number.isInteger(data.payload.recurringDays) &&
+          typeof data.payload.date === 'string' &&
+          typeof data.payload.from === 'string' &&
+          typeof data.payload.to === 'string' &&
+          Number.isInteger(data.payload.courtId)))
       ? data
       : null
   } catch {
@@ -81,7 +85,7 @@ export function pendingBooking(): PendingBooking | null {
 let volatilePending: PendingBooking | null = null
 export function prepareBooking(
   actor: string,
-  payload: Omit<CreateBooking, 'requestKey'>,
+  payload: BookingRequest,
 ): CreateBooking {
   const previous = pendingBooking() ?? volatilePending
   if (previous?.actor === actor) {

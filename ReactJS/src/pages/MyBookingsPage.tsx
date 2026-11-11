@@ -194,14 +194,13 @@ export function MyBookingsPage() {
           <AccountBookings key={auth.session.user.id} />
         ) : (
           <p className="page-description">
-            Bạn đang đặt sân với tư cách Guest.{' '}
-            <Link to="/login?next=%2Fbookings">Đăng nhập</Link> để xem đơn gắn
-            với tài khoản.
+            <Link to="/login?next=%2Fbookings">Đăng nhập</Link> để xem đơn đã đặt
+            bằng tài khoản.
           </p>
         ))}
       {saved.length > 0 ? (
         <div className="guest-booking-list">
-          <h2>Đơn Guest đã lưu trong phiên trình duyệt</h2>
+          <h2>Đơn đặt không đăng nhập đã lưu</h2>
           {saved.map((order) => (
             <Link
               className="booking-list-card"
@@ -224,8 +223,8 @@ export function MyBookingsPage() {
         auth.status === 'ready' &&
         !auth.session?.user && (
           <div className="request-state">
-            <h2>Chưa có đơn Guest được lưu</h2>
-            <p>Nếu đã đặt ở phiên khác, hãy mở liên kết tra cứu bạn đã lưu.</p>
+            <h2>Chưa có đơn nào được lưu</h2>
+            <p>Nếu đã đặt sân, hãy mở liên kết tra cứu đơn bạn đã lưu.</p>
             <Link to="/venues" className="button button-primary">
               Khám phá sân
             </Link>
