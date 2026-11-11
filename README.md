@@ -272,6 +272,8 @@ Lệnh build backend rồi cấp ADMIN cho tài khoản đã tồn tại và xá
 - `POST /api/auth/otp/resend`: `{challengeId}`.
 - `POST /api/auth/otp/verify`: `{challengeId, code}`.
 - `POST /api/auth/reset-password`: `{resetToken, password, confirmPassword}`.
+- `PATCH /api/auth/profile`: `{name, phone}`; yêu cầu đăng nhập và CSRF. Họ tên từ 2–100 ký tự, số điện thoại Việt Nam được chuẩn hóa và không được trùng tài khoản khác; để trống hoặc `null` để bỏ số điện thoại. Không sửa email hoặc quyền qua API này.
+- `POST /api/auth/change-password`: `{currentPassword, password, confirmPassword}`; yêu cầu đăng nhập và CSRF. Mật khẩu mới từ 12–128 ký tự, khác mật khẩu hiện tại. Đổi thành công sẽ thu hồi mọi phiên cũ và yêu cầu đăng nhập lại. Tài khoản Google chưa có mật khẩu dùng luồng đặt lại qua email/OTP để thiết lập.
 - `GET /api/auth/google/challenge`, sau đó `POST /api/auth/google`: `{credential, nonce}`.
 - `GET /api/management/venues`, `GET /api/management/venues/:id`: STAFF/OWNER/ADMIN.
 - `GET /api/admin/users?q=&page=1&pageSize=10`: ADMIN.
@@ -284,6 +286,9 @@ Lệnh build backend rồi cấp ADMIN cho tài khoản đã tồn tại và xá
 3. Thử quên mật khẩu và OTP; kiểm tra mật khẩu/phiên cũ không còn dùng được.
 4. Đăng nhập Google thật; trường hợp trùng email cần xác nhận OTP để liên kết.
 5. CUSTOMER không truy cập được khu vực quản lý; STAFF/OWNER chỉ thấy cụm được phân công; ADMIN cấp quyền tại `/admin/users`.
+6. Mở `/account`, sửa họ tên/số điện thoại, lưu và tải lại; thử số sai hoặc trùng. Đổi mật khẩu với mật khẩu hiện tại đúng/sai, xác nhận các phiên cũ hết hiệu lực và đăng nhập lại bằng mật khẩu mới. Email hiển thị chỉ đọc.
+
+Chạy `npm run test:account` để kiểm tra cập nhật hồ sơ, CSRF, quyền truy cập và thu hồi phiên với MySQL/Redis thật. Bài kiểm tra chỉ tạo và dọn dữ liệu tạm của riêng mình, không đổi tài khoản demo.
 
 Kiểm tra tự động trong lúc triển khai dùng MySQL/Redis thật với tài khoản tạm và email/Google identity mô phỏng; không gửi thư thật. Cần kiểm tra nhận OTP trong hộp thư và popup Google bằng tài khoản thật trên môi trường của bạn.
 

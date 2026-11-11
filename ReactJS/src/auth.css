@@ -459,6 +459,35 @@
   grid-column: 1 / -1;
   margin-top: 12px;
 }
+.account-section {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding-top: 20px;
+  border-top: 1px solid #e6ecdf;
+}
+.account-section > h2 {
+  margin: 0 0 18px;
+  font-size: 19px;
+}
+.account-form {
+  width: min(520px, 100%);
+}
+.account-form fieldset {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.account-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.account-form fieldset:disabled {
+  opacity: 0.7;
+}
 .management-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

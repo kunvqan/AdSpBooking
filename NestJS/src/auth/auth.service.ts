@@ -22,6 +22,8 @@ import type {
   RegisterDto,
   ResetPasswordDto,
   VerifyOtpDto,
+  UpdateProfileDto,
+  ChangePasswordDto,
 } from './auth.dto.js';
 
 @Injectable()
@@ -114,6 +116,85 @@ export class AuthService implements OnModuleInit {
       );
     return this.sessions.establish(req, account);
   }
+  async updateProfile(dto: UpdateProfileDto, req: Request) {
+    const identity = req.session.auth!;
+    await this.security.limit('profile-user', String(identity.userId), 20, 60);
+    try {
+      const result = await this.prisma.taiKhoan.updateMany({
+        where: {
+          maTaiKhoan: identity.userId,
+          phienBanXacThuc: identity.version,
+        },
+        data: { hoTen: dto.name, soDienThoai: dto.phone },
+      });
+      if (result.count !== 1)
+        throw new UnauthorizedException(
+          'Phiên đăng nhập đã thay đổi. Vui lòng đăng nhập lại.',
+        );
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      )
+        throw new ConflictException(
+          'Số điện thoại đã được tài khoản khác sử dụng.',
+        );
+      this.databaseError(error);
+    }
+    return this.sessions.info(req);
+  }
+
+  async changePassword(dto: ChangePasswordDto, req: Request) {
+    const identity = req.session.auth!;
+    await this.security.limit('change-password-ip', this.ip(req), 20, 300);
+    await this.security.limit(
+      'change-password-user',
+      String(identity.userId),
+      5,
+      300,
+    );
+    this.matchPasswords(dto.password, dto.confirmPassword);
+    const account = await this.prisma.taiKhoan.findUnique({
+      where: { maTaiKhoan: identity.userId },
+    });
+    if (!account || account.phienBanXacThuc !== identity.version)
+      throw new UnauthorizedException(
+        'Phiên đăng nhập đã thay đổi. Vui lòng đăng nhập lại.',
+      );
+    if (!account.matKhauHash)
+      throw new BadRequestException(
+        'Tài khoản chưa có mật khẩu. Hãy thiết lập mật khẩu qua xác thực email.',
+      );
+    const valid = await argon2
+      .verify(account.matKhauHash, dto.currentPassword)
+      .catch(() => false);
+    if (!valid) throw new BadRequestException('Mật khẩu hiện tại không đúng.');
+    if (dto.password === dto.currentPassword)
+      throw new BadRequestException(
+        'Mật khẩu mới phải khác mật khẩu hiện tại.',
+      );
+    const hash = await this.hash(dto.password);
+    const result = await this.prisma.taiKhoan.updateMany({
+      // Prevent concurrent resets/changes from overwriting a newer password.
+      where: {
+        maTaiKhoan: identity.userId,
+        phienBanXacThuc: identity.version,
+        matKhauHash: account.matKhauHash,
+      },
+      data: { matKhauHash: hash, phienBanXacThuc: { increment: 1 } },
+    });
+    if (result.count !== 1)
+      throw new ConflictException(
+        'Mật khẩu vừa thay đổi. Vui lòng đăng nhập lại.',
+      );
+    await this.sessions.renew(req);
+    return {
+      session: await this.sessions.info(req),
+      message:
+        'Đã đổi mật khẩu. Các phiên đăng nhập cũ đã bị thu hồi. Vui lòng đăng nhập lại.',
+    };
+  }
+
   async forgot(email: string, req: Request) {
     await this.security.limit('forgot-ip', this.ip(req), 20, 3600);
     const account = await this.prisma.taiKhoan.findUnique({

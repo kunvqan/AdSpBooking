@@ -1,4 +1,13 @@
-import { Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import type { Request } from 'express';
 import {
   ChallengeDto,
@@ -8,8 +17,11 @@ import {
   RegisterDto,
   ResetPasswordDto,
   VerifyOtpDto,
+  UpdateProfileDto,
+  ChangePasswordDto,
 } from './auth.dto.js';
 import { AuthService } from './auth.service.js';
+import { AuthGuard } from './auth.guards.js';
 
 @Controller('auth')
 export class AuthController {
@@ -19,6 +31,17 @@ export class AuthController {
   }
   @Get('me') me(@Req() req: Request) {
     return this.auth.session(req);
+  }
+  @Patch('profile')
+  @UseGuards(AuthGuard)
+  updateProfile(@Body() dto: UpdateProfileDto, @Req() req: Request) {
+    return this.auth.updateProfile(dto, req);
+  }
+  @Post('change-password')
+  @HttpCode(200)
+  @UseGuards(AuthGuard)
+  changePassword(@Body() dto: ChangePasswordDto, @Req() req: Request) {
+    return this.auth.changePassword(dto, req);
   }
   @Post('register') @HttpCode(200) register(
     @Body() dto: RegisterDto,
