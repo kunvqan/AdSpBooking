@@ -64,7 +64,7 @@ function EditAccountProfile({
               setSaved(false)
             }}
           >
-            Sửa họ tên và số điện thoại
+            SỬA THÔNG TIN
           </button>
           {saved && (
             <p className="auth-success" role="status">
@@ -184,6 +184,21 @@ export function AccountPage() {
         </dl>
         {user.hasPassword && <ChangePasswordForm key={`password:${user.id}`} />}
         <div className="account-actions">
+          {(user.role === 'CUSTOMER' || user.role === 'OWNER') && (
+            <Link to="/owner-registration" className="button button-secondary">
+              {user.role === 'OWNER'
+                ? 'Đăng ký thêm cụm sân'
+                : 'Đăng ký làm chủ sân'}
+            </Link>
+          )}
+          {user.role === 'ADMIN' && (
+            <Link
+              to="/admin/owner-applications"
+              className="button button-secondary"
+            >
+              Duyệt đăng ký chủ sân
+            </Link>
+          )}
           <Link to="/bookings" className="button button-primary">
             Đơn đặt của tôi
           </Link>

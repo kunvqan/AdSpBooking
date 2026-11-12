@@ -10,6 +10,7 @@ export class VenuesService {
   async map(query: string, bounds?: MapBounds) {
     const limit = 200;
     const where = {
+      congKhai: true,
       kinhDo: {
         not: null,
         gte: bounds?.west ?? -180,
@@ -66,14 +67,17 @@ export class VenuesService {
   }
 
   async list(query: string, page: number, pageSize: number) {
-    const where = query
-      ? {
-          OR: [
-            { tenCumSan: { contains: query } },
-            { diaChi: { contains: query } },
-          ],
-        }
-      : {};
+    const where = {
+      congKhai: true,
+      ...(query
+        ? {
+            OR: [
+              { tenCumSan: { contains: query } },
+              { diaChi: { contains: query } },
+            ],
+          }
+        : {}),
+    };
     const [total, venues] = await this.prisma.$transaction([
       this.prisma.cumSan.count({ where }),
       this.prisma.cumSan.findMany({
@@ -106,18 +110,28 @@ export class VenuesService {
     };
   }
 
-  async detail(id: number) {
+  async detail(id: number, includeUnpublished = false) {
     const venue = await this.prisma.cumSan.findUnique({
       where: { maCumSan: id },
-      include: { danhSachSan: { orderBy: { maSan: 'asc' } } },
+      include: {
+        danhSachSan: { orderBy: { maSan: 'asc' } },
+        anh: { orderBy: { maAnh: 'asc' } },
+      },
     });
-    if (!venue) throw new NotFoundException('Không tìm thấy cụm sân.');
+    if (!venue || (!includeUnpublished && !venue.congKhai))
+      throw new NotFoundException('Không tìm thấy cụm sân.');
     return {
       id: venue.maCumSan,
       name: venue.tenCumSan,
       address: venue.diaChi,
       kinhDo: venue.kinhDo?.toNumber() ?? null,
       viDo: venue.viDo?.toNumber() ?? null,
+      phone: venue.soDienThoaiLienHe,
+      published: venue.congKhai,
+      images: venue.anh.map((image) => ({
+        id: image.maAnh,
+        url: image.duongDan,
+      })),
       ...COURT_HOURS,
       timeZone: 'Asia/Ho_Chi_Minh',
       courts: venue.danhSachSan.map((court) => ({

@@ -7,6 +7,7 @@ import {
   MAP_STYLE_URL,
 } from './map.config'
 import { readBounds } from './map-state'
+import { googleMapsUrl } from './google-maps'
 import type { VenueMapItem } from '../venues/types'
 
 type Props = {
@@ -184,6 +185,17 @@ export function VenueMapCanvas(props: Props) {
           })
           actions.append(link)
         }
+        const googleMaps = document.createElement('a')
+        googleMaps.href = googleMapsUrl(venue)
+        googleMaps.target = '_blank'
+        googleMaps.rel = 'noopener noreferrer'
+        googleMaps.textContent = 'Mở Google Maps ↗'
+        googleMaps.setAttribute(
+          'aria-label',
+          `Mở ${venue.name} trên Google Maps (tab mới)`,
+        )
+        googleMaps.addEventListener('click', (event) => event.stopPropagation())
+        actions.append(googleMaps)
         content.append(tag, title, address, meta, hours, actions)
         const popup = new Popup({
           offset: 42,

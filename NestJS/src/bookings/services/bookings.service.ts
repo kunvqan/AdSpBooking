@@ -21,6 +21,7 @@ import { calendarDate } from '../../venues/params.js';
 import { COURT_HOURS, resolvePrices } from '../../venues/pricing.js';
 import { BookingClock } from '../scheduling/booking-clock.js';
 import { BookingHoldsService } from './booking-holds.service.js';
+import { AvailabilityGateway } from '../../realtime/realtime.module.js';
 import {
   BOOKING_TIME_ZONE,
   HOLD_SECONDS,
@@ -78,6 +79,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly clock: BookingClock,
     private readonly holds: BookingHoldsService,
+    private readonly availabilityEvents: AvailabilityGateway,
     @Inject(authConfig.KEY)
     private readonly settings: ConfigType<typeof authConfig>,
     @Inject(vnpayConfig.KEY)
@@ -119,7 +121,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async expireOrder(id: number, courts: number[]): Promise<Booking> {
-    return this.prisma.$transaction(async (tx) => {
+    const order = await this.prisma.$transaction(async (tx) => {
       await lockBooking(tx, id, courts);
       const now = this.clock.now();
       await tx.donDat.updateMany({
@@ -147,6 +149,8 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
         include: detailsInclude,
       });
     }, bookingTransactionOptions);
+    await this.availabilityEvents.notifyCourts(courts);
+    return order;
   }
 
   private sign(scope: string, value: string): string {
@@ -230,7 +234,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
   ) {
     const courtIds = [...new Set(slots.map((slot) => slot.courtId))];
     const courts = await db.san.findMany({
-      where: { maSan: { in: courtIds } },
+      where: { maSan: { in: courtIds }, cumSan: { congKhai: true } },
       include: { cumSan: true },
     });
     if (courts.length !== courtIds.length)
@@ -414,9 +418,13 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
           if (conflict.batDau >= interval.endsAt) break;
           if (conflict.ketThuc <= interval.startsAt) continue;
           const start =
-            conflict.batDau > interval.startsAt ? conflict.batDau : interval.startsAt;
+            conflict.batDau > interval.startsAt
+              ? conflict.batDau
+              : interval.startsAt;
           const end =
-            conflict.ketThuc < interval.endsAt ? conflict.ketThuc : interval.endsAt;
+            conflict.ketThuc < interval.endsAt
+              ? conflict.ketThuc
+              : interval.endsAt;
           const previous = ranges.at(-1);
           if (previous && start <= previous.end) {
             if (end > previous.end) previous.end = end;
@@ -444,7 +452,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
     const calendar = calendarDate(date),
       now = this.clock.now();
     const court = await this.prisma.san.findUnique({
-      where: { maSan: courtId },
+      where: { maSan: courtId, cumSan: { congKhai: true } },
     });
     if (!court) throw new NotFoundException('Không tìm thấy sân.');
     const [rules, occupied] = await Promise.all([
@@ -529,7 +537,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
   async venueAvailability(id: number, date: string) {
     calendarDate(date);
     const venue = await this.prisma.cumSan.findUnique({
-      where: { maCumSan: id },
+      where: { maCumSan: id, congKhai: true },
       include: { danhSachSan: { orderBy: { maSan: 'asc' } } },
     });
     if (!venue) throw new NotFoundException('Không tìm thấy cụm sân.');
@@ -705,6 +713,9 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
         );
       }
     }
+    await this.availabilityEvents.notifyCourts(
+      order.chiTietDatSan.map((block) => block.maSan),
+    );
     return {
       ...(await this.receipt(order)),
       ...(order.maTaiKhoan === null
@@ -829,7 +840,9 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
       where: { maDon: id },
       include: {
         ...detailsInclude,
-        ...(includeHistory ? { lichSuDoiDatSan: rescheduleHistoryDetails } : {}),
+        ...(includeHistory
+          ? { lichSuDoiDatSan: rescheduleHistoryDetails }
+          : {}),
       },
     });
     if (!order) this.hidden();
@@ -1081,9 +1094,13 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
             },
           },
         },
-        include: { ...detailsInclude, lichSuDoiDatSan: rescheduleHistoryDetails },
+        include: {
+          ...detailsInclude,
+          lichSuDoiDatSan: rescheduleHistoryDetails,
+        },
       });
     }, bookingTransactionOptions);
+    await this.availabilityEvents.notifyCourts([...courtIds]);
     return this.receipt(order);
   }
 
@@ -1180,6 +1197,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
         timeout: 15000,
       },
     );
+    await this.availabilityEvents.notifyCourts(courtIds);
     return this.receipt(order);
   }
 

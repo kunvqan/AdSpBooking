@@ -6,6 +6,7 @@ import { ErrorState, LoadingState } from '../components/RequestState'
 import { getVenueMap } from '../features/venues/api'
 import type { VenueMapItem } from '../features/venues/types'
 import { VenueMapCanvas } from '../features/maps/VenueMapCanvas'
+import { googleMapsUrl } from '../features/maps/google-maps'
 import { useApiResource } from '../lib/useApiResource'
 import '../map.css'
 
@@ -178,6 +179,14 @@ export default function VenuesMapPage() {
                       </span>
                     </button>
                     <div className="venue-map-result-links">
+                      <a
+                        href={googleMapsUrl(venue)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Mở ${venue.name} trên Google Maps (tab mới)`}
+                      >
+                        Google Maps ↗
+                      </a>
                       <Link
                         to={`/venues/${venue.id}`}
                         state={{ from: returnTo }}

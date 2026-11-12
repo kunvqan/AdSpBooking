@@ -4,6 +4,7 @@ export type VenueSummary = {
   address: string
   courtCount: number
   activeCourtCount: number
+  published?: boolean
 }
 
 export type VenueList = {
@@ -46,6 +47,9 @@ export type VenueDetail = {
   blockMinutes: number
   timeZone: string
   courts: Court[]
+  phone: string | null
+  published: boolean
+  images: { id: number; url: string }[]
 }
 
 export type CourtPrices = {

@@ -6,12 +6,16 @@ import { useAuth } from '../auth/auth.context'
 import type { VenueDetail } from '../venues/types'
 import { ErrorState, LoadingState } from '../../components/RequestState'
 import { getVenueAvailability } from './api'
-import { usePollingResource } from './usePollingResource'
+import { usePollingResource, useVenueUpdates } from './usePollingResource'
 import { BookingCheckout } from './BookingCheckout'
 import { durationText, money, slotStateNames } from './types'
 import type { BookingQuote, SelectedSlot } from './types'
 
-type CartSlot = SelectedSlot & { to: string; courtName: string; amount: string }
+type CartSlot = SelectedSlot & {
+  to: string
+  courtName: string
+  amount: string
+}
 const slotKey = (slot: SelectedSlot) =>
   `${slot.courtId}:${slot.date}:${slot.from}`
 const addDays = (date: string, days: number) => {
@@ -68,6 +72,7 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
     load,
   )
   const data = resource.data
+  useVenueUpdates(venue.id, resource.retry)
   const dayCount = Number(recurringDays)
   const validDayCount =
     Number.isInteger(dayCount) && dayCount >= 30 && dayCount <= 90

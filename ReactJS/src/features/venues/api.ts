@@ -1,4 +1,7 @@
-import { requestJson } from '../../lib/api'
+import { API_URL, requestJson } from '../../lib/api'
+
+export const imageUrl = (path: string) =>
+  new URL(path, new URL(API_URL, window.location.origin)).href
 import type {
   CourtPrices,
   VenueDetail,

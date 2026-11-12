@@ -29,6 +29,7 @@ export class AccessService {
         maCumSan: true,
         tenCumSan: true,
         diaChi: true,
+        congKhai: true,
         danhSachSan: { select: { trangThai: true } },
       },
     });
@@ -37,6 +38,7 @@ export class AccessService {
         id: venue.maCumSan,
         name: venue.tenCumSan,
         address: venue.diaChi,
+        published: venue.congKhai,
         courtCount: venue.danhSachSan.length,
         activeCourtCount: venue.danhSachSan.filter(
           (court) => court.trangThai === 'ACTIVE',
@@ -55,7 +57,7 @@ export class AccessService {
           'Bạn chưa được phân công vào cụm sân này.',
         );
     }
-    return this.venues.detail(id);
+    return this.venues.detail(id, true);
   }
 
   async users(query: string, page: number, pageSize: number) {
