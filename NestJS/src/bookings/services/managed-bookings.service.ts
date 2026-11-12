@@ -12,6 +12,7 @@ import {
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { BookingClock } from '../scheduling/booking-clock.js';
+import { AvailabilityGateway } from '../../realtime/realtime.module.js';
 import {
   rescheduleHistoryDetails,
   rescheduleHistoryView,
@@ -168,6 +169,7 @@ export class ManagedBookingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: BookingClock,
+    private readonly availabilityEvents: AvailabilityGateway,
   ) {}
 
   async list(venueId: number, userId: number, filters: Filters) {
@@ -314,7 +316,7 @@ export class ManagedBookingsService {
         'Không tìm thấy đơn đặt trong cụm sân bạn quản lý.',
       );
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       await lockBooking(
         tx,
         bookingId,
@@ -366,5 +368,8 @@ export class ManagedBookingsService {
       });
       return cancellationView(updated);
     }, bookingTransactionOptions);
+    if (dto.decision === 'APPROVED')
+      this.availabilityEvents.notifyVenue(venueId);
+    return result;
   }
 }

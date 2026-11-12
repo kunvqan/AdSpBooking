@@ -1,6 +1,29 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bookingFixture } from './booking-fixture.mjs';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+
+test('Google Maps links use the exact address even when legacy coordinates exist', async () => {
+  const vite = await createServer({
+    root: fileURLToPath(new URL('../../ReactJS', import.meta.url)),
+    server: { middlewareMode: true, hmr: false },
+    appType: 'custom',
+  });
+  try {
+    const { googleMapsUrl } = await vite.ssrLoadModule('/src/features/maps/google-maps.ts');
+    for (const address of ['25/7 Nguyễn Văn Đậu, TP. Hồ Chí Minh', 'Hẻm #2 & sân A+B? 100% / Việt Nam']) {
+      const link = new URL(googleMapsUrl({ address, name: 'Do not search this name', kinhDo: 106.71, viDo: 10.801 }));
+      assert.equal(link.origin + link.pathname, 'https://www.google.com/maps/search/');
+      assert.equal(link.searchParams.get('api'), '1');
+      assert.equal(link.searchParams.get('query'), address);
+      assert.equal([...link.searchParams].length, 2);
+      assert.equal(link.hash, '');
+    }
+  } finally {
+    await vite.close();
+  }
+});
 
 test('venue map uses real coordinates, bounded public results and production HTTP routing', async (t) => {
   const f = await bookingFixture();

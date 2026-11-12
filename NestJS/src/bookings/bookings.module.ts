@@ -11,9 +11,10 @@ import { ManagedBookingsService } from './services/managed-bookings.service.js';
 import { BookingChatController } from './controllers/booking-chat.controller.js';
 import { BookingChatService } from './services/booking-chat.service.js';
 import { BookingChatGateway } from './gateways/booking-chat.gateway.js';
+import { RealtimeModule } from '../realtime/realtime.module.js';
 
 @Module({
-  imports: [PrismaModule, RedisModule, AuthModule],
+  imports: [PrismaModule, RedisModule, AuthModule, RealtimeModule],
   providers: [
     BookingClock,
     BookingHoldsService,
@@ -22,7 +23,11 @@ import { BookingChatGateway } from './gateways/booking-chat.gateway.js';
     BookingChatService,
     BookingChatGateway,
   ],
-  controllers: [BookingsController, ManagedBookingsController, BookingChatController],
+  controllers: [
+    BookingsController,
+    ManagedBookingsController,
+    BookingChatController,
+  ],
   exports: [BookingsService, BookingClock, BookingHoldsService],
 })
 export class BookingsModule {}

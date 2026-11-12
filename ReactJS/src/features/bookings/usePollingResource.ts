@@ -1,3 +1,5 @@
+import { io } from 'socket.io-client'
+import { API_URL } from '../../lib/api'
 import { useCallback, useEffect, useState } from 'react'
 
 export function usePollingResource<T>(
@@ -54,4 +56,30 @@ export function usePollingResource<T>(
     error: state.key === key ? state.error : undefined,
     retry,
   }
+}
+
+export function useVenueUpdates(venueId: number, refresh: () => void) {
+  useEffect(() => {
+    const base = new URL(API_URL, window.location.origin)
+    const socket = io(`${base.origin}/availability`, {
+      path: base.pathname.replace(/\/$/, '') + '/booking-chat/socket.io',
+      transports: ['websocket'],
+      auth: { venueId },
+      autoConnect: false,
+    })
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const sync = () => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(refresh, 150)
+    }
+    socket.on('connect', sync)
+    socket.on('availability:changed', (event: { venueId?: number }) => {
+      if (event.venueId === venueId) sync()
+    })
+    socket.connect()
+    return () => {
+      if (timer) clearTimeout(timer)
+      socket.disconnect()
+    }
+  }, [venueId, refresh])
 }

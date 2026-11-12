@@ -20,6 +20,16 @@ export function ManagementPage() {
     <section className="container account-page">
       <p className="eyebrow">KHU VỰC QUẢN LÝ</p>
       <h1>Cụm sân được phân công</h1>
+      {user?.role === 'ADMIN' && (
+        <Link className="button button-primary" to="/admin/owner-applications">
+          Duyệt đăng ký chủ sân
+        </Link>
+      )}
+      {user?.role === 'OWNER' && (
+        <Link className="button button-secondary" to="/owner-registration">
+          Đăng ký thêm cụm sân
+        </Link>
+      )}
       <p className="page-description">
         {user && roleNames[user.role]} ·{' '}
         {user?.role === 'ADMIN'
@@ -41,10 +51,23 @@ export function ManagementPage() {
                 <h2>{venue.name}</h2>
                 <p>{venue.address}</p>
                 <p>
+                  {venue.published === false
+                    ? 'Đang ẩn với khách'
+                    : 'Đang công khai'}
+                </p>
+                <p>
                   {venue.courtCount} sân · {venue.activeCourtCount} sân đang
                   hoạt động
                 </p>
                 <div className="managed-booking-actions">
+                  {(user?.role === 'OWNER' || user?.role === 'ADMIN') && (
+                    <Link
+                      className="button button-secondary"
+                      to={`/management/venues/${venue.id}/reports`}
+                    >
+                      Báo cáo
+                    </Link>
+                  )}
                   <Link
                     className="button button-secondary"
                     to={`/management/venues/${venue.id}`}

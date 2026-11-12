@@ -19,6 +19,7 @@ import type {
 } from './court-management.dto.js';
 import { calendarDate } from './params.js';
 import { COURT_HOURS } from './pricing.js';
+import { AvailabilityGateway } from '../realtime/realtime.module.js';
 
 function courtView(court: San) {
   return { id: court.maSan, name: court.tenSan, status: court.trangThai };
@@ -37,7 +38,10 @@ function priceView(rule: BangGia) {
 
 @Injectable()
 export class CourtManagementService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly availabilityEvents: AvailabilityGateway,
+  ) {}
 
   private async requireOwner(
     db: Prisma.TransactionClient,
@@ -71,23 +75,25 @@ export class CourtManagementService {
     return court;
   }
 
-  private editCourt<T>(
+  private async editCourt<T>(
     venueId: number,
     courtId: number,
     ownerId: number,
     edit: (tx: Prisma.TransactionClient, court: San) => Promise<T>,
   ) {
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       await this.requireOwner(tx, venueId, ownerId);
       await this.requireCourt(tx, venueId, courtId);
       await lockCourts(tx, [courtId]);
       await this.requireOwner(tx, venueId, ownerId);
       return edit(tx, await this.requireCourt(tx, venueId, courtId));
     }, bookingTransactionOptions);
+    this.availabilityEvents.notifyVenue(venueId);
+    return result;
   }
 
   async create(venueId: number, ownerId: number, dto: CreateCourtDto) {
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       await this.requireOwner(tx, venueId, ownerId);
       return courtView(
         await tx.san.create({
@@ -95,6 +101,8 @@ export class CourtManagementService {
         }),
       );
     });
+    this.availabilityEvents.notifyVenue(venueId);
+    return result;
   }
 
   update(
