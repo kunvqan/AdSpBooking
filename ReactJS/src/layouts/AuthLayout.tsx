@@ -17,7 +17,7 @@ export function AuthLayout({
     document.title = `${title} | AdSpBooking`
   }, [title])
   return (
-    <main className="auth-page">
+    <main className="auth-page site-theme">
       <Link to="/venues" className="auth-home">
         ← AdSpBooking
       </Link>

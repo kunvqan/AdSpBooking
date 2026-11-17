@@ -25,6 +25,7 @@ import './App.css'
 import './auth.css'
 import './booking.css'
 import './managed-bookings.css'
+import './theme.css'
 
 const VenuesMapPage = lazy(() => import('./pages/VenuesMapPage'))
 

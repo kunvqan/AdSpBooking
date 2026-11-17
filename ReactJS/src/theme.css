@@ -1,0 +1,265 @@
+/* Keep this theme scoped so the visual booking calendar retains its own design. */
+.site-theme {
+  --brand: #075f47;
+  --brand-hover: #064a38;
+  --brand-soft: #edf7f2;
+  --ink: #101828;
+  --muted: #667085;
+  --line: #e4e7ec;
+  --page: #f7f8fa;
+  color: var(--ink);
+  background: var(--page);
+}
+
+.site-theme.app-shell :is(h1, h2, h3),
+.site-theme.auth-page :is(h1, h2, h3) {
+  color: var(--ink);
+}
+
+.site-theme :is(.site-header, .discovery-hero) {
+  background: #fff;
+  border-color: var(--line);
+}
+
+.site-theme :is(.nav-link, .header-auth-link, .back-link) {
+  color: #475467;
+}
+
+.site-theme :is(.nav-link.active, .nav-link:hover, .back-link:hover,
+  .header-auth-link:hover, .header-auth-name, .eyebrow, .card-link,
+  .hero-copy h1 em, .footer-brand, .auth-home, .auth-footer a,
+  .auth-form-bottom a, .auth-resend, .field-action) {
+  color: var(--brand);
+}
+
+.site-theme .nav-link.active {
+  border-color: var(--brand);
+}
+
+.site-theme .hero-art .artwork-orbit {
+  background: #f2f6f4;
+  border-color: var(--line);
+}
+
+.site-theme :is(.hero-description, .hero-art-caption, .result-count,
+  .availability-note, .address, .address .icon, .venue-card-meta,
+  .pagination > span, .request-state p, .overview-facts, .muted,
+  .date-note, .table-note, .view-only-tag, .site-footer,
+  .page-description, .account-role, .account-details dt,
+  .management-card p, .admin-users-table small, .auth-intro,
+  .auth-hint, .auth-divider, .managed-booking-table small,
+  .managed-booking-card dt, .receipt-fields dt,
+  .receipt-heading p, .booking-list-card p, .booking-chat-message small,
+  .venue-map-heading p:not(.eyebrow), .venue-map-count,
+  .venue-map-notice, .venue-map-address, .venue-map-footer,
+  .venue-map-popup p:not(.venue-map-popup-meta)) {
+  color: var(--muted);
+}
+
+.site-theme :is(.venue-card, .venue-card-art, .search-form,
+  .venue-overview, .courts-panel, .pricing-panel, .account-card,
+  .account-details, .management-card, .application-card,
+  .table-scroll, .card-link, .site-footer, .view-only-tag,
+  .managed-booking-filters, .court-management-form,
+  .booking-receipt, .booking-list-card, .booking-panel,
+  .receipt-heading, .payment-panel, .payment-history > div,
+  .booking-cancellation, .booking-chat,
+  .venue-map-layout, .venue-map-sidebar, .venue-map-result,
+  .venue-map-search, .venue-map-result-links, .venue-view-switch,
+  .venue-map-popup-actions a, .access-dialog, .access-dialog fieldset) {
+  border-color: var(--line);
+}
+
+.site-theme :is(.venue-card, .venue-overview, .account-card,
+  .management-card, .application-card, .auth-card) {
+  box-shadow: 0 2px 8px #10182805;
+}
+
+.site-theme .venue-card:hover {
+  border-color: #a4c7b9;
+  box-shadow: 0 8px 24px #1018280a;
+}
+
+.site-theme .search-form {
+  box-shadow: 0 6px 20px #1018280a;
+}
+
+.site-theme :is(.court-artwork, .court-artwork.artwork-1) {
+  background: #edf2ef;
+  color: #43806b;
+}
+
+.site-theme .hero-art .court-artwork {
+  background: transparent;
+}
+
+.site-theme :is(.court-choice-copy strong, .venue-card-meta strong,
+  .account-details dd, .price-table td, .price-table tbody th,
+  .receipt-fields dd,
+  .price-table td:nth-child(2), .form-field label,
+  .auth-field > label, .auth-input-wrap > input,
+  .search-form input, .venue-map-select, .venue-map-popup) {
+  color: #344054;
+}
+
+.site-theme :is(.button-primary, .auth-submit) {
+  background: var(--brand);
+  color: #fff;
+}
+
+.site-theme :is(.button-primary, .auth-submit):hover {
+  background: var(--brand-hover);
+}
+
+.site-theme :is(.button-secondary, .google-retry) {
+  border-color: #d0d5dd;
+  background: #fff;
+  color: var(--brand);
+}
+
+.site-theme :is(.button-secondary:hover, .field-action:hover) {
+  background: var(--brand-soft);
+  border-color: #a4c7b9;
+}
+
+.site-theme :is(.button:disabled, .auth-submit:disabled) {
+  color: var(--muted);
+  background: #eaecf0;
+  border-color: var(--line);
+}
+
+.site-theme :is(.form-field input, .form-field select,
+  .admin-search input, .access-dialog select, .application-review textarea) {
+  color: #344054;
+  background: #fff;
+  border-color: #d0d5dd;
+}
+
+.site-theme :is(.form-field input, .form-field select):disabled {
+  background: #f2f4f7;
+  color: var(--muted);
+}
+
+.site-theme :is(.price-table thead, .admin-users-table th,
+  .managed-booking-table thead, .report-table th) {
+  color: #475467;
+  background: #f9fafb;
+}
+
+.site-theme :is(.price-table tbody tr, .admin-users-table td,
+  .admin-users-table th, .managed-booking-table td,
+  .managed-booking-table th, .report-table th, .report-table td) {
+  border-color: var(--line);
+}
+
+.site-theme :is(.court-choice.is-selected, .account-avatar,
+  .sport-tag-static, .overview-active, .empty-icon,
+  .venue-map-result.is-selected, .venue-map-number,
+  .venue-map-sport, .venue-map-search button, .venue-map-clear) {
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.site-theme .court-choice.is-selected {
+  border-color: var(--brand);
+}
+
+.site-theme .venue-map-result.is-selected {
+  border-color: var(--brand);
+}
+
+.site-theme :is(.venue-view-switch [aria-current='page'],
+  .is-selected .venue-map-number, .venue-map-marker,
+  .venue-map-popup-actions a[href$='/booking']) {
+  color: #fff;
+  background: var(--brand);
+}
+
+.site-theme :is(.request-state:not(.error-state),
+  .inline-notice:not(.maintenance-notice)) {
+  border-color: var(--line);
+  background: #f9fafb;
+  color: var(--muted);
+}
+
+.site-theme .venue-booking-entry {
+  background: #fff;
+  border-color: var(--line);
+}
+
+.site-theme .payment-panel {
+  background: #fff;
+}
+
+.site-theme .booking-chat {
+  background: #f9fafb;
+}
+
+.site-theme .booking-chat-message {
+  background: #eaecf0;
+}
+
+.site-theme .booking-chat-message.is-own {
+  background: var(--brand-soft);
+}
+
+.site-theme.auth-page {
+  padding-top: 80px;
+  background: linear-gradient(#fff 0 220px, var(--page) 220px);
+}
+
+.site-theme .auth-card {
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 36px #10182808;
+}
+
+.site-theme .auth-footer {
+  color: #475467;
+}
+
+.site-theme .auth-divider::before,
+.site-theme .auth-divider::after {
+  background: var(--line);
+}
+
+.site-theme .auth-google-error {
+  color: #a3392e;
+}
+
+.site-theme .auth-tabs {
+  border-color: var(--line);
+}
+
+.site-theme .auth-tabs > button {
+  color: var(--muted);
+  background: #f9fafb;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.site-theme .auth-tabs > button[aria-selected='true'] {
+  color: var(--brand);
+  background: #fff;
+  box-shadow: inset 0 -3px var(--brand);
+}
+
+.site-theme .auth-tabs > button[aria-selected='true']::after {
+  content: none;
+}
+
+.site-theme .auth-input-wrap:not(.has-error) {
+  border-color: #d0d5dd;
+}
+
+.site-theme .auth-input-wrap:focus-within {
+  border-color: var(--brand);
+  outline-color: #075f4725;
+}
+
+.site-theme input::placeholder {
+  color: var(--muted);
+}
+
+.site-theme .not-found-number {
+  color: #c6dfd4;
+}

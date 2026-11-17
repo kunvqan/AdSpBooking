@@ -33,7 +33,9 @@ export function PublicLayout() {
   }, [pathname])
 
   return (
-    <div className="app-shell">
+    <div
+      className={`app-shell${/^\/venues\/[^/]+\/booking\/?$/.test(pathname) ? '' : ' site-theme'}`}
+    >
       <a className="skip-link" href="#main-content">
         Đến nội dung chính
       </a>
