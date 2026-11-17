@@ -45,6 +45,14 @@ enum CongThanhToan {
   VNPAY
 }
 
+enum TrangThaiHoSoChuSan {
+  PENDING
+  NEEDS_CHANGES
+  REJECTED
+  APPROVED
+  CANCELLED
+}
+
 enum TrangThaiThanhToan {
   PENDING
   SUCCEEDED
@@ -83,6 +91,9 @@ model TaiKhoan {
   yeuCauHuyDaGui  YeuCauHuy[] @relation("NguoiYeuCauHuy")
   yeuCauHuyDaXuLy YeuCauHuy[] @relation("NguoiXuLyHuy")
   lichSuDoiDatSan LichSuDoiDatSan[]
+  hoSoChuSan HoSoChuSan[] @relation("NguoiDangKyChuSan")
+  hoSoDaDuyet HoSoChuSan[] @relation("NguoiDuyetChuSan")
+  anhDaTai AnhCumSan[]
 
   @@map("tai_khoan")
 }
@@ -94,11 +105,57 @@ model CumSan {
 
   kinhDo Decimal? @db.Decimal(10, 7)
   viDo   Decimal? @db.Decimal(9, 7)
+  soDienThoaiLienHe String? @db.VarChar(20)
+  congKhai Boolean @default(true)
+  anh AnhCumSan[]
+  hoSo HoSoChuSan?
 
   phanCong    TaiKhoanCumSan[]
   danhSachSan San[]
 
   @@map("cum_san")
+}
+
+model HoSoChuSan {
+  maHoSo Int @id @default(autoincrement())
+  phienBan Int @default(1)
+  maNguoiGui Int
+  nguoiDangCho Int? @unique
+  maNguoiDuyet Int?
+  maCumSan Int? @unique
+  tenCumSan String @db.VarChar(150)
+  diaChi String @db.VarChar(255)
+  soDienThoaiLienHe String @db.VarChar(20)
+  kinhDo Decimal? @db.Decimal(10, 7)
+  viDo Decimal? @db.Decimal(9, 7)
+  trangThai TrangThaiHoSoChuSan @default(PENDING)
+  lyDoXuLy String? @db.Text
+  ngayTao DateTime @default(now()) @db.DateTime(0)
+  ngayCapNhat DateTime @default(now()) @updatedAt @db.DateTime(0)
+  ngayXuLy DateTime? @db.DateTime(0)
+  nguoiGui TaiKhoan @relation("NguoiDangKyChuSan", fields: [maNguoiGui], references: [maTaiKhoan], onDelete: Restrict)
+  nguoiDuyet TaiKhoan? @relation("NguoiDuyetChuSan", fields: [maNguoiDuyet], references: [maTaiKhoan], onDelete: Restrict)
+  cumSan CumSan? @relation(fields: [maCumSan], references: [maCumSan], onDelete: Restrict)
+  anh AnhCumSan[]
+  @@index([maNguoiGui, maHoSo])
+  @@index([trangThai, maHoSo])
+  @@map("ho_so_chu_san")
+}
+
+model AnhCumSan {
+  maAnh Int @id @default(autoincrement())
+  maNguoiTai Int
+  tenTep String @unique @db.VarChar(100)
+  duongDan String @db.VarChar(500)
+  maCumSan Int?
+  maHoSo Int?
+  ngayTao DateTime @default(now()) @db.DateTime(0)
+  nguoiTai TaiKhoan @relation(fields: [maNguoiTai], references: [maTaiKhoan], onDelete: Restrict)
+  cumSan CumSan? @relation(fields: [maCumSan], references: [maCumSan], onDelete: Restrict)
+  hoSo HoSoChuSan? @relation(fields: [maHoSo], references: [maHoSo], onDelete: Restrict)
+  @@index([maCumSan, maAnh])
+  @@index([maHoSo, maAnh])
+  @@map("anh_cum_san")
 }
 
 model TaiKhoanCumSan {

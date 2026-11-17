@@ -7,12 +7,17 @@ import { CourtPricePreview } from '../features/venues/PriceTable'
 import { CourtManagement } from '../features/venues/CourtManagement'
 import { courtStatus } from '../features/venues/court-status'
 import { useAuth } from '../features/auth/auth.context'
-import { getVenue, getManagedVenue } from '../features/venues/api'
+import { getVenue, getManagedVenue, imageUrl } from '../features/venues/api'
 import type { VenueDetail } from '../features/venues/types'
 import { ApiError } from '../lib/api'
 import { useApiResource } from '../lib/useApiResource'
 import { NotFoundPage } from './NotFoundPage'
 import { venueReturnTo } from '../features/maps/map-state'
+import { googleMapsUrl } from '../features/maps/google-maps'
+import {
+  VenueImages,
+  VenueProfileForm,
+} from '../features/venues/VenueProfileForm'
 
 function todayIn(timeZone: string) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -39,12 +44,40 @@ function VenueContent({
   backTo,
   canBook,
   canManage,
+  canEditProfile,
+  reload,
 }: {
   venue: VenueDetail
   backTo: string
   canBook: boolean
   canManage: boolean
+  canEditProfile: boolean
+  reload: () => void
 }) {
+  const auth = useAuth()
+  const [editing, setEditing] = useState(false),
+    [publishing, setPublishing] = useState(false),
+    [profileError, setProfileError] = useState('')
+  async function publish() {
+    setPublishing(true)
+    setProfileError('')
+    try {
+      await auth.post(
+        `/management/venues/${venue.id}/publication`,
+        { published: !venue.published },
+        'PATCH',
+      )
+      reload()
+    } catch (cause) {
+      setProfileError(
+        cause instanceof Error
+          ? cause.message
+          : 'Chưa thay đổi được trạng thái công khai.',
+      )
+    } finally {
+      setPublishing(false)
+    }
+  }
   const [courts, setCourts] = useState(venue.courts)
   const [courtId, setCourtId] = useState(
     (courts.find((court) => court.status === 'ACTIVE') ?? courts[0])?.id,
@@ -73,6 +106,20 @@ function VenueContent({
             <Icon name="pin" />
             <span>{venue.address}</span>
           </p>
+          {venue.phone && (
+            <p>
+              Liên hệ: <a href={`tel:${venue.phone}`}>{venue.phone}</a>
+            </p>
+          )}
+          <a
+            className="button button-secondary venue-google-maps"
+            href={googleMapsUrl(venue)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Mở ${venue.name} trên Google Maps (tab mới)`}
+          >
+            <Icon name="pin" /> Mở Google Maps ↗
+          </a>
           <div className="overview-facts">
             <span>
               <Icon name="clock" />
@@ -89,10 +136,81 @@ function VenueContent({
           </span>
         </div>
         <div className="venue-overview-art">
-          <CourtArtwork variant={venue.id} />
+          {venue.images.length ? (
+            <img
+              className="venue-hero-photo"
+              src={imageUrl(venue.images[0].url)}
+              alt={venue.name}
+            />
+          ) : (
+            <CourtArtwork variant={venue.id} />
+          )}
           <span className="artwork-caption">KHÔNG GIAN CHO NHỮNG TRẬN CẦU</span>
         </div>
       </section>
+      {venue.images.length > 0 && (
+        <section className="venue-photo-section">
+          <h2>Hình ảnh cụm sân</h2>
+          <VenueImages images={venue.images} name={venue.name} />
+        </section>
+      )}
+      {canEditProfile && (
+        <section className="application-card">
+          <h2>Thông tin và hiển thị cụm sân</h2>
+          <p>
+            {venue.published
+              ? 'Cụm đang công khai với khách.'
+              : 'Cụm đang ẩn. Thêm sân hoạt động và ít nhất một khung giá trước khi bật công khai.'}
+          </p>
+          {profileError && (
+            <p className="auth-error" role="alert">
+              {profileError}
+            </p>
+          )}
+          <div className="managed-booking-actions">
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={editing || publishing}
+              onClick={() => setEditing(true)}
+            >
+              Sửa thông tin cụm sân
+            </button>
+            <button
+              type="button"
+              className="button button-primary"
+              disabled={editing || publishing}
+              onClick={() => void publish()}
+            >
+              {publishing
+                ? 'Đang cập nhật…'
+                : venue.published
+                  ? 'Ẩn khỏi danh sách khách'
+                  : 'Bật công khai'}
+            </button>
+          </div>
+          {editing && (
+            <VenueProfileForm
+              initial={{
+                name: venue.name,
+                address: venue.address,
+                phone: venue.phone ?? '',
+                images: venue.images,
+              }}
+              cancel={() => setEditing(false)}
+              save={async (payload) => {
+                await auth.post(
+                  `/management/venues/${venue.id}`,
+                  payload,
+                  'PATCH',
+                )
+                setEditing(false)
+                reload()
+              }}
+            />
+          )}
+        </section>
+      )}
       {canManage ? (
         <CourtManagement
           venueId={venue.id}
@@ -294,6 +412,10 @@ export function VenueDetailPage({
       backTo={backTo}
       canBook={!managed}
       canManage={managed && auth.session?.user?.role === 'OWNER'}
+      canEditProfile={
+        managed && ['OWNER', 'ADMIN'].includes(auth.session?.user?.role ?? '')
+      }
+      reload={retry}
     />
   )
 }

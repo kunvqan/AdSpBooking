@@ -15,6 +15,7 @@
     "test:bookings": "npm run test:bookings --workspace=@adspbooking/api",
     "test:chat": "npm run test:chat --workspace=@adspbooking/api",
     "test:maps": "npm run test:maps --workspace=@adspbooking/api",
+    "test:account": "npm run test:account --workspace=@adspbooking/api",
     "test:payments": "npm run test:payments --workspace=@adspbooking/api",
     "auth:admin": "npm run auth:admin --workspace=@adspbooking/api --"
   },

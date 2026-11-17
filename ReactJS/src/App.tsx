@@ -19,6 +19,8 @@ import { BookingPage } from './pages/BookingPage'
 import { PaymentResultPage } from './pages/PaymentResultPage'
 import { ManagedBookingsPage } from './pages/ManagedBookingsPage'
 import { ManagedBookingDetailPage } from './pages/ManagedBookingDetailPage'
+import { VenueReportPage } from './pages/VenueReportPage'
+import { OwnerApplicationsPage } from './pages/OwnerApplicationsPage'
 import { lazy, Suspense } from 'react'
 import { LoadingState } from './components/RequestState'
 import './App.css'
@@ -97,6 +99,18 @@ export default function App() {
           <Route element={<ProtectedRoute />}>
             <Route path="account" element={<AccountPage />} />
           </Route>
+          <Route element={<ProtectedRoute roles={['CUSTOMER', 'OWNER']} />}>
+            <Route
+              path="owner-registration"
+              element={<OwnerApplicationsPage />}
+            />
+          </Route>
+          <Route element={<ProtectedRoute roles={['OWNER', 'ADMIN']} />}>
+            <Route
+              path="management/venues/:id/reports"
+              element={<VenueReportPage />}
+            />
+          </Route>
           <Route
             element={<ProtectedRoute roles={['STAFF', 'OWNER', 'ADMIN']} />}
           >
@@ -118,6 +132,10 @@ export default function App() {
           </Route>
           <Route element={<ProtectedRoute roles={['ADMIN']} />}>
             <Route path="admin/users" element={<AdminUsersPage />} />
+            <Route
+              path="admin/owner-applications"
+              element={<OwnerApplicationsPage admin />}
+            />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>

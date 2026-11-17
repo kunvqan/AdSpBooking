@@ -73,10 +73,10 @@ npm run build:web
 npm run build:api
 npm run lint --workspace=@adspbooking/web
 npm run lint --workspace=@adspbooking/api
-npm run test:bookings
-npm run test:payments
-npm run test:maps
+npm run test:api
 ```
+
+`npm run test:api` build backend và chạy bộ kiểm thử bằng Node.js. Khởi động MySQL và Redis của dự án trước khi chạy. Lệnh kiểm thử Sandbox thật được chạy riêng theo hướng dẫn bên dưới.
 
 Đã kiểm tra luồng trình duyệt máy tính ở 1280/1440 px: API thật, tìm kiếm và quay lại, mở trực tiếp/tải lại chi tiết, đổi sân/ngày và giá ngày cụ thể. Lỗi kết nối/thử lại, phân trang nhiều trang, lỗi/thiếu giá, cụm không có sân và phản hồi muộn được kiểm tra bằng dữ liệu mô phỏng trong trình duyệt, không sửa MySQL.
 
@@ -178,8 +178,8 @@ Kết quả kiểm tra trên môi trường phát triển ngày 05/11/2026: VNPa
 
 ### Việc cần kiểm tra lại trước khi hoàn thiện dự án
 
-- [ ] **VNPay QueryDr mã `99 / Unexpected error` — chưa xử lý xong, tạm hoãn theo thống nhất ngày 05/11/2026.** Kiểm tra lại ở giai đoạn kiểm thử tổng thể trước khi chốt/bàn giao dự án. Đây là lỗi yêu cầu truy vấn, không phải bằng chứng giao dịch thanh toán thất bại; chưa xác định nguyên nhân nên chưa thể quy lỗi hoàn toàn cho VNPay.
-- [ ] Dùng một giao dịch Sandbox thành công để đối chiếu mã tham chiếu, thời gian tạo, merchant, endpoint và chữ ký. Có thể chạy công cụ chỉ đọc `node test/querydr.sandbox.mjs --booking=ID_DON_SANDBOX` trong thư mục `NestJS` sau khi build backend; thay `ID_DON_SANDBOX` bằng mã đơn có giao dịch thành công. Công cụ nạp cấu hình cục bộ, không ghi khóa bí mật vào log và không cập nhật database.
+- [ ] **VNPay QueryDr vẫn trả mã `99` trên Sandbox.** Ngày 13/11/2026, truy vấn ba đơn đã thanh toán đều nhận HTTP `200` với mã `99` và phản hồi không có chữ ký. Ngày giao dịch khớp yêu cầu thanh toán gốc. Thử IP công khai và mã giao dịch VNPay cũng cho cùng kết quả. Cần đối chiếu log phía VNPay để xác định nguyên nhân.
+- Dùng lệnh chỉ đọc `node test/querydr.sandbox.mjs --booking=ID_DON_SANDBOX` trong thư mục `NestJS` sau khi build. Thay `ID_DON_SANDBOX` bằng mã đơn có giao dịch Sandbox thành công. Công cụ in mã yêu cầu, thời điểm và mã phản hồi để đối chiếu log, không in khóa hoặc chữ ký và không cập nhật database.
 - [ ] Kiểm tra tình huống khách đã thanh toán nhưng IPN không đến/chậm: QueryDr cần trả kết quả có chữ ký hợp lệ, đúng số tiền và đúng giao dịch trước khi xác nhận đơn. Nếu vẫn trả `99`, chuẩn bị thông tin yêu cầu đã loại bỏ khóa bí mật để nhờ VNPay đối chiếu log. Không coi kiểm thử mô phỏng là xác nhận QueryDr thật đã hoạt động.
 
 Trong thời gian chờ kiểm tra lại, tiếp tục dùng IPN đã xác thực cho luồng xác nhận chính; giữ nguyên hạn giữ chỗ khi tiếp tục bằng URL cũ. Lỗi QueryDr không tạo giao dịch mới, không tự xác nhận đơn và không kết luận khách chưa thanh toán.
@@ -231,7 +231,7 @@ Tham khảo [cài ngrok trên Windows](https://ngrok.com/download/windows?tab=in
 | `/verify-email` | Nhập OTP, đếm thời gian còn lại, gửi lại mã |
 | `/forgot-password` | Yêu cầu OTP đặt lại mật khẩu qua email |
 | `/reset-password` | Đặt mật khẩu mới sau bước OTP |
-| `/account` | Xem thông tin tài khoản đang đăng nhập |
+| `/account` | Xem và sửa họ tên, số điện thoại; đổi mật khẩu bằng mật khẩu hiện tại |
 | `/management` | ADMIN xem mọi cụm sân; OWNER/STAFF chỉ xem các cụm được phân công |
 | `/management/venues/:id` | Xem cụm trong phạm vi quản lý. OWNER được phân công có thể thêm sân, đổi tên, đổi trạng thái và quản lý bảng giá |
 | `/admin/users` | ADMIN tìm tài khoản, cấp vai trò và phân công cụm sân |
@@ -292,6 +292,8 @@ Lệnh build backend rồi cấp ADMIN cho tài khoản đã tồn tại và xá
 - `POST /api/auth/otp/resend`: `{challengeId}`.
 - `POST /api/auth/otp/verify`: `{challengeId, code}`.
 - `POST /api/auth/reset-password`: `{resetToken, password, confirmPassword}`.
+- `PATCH /api/users/me`: `{name, phone?}`; yêu cầu đăng nhập và CSRF. Họ tên từ 2–100 ký tự, số điện thoại Việt Nam được chuẩn hóa và không được trùng tài khoản khác; để trống hoặc `null` để bỏ số điện thoại. Bỏ trường `phone` thì giữ nguyên số hiện tại. Trả `{name, phone, session}` để đồng bộ thông tin tài khoản. Không sửa email hoặc quyền qua API này.
+- `POST /api/auth/change-password`: `{currentPassword, password, confirmPassword}`; yêu cầu đăng nhập và CSRF. Mật khẩu mới từ 12–128 ký tự, khác mật khẩu hiện tại. Đổi thành công trả phiên đăng nhập mới cho thiết bị hiện tại và thu hồi các phiên cũ khác. Tài khoản Google chưa có mật khẩu dùng luồng đặt lại qua email/OTP để thiết lập.
 - `GET /api/auth/google/challenge`, sau đó `POST /api/auth/google`: `{credential, nonce}`.
 - `GET /api/management/venues`, `GET /api/management/venues/:id`: STAFF/OWNER/ADMIN.
 - `GET /api/admin/users?q=&page=1&pageSize=10`: ADMIN.
@@ -304,7 +306,53 @@ Lệnh build backend rồi cấp ADMIN cho tài khoản đã tồn tại và xá
 3. Thử quên mật khẩu và OTP; kiểm tra mật khẩu/phiên cũ không còn dùng được.
 4. Đăng nhập Google thật; trường hợp trùng email cần xác nhận OTP để liên kết.
 5. CUSTOMER không truy cập được khu vực quản lý; STAFF/OWNER chỉ thấy cụm được phân công; ADMIN cấp quyền tại `/admin/users`.
+6. Mở `/account`, sửa họ tên/số điện thoại, lưu và tải lại; thử số sai hoặc trùng. Đổi mật khẩu với mật khẩu hiện tại đúng/sai, xác nhận thiết bị hiện tại giữ đăng nhập, các phiên cũ khác hết hiệu lực và mật khẩu mới dùng được khi đăng nhập lại. Email hiển thị chỉ đọc.
+
+Chạy `npm run test:account` để kiểm tra cập nhật hồ sơ, CSRF, quyền truy cập và thu hồi phiên với MySQL/Redis thật. Bài kiểm tra chỉ tạo và dọn dữ liệu tạm của riêng mình, không đổi tài khoản demo.
 
 Kiểm tra tự động trong lúc triển khai dùng MySQL/Redis thật với tài khoản tạm và email/Google identity mô phỏng; không gửi thư thật. Cần kiểm tra nhận OTP trong hộp thư và popup Google bằng tài khoản thật trên môi trường của bạn.
 
 Khi triển khai frontend lên hosting riêng, cấu hình SPA fallback về `index.html` để tải trực tiếp `/venues/:id` hoạt động và reverse proxy `/api` về backend. Vite proxy chỉ chạy khi phát triển. Đổi `VITE_API_URL` cần khởi động lại Vite khi phát triển hoặc build lại frontend khi triển khai; không đặt bí mật trong biến `VITE_`.
+
+### Đăng ký chủ sân và quản lý thông tin cụm sân
+
+Sau khi cập nhật code, chạy `npm run db:migrate` và `npm run db:generate` ở thư mục gốc, rồi khởi động lại backend. Migration bổ sung bảng hồ sơ, ảnh và trường liên hệ/công khai; không reset database. Cụm sân đã có vẫn công khai để giữ hoạt động hiện tại.
+
+`npm run dev:api` tự chạy lại Prisma Generate trước khi mở chế độ watch. Sau khi thay schema/migration trong lúc backend đang chạy, vẫn cần dừng và khởi động lại backend để nạp Prisma Client mới; tải lại danh sách hồ sơ trên trình duyệt trước khi sửa/hủy/duyệt. Nếu API trả hồ sơ thiếu `version`, không dùng giá trị mặc định để duyệt vì có thể ghi đè thông tin mới.
+
+1. CUSTOMER vào `/owner-registration` từ trang tài khoản, nhập tên cụm, địa chỉ đầy đủ, số điện thoại liên hệ và 1–6 ảnh. Không cần nhập kinh độ/vĩ độ hoặc chọn vị trí trên bản đồ. OWNER dùng cùng trang để đăng ký thêm cụm. Mỗi tài khoản chỉ có một hồ sơ đang chờ duyệt hoặc cần bổ sung.
+2. ADMIN vào `/admin/owner-applications`, xem hồ sơ và ảnh, duyệt hoặc yêu cầu bổ sung/từ chối kèm lý do. Người gửi có thể sửa hồ sơ đang chờ, cần bổ sung hoặc bị từ chối rồi gửi lại. Nút **Đóng biểu mẫu** chỉ đóng phần nhập; nút **Hủy đăng ký** có bước xác nhận riêng để hủy hồ sơ đã gửi.
+3. Duyệt hồ sơ tạo cụm riêng tư và phân công cho người gửi trong cùng transaction; CUSTOMER được chuyển thành OWNER và cần đăng nhập lại. Gửi lại yêu cầu duyệt không tạo thêm cụm.
+4. OWNER vào `/management`, mở cụm để cấu hình sân và bảng giá, sửa thông tin/ảnh rồi bật công khai. Cần số liên hệ, ít nhất một ảnh và một sân hoạt động có bảng giá; không yêu cầu tọa độ. Cụm riêng tư không xuất hiện trong danh sách, bản đồ hoặc API đặt sân công khai. ADMIN có thể sửa thông tin/công khai; thao tác sân và giá vẫn theo quyền OWNER hiện có.
+
+Các nút mở Google Maps trong hồ sơ, chi tiết cụm và trang bản đồ đều tìm theo địa chỉ đã nhập, không cần API key hoặc tự chuyển địa chỉ thành tọa độ. Cụm mới có tọa độ trống vẫn xuất hiện trong danh sách khi công khai, nhưng chưa có ghim trên bản đồ tổng quan. Các ghim cũ được giữ; sửa địa chỉ cụm sẽ xóa tọa độ cũ để tránh ghim sai. Hồ sơ có tọa độ cũ vẫn đọc được; gửi lại hồ sơ sẽ chuyển sang chỉ dùng địa chỉ.
+
+| Trạng thái hồ sơ | Người đăng ký | ADMIN |
+|---|---|---|
+| Chờ duyệt | Sửa rồi gửi lại, hoặc hủy đăng ký | Duyệt / yêu cầu bổ sung / từ chối |
+| Cần bổ sung | Sửa gửi lại, hoặc hủy; vẫn chiếm một hồ sơ đang xử lý | Chờ người gửi bổ sung |
+| Bị từ chối | Sửa gửi lại nếu chưa có hồ sơ đang xử lý khác, hoặc hủy | Xem lại lý do đã xử lý |
+| Đã hủy | Xem lịch sử và đăng ký hồ sơ mới | Không thể duyệt hồ sơ đã hủy |
+| Đã duyệt | Mở cụm được tạo để sửa; không sửa/hủy hồ sơ duyệt | Không tạo lại cụm khi bấm duyệt lặp |
+
+Hủy đăng ký giữ hồ sơ/ảnh trong lịch sử, giải phóng quyền tạo hồ sơ mới, không xóa cụm hoặc đổi vai trò. Hồ sơ đang xử lý được trả riêng trong danh sách để luôn thấy dù đang ở trang lịch sử khác. Khi đăng ký hồ sơ mới, nhập thông tin và tải ảnh mới; ảnh hồ sơ cũ được giữ nguyên làm lịch sử.
+
+Các API sửa/gửi lại (`PATCH /api/owner-applications/:id`), hủy (`POST /api/owner-applications/:id/cancel`) và duyệt (`POST /api/admin/owner-applications/:id/review`) yêu cầu `version` lấy từ hồ sơ vừa tải. Backend khóa theo người gửi và tăng phiên bản mỗi lần thay đổi; trả `409` khi tab dùng thông tin cũ. Do đó sửa/hủy và duyệt đồng thời chỉ có một kết quả hợp lệ; ADMIN phải tải lại nội dung mới trước khi duyệt. Không gửi lại thông tin cũ tự động khi gặp xung đột.
+
+Kiểm tra hồi quy luồng hồ sơ gồm: sửa từ hai tab; ADMIN duyệt bản cũ; hủy và duyệt đồng thời; hủy lặp; sửa/hủy hồ sơ đã duyệt hoặc đã hủy; gửi lại hồ sơ bổ sung/từ chối; tạo mới sau hủy; một hồ sơ đang xử lý trên toàn bộ trang lịch sử; Guest, người khác và CSRF; giữ nguyên ảnh, quyền và cụm khi thao tác bị từ chối. Các kiểm tra sân/bảng giá, địa chỉ Google Maps, báo cáo và realtime tiếp tục chạy cùng bộ kiểm tra tích hợp.
+
+Ảnh tải qua `POST /api/media/images` dùng phiên đăng nhập và CSRF, hỗ trợ JPEG/PNG/WebP tối đa 5 MB/ảnh. File lưu tại `NestJS/uploads/`, đã được bỏ qua trong Git; database lưu đường dẫn. Khi đổi máy/chia sẻ database phải chuyển cả thư mục ảnh. Chạy backend riêng trên hai máy không tự chia sẻ file ảnh; kho ảnh chung sẽ triển khai sau. Link ảnh có thể được xem bởi người có URL, vì vậy chỉ tải ảnh giới thiệu cơ sở, không tải giấy tờ riêng tư.
+
+### Lịch sân cập nhật giữa các tab
+
+Trang đặt sân dùng namespace Socket.IO `/availability` trên transport `/api/booking-chat/socket.io` hiện có. Sau khi giữ chỗ, bỏ giữ chỗ, hết hạn, xác nhận thanh toán, duyệt hủy hoặc đổi lịch, backend phát thông báo mã cụm sân và các tab tự tải lại lịch; không gửi danh tính hay nội dung đơn qua kênh công khai. Vẫn giữ tải lại định kỳ 10 giây khi mất kết nối. Cơ chế phát sự kiện hiện dùng cho một tiến trình backend; khi chạy nhiều instance cần adapter dùng chung. Reverse proxy khi deploy phải hỗ trợ WebSocket trên đường dẫn này.
+
+### Báo cáo cho chủ sân
+
+OWNER xem cụm được phân công, ADMIN xem toàn bộ tại `/management/venues/:id/reports`, chọn tối đa 366 ngày theo giờ Việt Nam:
+
+- Tiền thanh toán: tổng giao dịch `SUCCEEDED` theo thời điểm thanh toán, kể cả đơn sau đó bị hủy; chưa trừ hoàn tiền. Phần cần đối chiếu được tách riêng, không coi là doanh thu đã chốt.
+- Số đơn: theo ngày tạo, gồm các trạng thái được liệt kê trong báo cáo.
+- Giờ đặt: tổng thời lượng các ô giờ còn hiệu lực của đơn `CONFIRMED`, theo ngày bắt đầu chơi; nhiều sân được cộng riêng. Chưa tính tỷ lệ lấp đầy.
+
+Chạy `npm run test:bookings` để kiểm tra thêm realtime, hồ sơ, ảnh, công khai cụm và báo cáo với dữ liệu tạm trên MySQL/Redis local. Kiểm tra thủ công bằng hai tab đặt sân, và lần lượt dùng CUSTOMER → ADMIN → OWNER cho luồng đăng ký, duyệt và công khai.

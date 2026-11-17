@@ -57,14 +57,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: 'POST' | 'PATCH' | 'DELETE' = 'POST',
     ): Promise<T> => {
       const current = latest.current ?? (await refresh())
+      const multipart = body instanceof FormData
       try {
         return await requestJson<T>(path, undefined, {
           method,
           headers: {
-            'Content-Type': 'application/json',
+            ...(multipart ? {} : { 'Content-Type': 'application/json' }),
             'X-CSRF-Token': current.csrfToken,
           },
-          body: JSON.stringify(body),
+          body: multipart ? body : JSON.stringify(body),
         })
       } catch (error) {
         if (

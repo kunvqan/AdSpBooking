@@ -187,6 +187,7 @@
 }
 .venue-map-result-links {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
@@ -324,8 +325,12 @@
 }
 .venue-map-popup-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 15px;
+}
+.venue-map-popup-actions a[target='_blank'] {
+  flex-basis: 100%;
 }
 .venue-map-popup-actions a {
   flex: 1;

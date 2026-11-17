@@ -1,6 +1,11 @@
 import { Transform } from 'class-transformer';
 import {
   IsIn,
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
   IsInt,
   IsOptional,
   IsString,
@@ -10,6 +15,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { normalizePhone } from '../auth/auth.types.js';
 
 const courtStatuses = ['ACTIVE', 'MAINTENANCE', 'INACTIVE'] as const;
 const trimName = ({ value }: { value: unknown }) =>
@@ -57,4 +63,49 @@ export class SaveCourtPriceDto {
     message: 'Giá mỗi giờ phải là số nguyên dương theo đơn vị đồng.',
   })
   hourlyRate!: string;
+}
+
+const trimmed = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+export class VenueProfileDto {
+  @Transform(trimmed) @IsString() @Length(2, 150) name!: string;
+  @Transform(trimmed) @IsString() @Length(5, 255) address!: string;
+  @Transform(({ value }: { value: unknown }) => normalizePhone(value))
+  @Matches(/^0[35789]\d{8}$/, {
+    message: 'Số điện thoại liên hệ không hợp lệ.',
+  })
+  phone!: string;
+}
+export class OwnerApplicationDto extends VenueProfileDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(6)
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  imageIds!: number[];
+}
+export class UpdateVenueProfileDto extends VenueProfileDto {
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(6)
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  imageIds?: number[];
+}
+export class ApplicationVersionDto {
+  @IsInt() @Min(1) @Max(2147483646) version!: number;
+}
+export class UpdateOwnerApplicationDto extends OwnerApplicationDto {
+  @IsInt() @Min(1) @Max(2147483646) version!: number;
+}
+export class ReviewOwnerApplicationDto extends ApplicationVersionDto {
+  @IsIn(['APPROVED', 'REJECTED', 'NEEDS_CHANGES']) decision!:
+    'APPROVED' | 'REJECTED' | 'NEEDS_CHANGES';
+  @IsOptional() @Transform(trimmed) @IsString() @Length(2, 2000) note?: string;
+}
+export class PublishVenueDto {
+  @IsBoolean() published!: boolean;
 }

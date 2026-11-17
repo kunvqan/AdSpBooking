@@ -7,3 +7,4 @@
 !.env.example
 
 /NestJS/src/generated/prisma/
+/NestJS/uploads/

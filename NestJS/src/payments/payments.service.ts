@@ -17,6 +17,7 @@ import {
   randomBytes,
 } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AvailabilityGateway } from '../realtime/realtime.module.js';
 import { vnpayConfig } from '../config/vnpay.config.js';
 import { authConfig } from '../config/auth.config.js';
 import {
@@ -62,6 +63,7 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly availabilityEvents: AvailabilityGateway,
     private readonly bookings: BookingsService,
     private readonly clock: BookingClock,
     private readonly holds: BookingHoldsService,
@@ -507,8 +509,12 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
       }
       return ack('00', 'Confirm success');
     }, bookingTransactionOptions);
-    if (response.RspCode === '00' && outcome === 'SUCCEEDED')
+    if (response.RspCode === '00' && outcome === 'SUCCEEDED') {
       await this.holds.forget(snapshot.maDon);
+      await this.availabilityEvents.notifyCourts(
+        snapshot.donDat.chiTietDatSan.map((block) => block.maSan),
+      );
+    }
     return response;
   }
 

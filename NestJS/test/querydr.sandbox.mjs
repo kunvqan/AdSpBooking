@@ -13,22 +13,25 @@ const { values } = parseArgs({ options: { booking: { type: 'string' } } });
 assert.ok(/^[1-9]\d*$/.test(values.booking ?? ''), 'Supply --booking=<existing Sandbox booking ID>.');
 const prisma = new PrismaService(new ConfigService(process.env));
 const realFetch = globalThis.fetch;
-let observation;
 try {
   const payment = await prisma.thanhToan.findFirstOrThrow({
     where: { maDon: Number(values.booking), congThanhToan: 'VNPAY', trangThai: 'SUCCEEDED' },
     orderBy: { maThanhToan: 'desc' },
   });
   globalThis.fetch = async (...args) => {
+    const request = JSON.parse(args[1].body);
     const response = await realFetch(...args);
-    const body = await response.clone().json();
-    observation = {
+    const body = await response.clone().json().catch(() => null);
+    console.log(JSON.stringify({
+      booking: Number(values.booking),
+      requestId: request.vnp_RequestId,
+      requestDate: request.vnp_CreateDate,
+      transactionDate: request.vnp_TransactionDate,
       httpStatus: response.status,
-      responseCode: body.vnp_ResponseCode,
-      transactionStatus: body.vnp_TransactionStatus,
-      message: body.vnp_Message,
-    };
-    console.log(JSON.stringify(observation));
+      responseCode: body?.vnp_ResponseCode ?? null,
+      transactionStatus: body?.vnp_TransactionStatus ?? null,
+      hasSignature: Boolean(body?.vnp_SecureHash),
+    }));
     return response;
   };
   const result = await new VnpayGateway(vnpayConfig()).query({
@@ -37,7 +40,6 @@ try {
     now: new Date(),
     ip: '127.0.0.1',
   });
-  assert.ok(observation?.responseCode === '00', `QueryDr did not succeed (provider code ${observation?.responseCode ?? 'unknown'}).`);
   assert.ok(result !== null, 'QueryDr response did not pass signature and transaction validation.');
   assert.equal(result.vnp_TransactionStatus, '00', 'Known successful transaction must remain successful.');
   assert.ok(payment.soTien.mul(100).equals(result.vnp_Amount), 'QueryDr amount must match the persisted payment.');

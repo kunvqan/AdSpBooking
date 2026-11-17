@@ -29,7 +29,10 @@ export function csrfMiddleware(origins: string[]) {
     }
     if (
       req.get('content-type')?.split(';')[0].trim().toLowerCase() !==
-      'application/json'
+      (req.method === 'POST' &&
+      req.originalUrl.split('?')[0] === '/api/media/images'
+        ? 'multipart/form-data'
+        : 'application/json')
     ) {
       res
         .status(415)
