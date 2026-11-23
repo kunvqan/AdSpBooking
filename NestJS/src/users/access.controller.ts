@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   ForbiddenException,
   Get,
   Param,
@@ -15,7 +16,12 @@ import { AuthGuard, Roles, RolesGuard } from '../auth/guards/auth.guards.js';
 import { Prisma, VaiTro } from '../generated/prisma/client.js';
 import { calendarDate, positiveInteger, searchText } from '../venues/params.js';
 import { AccessService } from './access.service.js';
-import { UpdateAccessDto } from './access.dto.js';
+import {
+  AdminUpdateProfileDto,
+  DeleteAccountDto,
+  UpdateAccountStatusDto,
+  UpdateAccessDto,
+} from './access.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 @Controller('admin/users')
@@ -27,11 +33,54 @@ export class AdminUsersController {
     @Query('q') q: unknown,
     @Query('page') page: unknown,
     @Query('pageSize') pageSize: unknown,
+    @Query('status') status: unknown,
+    @Query('role') role: unknown,
   ) {
     return this.access.users(
       searchText(q),
       positiveInteger(page, 'Trang', 1, 1000000),
       positiveInteger(pageSize, 'Số kết quả', 10, 50),
+      status,
+      role,
+    );
+  }
+  @Get(':id') detail(@Param('id') id: string, @Req() req: Request) {
+    return this.access.detail(
+      positiveInteger(id, 'Mã tài khoản'),
+      req.currentUser!,
+    );
+  }
+  @Patch(':id/profile') profile(
+    @Param('id') id: string,
+    @Body() dto: AdminUpdateProfileDto,
+    @Req() req: Request,
+  ) {
+    return this.access.updateProfile(
+      positiveInteger(id, 'Mã tài khoản'),
+      dto,
+      req.currentUser!,
+    );
+  }
+  @Patch(':id/status') status(
+    @Param('id') id: string,
+    @Body() dto: UpdateAccountStatusDto,
+    @Req() req: Request,
+  ) {
+    return this.access.updateStatus(
+      positiveInteger(id, 'Mã tài khoản'),
+      dto,
+      req.currentUser!,
+    );
+  }
+  @Delete(':id') remove(
+    @Param('id') id: string,
+    @Body() dto: DeleteAccountDto,
+    @Req() req: Request,
+  ) {
+    return this.access.remove(
+      positiveInteger(id, 'Mã tài khoản'),
+      dto,
+      req.currentUser!,
     );
   }
   @Patch(':id/access') update(

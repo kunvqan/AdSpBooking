@@ -78,6 +78,10 @@ npm run test:api
 
 `npm run test:api` build backend và chạy bộ kiểm thử bằng Node.js. Khởi động MySQL và Redis của dự án trước khi chạy. Lệnh kiểm thử Sandbox thật được chạy riêng theo hướng dẫn bên dưới.
 
+Các kiểm tra SSR dùng Vite có cache riêng trong `node_modules/.cache/vite-tests/`, không dùng cache của frontend dev. Mỗi tiến trình Vite cũng có cache riêng trong `ReactJS/node_modules/.vite/dev-PID/`, tránh một lần chạy Vite thứ hai sửa cache của server đang chạy trước khi báo trùng cổng. Sau khi cài/thêm thư viện frontend mà gặp `504 Outdated Optimize Dep`, dừng Vite rồi chạy `npm run dev --workspace=@adspbooking/web -- --force` ở thư mục gốc để tạo lại cache, sau đó tải lại trang trình duyệt. Lỗi này không cần reset database. Leaflet và MapLibre được khai báo sẵn trong `optimizeDeps.include` để tránh tối ưu muộn khi mở trang bản đồ.
+
+`Port 5173 is already in use` nghĩa là cổng đã có server khác chạy. Chỉ giữ một terminal frontend; nếu đúng website đang chạy thì mở `http://localhost:5173`, không chạy thêm lệnh dev. Muốn chạy lại, dừng phiên cũ bằng Ctrl+C rồi mới chạy `npm run dev:web`. Trang bản đồ có lớp bắt lỗi tải module để hiện nút tải lại thay vì làm trắng toàn bộ ứng dụng.
+
 Đã kiểm tra luồng trình duyệt máy tính ở 1280/1440 px: API thật, tìm kiếm và quay lại, mở trực tiếp/tải lại chi tiết, đổi sân/ngày và giá ngày cụ thể. Lỗi kết nối/thử lại, phân trang nhiều trang, lỗi/thiếu giá, cụm không có sân và phản hồi muộn được kiểm tra bằng dữ liệu mô phỏng trong trình duyệt, không sửa MySQL.
 
 ## Bản đồ cụm sân
@@ -234,13 +238,31 @@ Tham khảo [cài ngrok trên Windows](https://ngrok.com/download/windows?tab=in
 | `/account` | Xem và sửa họ tên, số điện thoại; đổi mật khẩu bằng mật khẩu hiện tại |
 | `/management` | ADMIN xem mọi cụm sân; OWNER/STAFF chỉ xem các cụm được phân công |
 | `/management/venues/:id` | Xem cụm trong phạm vi quản lý. OWNER được phân công có thể thêm sân, đổi tên, đổi trạng thái và quản lý bảng giá |
-| `/admin/users` | ADMIN tìm tài khoản, cấp vai trò và phân công cụm sân |
+| `/admin/users` | ADMIN tìm/lọc tài khoản, xem chi tiết, sửa họ tên/số điện thoại, khóa/mở khóa, xóa tài khoản chưa có dữ liệu và phân quyền/phân công cụm sân |
 
-Mật khẩu dài 12–128 ký tự, băm bằng Argon2id. Số điện thoại được chuẩn hóa về dạng `0xxxxxxxxx`; email chuyển về chữ thường. Đăng ký thông thường bắt buộc cả số điện thoại và email. Tài khoản mới luôn là CUSTOMER. Tài khoản Google mới có thể chưa có số điện thoại hoặc mật khẩu; nếu muốn dùng mật khẩu, người dùng có thể thực hiện quên mật khẩu bằng email đã xác thực.
+Mật khẩu dài 8–128 ký tự, băm bằng Argon2id. Số điện thoại được chuẩn hóa về dạng `0xxxxxxxxx`; email chuyển về chữ thường. Đăng ký thông thường bắt buộc cả số điện thoại và email. Tài khoản mới luôn là CUSTOMER. Tài khoản Google mới có thể chưa có số điện thoại hoặc mật khẩu; nếu muốn dùng mật khẩu, người dùng có thể thực hiện quên mật khẩu bằng email đã xác thực.
 
 OTP mặc định có 6 chữ số, hết hạn sau 5 phút, chờ 60 giây trước khi gửi lại và tối đa 5 lần nhập sai cho mỗi mã. OTP, yêu cầu xác thực và phiên đăng nhập nằm trong Redis; chỉ mã băm OTP được lưu. OTP và vé đặt lại mật khẩu ràng buộc với phiên trình duyệt, nên cần hoàn tất trên cùng trình duyệt và địa chỉ truy cập. Gửi lại OTP làm vô hiệu mã trước đó. Có giới hạn tần suất gửi mã và đăng nhập.
 
-Session nằm trong Redis, cookie HttpOnly/SameSite=Lax, thời hạn đăng nhập mặc định 24 giờ. Đăng xuất hủy phiên cũ. Đổi mật khẩu hoặc quyền/phân công tăng phiên bản xác thực; phiên cũ bị từ chối ở lần kiểm tra tiếp theo. API kiểm tra quyền và phạm vi cụm sân ở backend. Không thể hạ quyền ADMIN cuối cùng qua API.
+Session nằm trong Redis, cookie HttpOnly/SameSite=Lax, thời hạn đăng nhập mặc định 24 giờ. Đăng xuất hủy phiên cũ. Đổi mật khẩu hoặc quyền/phân công tăng phiên bản xác thực; phiên cũ bị từ chối ở lần kiểm tra tiếp theo. API kiểm tra quyền và phạm vi cụm sân ở backend. Không thể hạ quyền, khóa hoặc xóa ADMIN hoạt động cuối cùng qua API.
+
+### Quản lý tài khoản bằng ADMIN
+
+Tại `/admin/users`, ADMIN có thể lọc vai trò/trạng thái, xem thông tin và dữ liệu liên quan, sửa họ tên/số điện thoại, khóa/mở khóa và phân quyền. Email, mật khẩu và liên kết Google không sửa ở đây. Sửa thông tin bằng ADMIN hoặc khóa/mở khóa sẽ thu hồi các phiên cũ; người dùng cần đăng nhập lại. Khóa chặn cả đăng nhập mật khẩu và Google, không gửi OTP khôi phục cho tài khoản bị khóa, không phục hồi phiên cũ sau khi mở khóa. Chat của khách chuyển sang chỉ xem lịch sử nếu người xét duyệt bị khóa; không duyệt hồ sơ tạo cụm cho người gửi đang bị khóa.
+
+Khóa cần lý do từ 2–500 ký tự. Không tự khóa/xóa tài khoản đang đăng nhập. Trước khi khóa OWNER, đổi vai trò hoặc gỡ phân công của OWNER, từng cụm bị ảnh hưởng phải có một OWNER khác đã xác thực và đang mở. Phân công người thay thế bằng **Phân quyền** trước khi thao tác. Đơn đặt, thanh toán và lịch sử được giữ nguyên.
+
+Chỉ xóa vĩnh viễn tài khoản chưa có phân công, đơn đặt, tin nhắn, yêu cầu hủy, lịch sử đổi sân, hồ sơ đã gửi/xét duyệt hoặc ảnh đã tải. Form yêu cầu nhập lại đúng email; tài khoản có dữ liệu được hướng dẫn dùng chức năng khóa. Khóa ngoại và kiểm tra trong transaction bảo vệ dữ liệu khi có yêu cầu đồng thời.
+
+Thông tin tài khoản có `version`; giao diện gửi phiên bản đã tải khi sửa/quản lý và báo `409` nếu tài khoản vừa thay đổi, yêu cầu tải lại trước khi thử tiếp. Không tự ghi đè thông tin từ tab cũ. Migration `20261120090000_admin_account_management` thêm trạng thái khóa, lý do/thời điểm và phiên bản quản lý, mặc định giữ tài khoản hiện có ở trạng thái mở. Sau khi pull code, chạy tại thư mục gốc rồi khởi động lại backend:
+
+```powershell
+npm run db:migrate
+npm run db:generate
+npm run dev:api
+```
+
+Không chạy reset hoặc seed để cập nhật tính năng này.
 
 Google ID token được backend xác minh chữ ký, audience, email đã xác thực và nonce dùng một lần. Khi email đã có tài khoản, cần OTP trước khi liên kết Google để giữ nguyên tài khoản, mật khẩu và vai trò. Email Google không thuộc Gmail/Workspace cũng cần thêm OTP.
 
@@ -283,7 +305,7 @@ Lệnh build backend rồi cấp ADMIN cho tài khoản đã tồn tại và xá
 
 ### API xác thực
 
-`GET /api/auth/session` trả về người dùng hiện tại (hoặc null), CSRF token và trạng thái cấu hình Google. `GET /api/auth/me` có cùng cấu trúc phản hồi. Trước POST/PATCH, client lấy session, giữ cookie và gửi JSON với `X-CSRF-Token`; Origin phải thuộc `FRONTEND_ORIGINS`. Frontend đã xử lý các bước này, không lưu session token vào localStorage.
+`GET /api/auth/session` trả về người dùng hiện tại (hoặc null), CSRF token và trạng thái cấu hình Google. `GET /api/auth/me` có cùng cấu trúc phản hồi. Trước POST/PATCH/DELETE, client lấy session, giữ cookie và gửi JSON với `X-CSRF-Token`; Origin phải thuộc `FRONTEND_ORIGINS`. Frontend đã xử lý các bước này, không lưu session token vào localStorage.
 
 - `POST /api/auth/register`: `{name, email, phone, password, confirmPassword}`.
 - `POST /api/auth/login`: `{method: "email" | "phone", identifier, password}`.
@@ -293,11 +315,15 @@ Lệnh build backend rồi cấp ADMIN cho tài khoản đã tồn tại và xá
 - `POST /api/auth/otp/verify`: `{challengeId, code}`.
 - `POST /api/auth/reset-password`: `{resetToken, password, confirmPassword}`.
 - `PATCH /api/users/me`: `{name, phone?}`; yêu cầu đăng nhập và CSRF. Họ tên từ 2–100 ký tự, số điện thoại Việt Nam được chuẩn hóa và không được trùng tài khoản khác; để trống hoặc `null` để bỏ số điện thoại. Bỏ trường `phone` thì giữ nguyên số hiện tại. Trả `{name, phone, session}` để đồng bộ thông tin tài khoản. Không sửa email hoặc quyền qua API này.
-- `POST /api/auth/change-password`: `{currentPassword, password, confirmPassword}`; yêu cầu đăng nhập và CSRF. Mật khẩu mới từ 12–128 ký tự, khác mật khẩu hiện tại. Đổi thành công trả phiên đăng nhập mới cho thiết bị hiện tại và thu hồi các phiên cũ khác. Tài khoản Google chưa có mật khẩu dùng luồng đặt lại qua email/OTP để thiết lập.
+- `POST /api/auth/change-password`: `{currentPassword, password, confirmPassword}`; yêu cầu đăng nhập và CSRF. Mật khẩu mới từ 8–128 ký tự, khác mật khẩu hiện tại. Đổi thành công trả phiên đăng nhập mới cho thiết bị hiện tại và thu hồi các phiên cũ khác. Tài khoản Google chưa có mật khẩu dùng luồng đặt lại qua email/OTP để thiết lập.
 - `GET /api/auth/google/challenge`, sau đó `POST /api/auth/google`: `{credential, nonce}`.
 - `GET /api/management/venues`, `GET /api/management/venues/:id`: STAFF/OWNER/ADMIN.
-- `GET /api/admin/users?q=&page=1&pageSize=10`: ADMIN.
-- `PATCH /api/admin/users/:id/access`: `{role, venueIds}`; ADMIN. CUSTOMER/ADMIN dùng danh sách cụm rỗng.
+- `GET /api/admin/users?q=&page=1&pageSize=10&status=all&role=`: ADMIN; `status` nhận `all/active/blocked`, `role` để trống hoặc `CUSTOMER/STAFF/OWNER/ADMIN`.
+- `GET /api/admin/users/:id`: thông tin chi tiết, trạng thái/phiên bản, cụm được phân công, số dữ liệu liên quan và `canDelete`; chỉ ADMIN, không trả mật khẩu băm hoặc Google ID.
+- `PATCH /api/admin/users/:id/profile`: `{name, phone?, version}`; ADMIN, cùng quy tắc họ tên/số điện thoại với hồ sơ cá nhân.
+- `PATCH /api/admin/users/:id/status`: `{blocked, reason?, version}`; ADMIN, bắt buộc `reason` khi khóa.
+- `DELETE /api/admin/users/:id`: JSON `{confirmationEmail, version}`; ADMIN, chỉ xóa khi chưa có dữ liệu liên quan.
+- `PATCH /api/admin/users/:id/access`: `{role, venueIds, version}`; ADMIN. CUSTOMER/ADMIN dùng danh sách cụm rỗng. UI luôn gửi `version`; API tạm nhận thiếu phiên bản để tương thích client phân quyền cũ.
 
 ### Kiểm tra thủ công
 
@@ -307,8 +333,9 @@ Lệnh build backend rồi cấp ADMIN cho tài khoản đã tồn tại và xá
 4. Đăng nhập Google thật; trường hợp trùng email cần xác nhận OTP để liên kết.
 5. CUSTOMER không truy cập được khu vực quản lý; STAFF/OWNER chỉ thấy cụm được phân công; ADMIN cấp quyền tại `/admin/users`.
 6. Mở `/account`, sửa họ tên/số điện thoại, lưu và tải lại; thử số sai hoặc trùng. Đổi mật khẩu với mật khẩu hiện tại đúng/sai, xác nhận thiết bị hiện tại giữ đăng nhập, các phiên cũ khác hết hiệu lực và mật khẩu mới dùng được khi đăng nhập lại. Email hiển thị chỉ đọc.
+7. ADMIN mở `/admin/users`: thử sửa từ hai tab; khóa/mở khóa tài khoản đã đăng nhập bằng mật khẩu/Google; tự khóa/xóa; gỡ OWNER duy nhất; xóa tài khoản trống bằng email xác nhận và từ chối xóa tài khoản đã có đơn/hồ sơ/ảnh. Kiểm tra lịch sử đơn và thanh toán vẫn còn sau khi khóa.
 
-Chạy `npm run test:account` để kiểm tra cập nhật hồ sơ, CSRF, quyền truy cập và thu hồi phiên với MySQL/Redis thật. Bài kiểm tra chỉ tạo và dọn dữ liệu tạm của riêng mình, không đổi tài khoản demo.
+Chạy `npm run test:account` để kiểm tra cập nhật hồ sơ, quản lý tài khoản ADMIN, CSRF, quyền truy cập, thay đổi đồng thời và thu hồi phiên với MySQL/Redis thật. Bài kiểm tra chỉ tạo và dọn dữ liệu tạm của riêng mình, không đổi tài khoản demo.
 
 Kiểm tra tự động trong lúc triển khai dùng MySQL/Redis thật với tài khoản tạm và email/Google identity mô phỏng; không gửi thư thật. Cần kiểm tra nhận OTP trong hộp thư và popup Google bằng tài khoản thật trên môi trường của bạn.
 
@@ -320,12 +347,22 @@ Sau khi cập nhật code, chạy `npm run db:migrate` và `npm run db:generate`
 
 `npm run dev:api` tự chạy lại Prisma Generate trước khi mở chế độ watch. Sau khi thay schema/migration trong lúc backend đang chạy, vẫn cần dừng và khởi động lại backend để nạp Prisma Client mới; tải lại danh sách hồ sơ trên trình duyệt trước khi sửa/hủy/duyệt. Nếu API trả hồ sơ thiếu `version`, không dùng giá trị mặc định để duyệt vì có thể ghi đè thông tin mới.
 
-1. CUSTOMER vào `/owner-registration` từ trang tài khoản, nhập tên cụm, địa chỉ đầy đủ, số điện thoại liên hệ và 1–6 ảnh. Không cần nhập kinh độ/vĩ độ hoặc chọn vị trí trên bản đồ. OWNER dùng cùng trang để đăng ký thêm cụm. Mỗi tài khoản chỉ có một hồ sơ đang chờ duyệt hoặc cần bổ sung.
+1. CUSTOMER vào `/owner-registration` từ trang tài khoản, nhập tên cụm, địa chỉ đầy đủ, số điện thoại liên hệ và 1–6 ảnh. Không cần nhập kinh độ/vĩ độ: dùng **Tìm địa chỉ**, chọn kết quả hoặc click/kéo ghim trên bản đồ để lưu vị trí. Form đăng ký/gửi lại hồ sơ yêu cầu chọn ghim trước khi gửi, để cụm được duyệt có vị trí trên bản đồ. OWNER dùng cùng trang để đăng ký thêm cụm. Mỗi tài khoản chỉ có một hồ sơ đang chờ duyệt hoặc cần bổ sung.
 2. ADMIN vào `/admin/owner-applications`, xem hồ sơ và ảnh, duyệt hoặc yêu cầu bổ sung/từ chối kèm lý do. Người gửi có thể sửa hồ sơ đang chờ, cần bổ sung hoặc bị từ chối rồi gửi lại. Nút **Đóng biểu mẫu** chỉ đóng phần nhập; nút **Hủy đăng ký** có bước xác nhận riêng để hủy hồ sơ đã gửi.
 3. Duyệt hồ sơ tạo cụm riêng tư và phân công cho người gửi trong cùng transaction; CUSTOMER được chuyển thành OWNER và cần đăng nhập lại. Gửi lại yêu cầu duyệt không tạo thêm cụm.
 4. OWNER vào `/management`, mở cụm để cấu hình sân và bảng giá, sửa thông tin/ảnh rồi bật công khai. Cần số liên hệ, ít nhất một ảnh và một sân hoạt động có bảng giá; không yêu cầu tọa độ. Cụm riêng tư không xuất hiện trong danh sách, bản đồ hoặc API đặt sân công khai. ADMIN có thể sửa thông tin/công khai; thao tác sân và giá vẫn theo quyền OWNER hiện có.
 
-Các nút mở Google Maps trong hồ sơ, chi tiết cụm và trang bản đồ đều tìm theo địa chỉ đã nhập, không cần API key hoặc tự chuyển địa chỉ thành tọa độ. Cụm mới có tọa độ trống vẫn xuất hiện trong danh sách khi công khai, nhưng chưa có ghim trên bản đồ tổng quan. Các ghim cũ được giữ; sửa địa chỉ cụm sẽ xóa tọa độ cũ để tránh ghim sai. Hồ sơ có tọa độ cũ vẫn đọc được; gửi lại hồ sơ sẽ chuyển sang chỉ dùng địa chỉ.
+Các nút mở Google Maps trong hồ sơ, chi tiết cụm và trang bản đồ vẫn tìm theo địa chỉ đã nhập. Vị trí chọn trong form được lưu cùng địa chỉ vào hồ sơ, giữ khi duyệt tạo cụm và dùng để ghim trên bản đồ tổng quan sau khi công khai. Giữ nguyên độ chính xác Decimal 7 chữ số hiện có; không cần migration mới. Hồ sơ/cụm cũ thiếu tọa độ vẫn đọc và sửa được; để cụm như TPT có ghim, OWNER mở **Quản lý → cụm sân → Sửa thông tin cụm sân**, tìm/chọn vị trí rồi lưu.
+
+Nếu chỉ lưu địa chỉ mà chưa chọn ghim, cụm vẫn ở danh sách công khai nhưng chưa có ghim. Khi tự sửa ô địa chỉ, form bỏ vị trí cũ để tránh ghim sai; chọn kết quả mới hoặc kéo bản đồ và bấm **Đặt ghim ở giữa bản đồ, giữ địa chỉ đã nhập** để giữ số nhà/hẻm tự điền. Khi tra địa chỉ ngược lỗi/không có dữ liệu, vị trí vừa chọn vẫn được giữ; không lấy tọa độ của đối tượng gần đó thay cho điểm click. API cũ không gửi tọa độ vẫn được hỗ trợ: giữ ghim khi địa chỉ không đổi, xóa ghim khi địa chỉ đổi. API mới gửi `longitude`/`latitude` cùng là số hoặc cùng `null`; không nhận nửa cặp hoặc giá trị ngoài giới hạn.
+
+Form chọn vị trí dùng **Leaflet 1.9.4 (bản đồ 2D)**, không cần WebGL2/worker; trang bản đồ tổng quan `/venues/map` vẫn dùng MapLibre/OpenFreeMap. Sau khi pull phiên bản này, chạy `npm ci` tại thư mục gốc để cài dependencies và khởi động lại Vite. Các thao tác tìm địa chỉ, click/kéo ghim và lưu tọa độ không đổi. Nếu tải nền lỗi, nút **Thử tải lại bản đồ** giữ thông tin form và vị trí đã chọn; nút đặt ghim giữa bản đồ chỉ bật sau khi nền có ảnh tải thành công. Mở/đóng form sẽ dọn bản đồ, sự kiện và bộ theo dõi kích thước để tránh lỗi khởi tạo lại.
+
+Bản đồ 2D mặc định dùng `https://tile.openstreetmap.org/{z}/{x}/{y}.png`, hiển thị nguồn OpenStreetMap, dùng cache HTTP của trình duyệt và không có tính năng tải hàng loạt/offline. Không đặt Referrer-Policy chặn Referer. Xem [chính sách tiles](https://operations.osmfoundation.org/policies/tiles/). Có thể đổi `VITE_LOCATION_TILE_URL` và `VITE_LOCATION_TILE_ATTRIBUTION` trong `ReactJS/.env.local`; đổi biến cần khởi động lại Vite hoặc build lại frontend. Hai biến này riêng với `VITE_MAP_STYLE_URL` của bản đồ tổng quan. Ghim được vẽ bằng CSS để không phụ thuộc đường dẫn ảnh marker khi deploy. Leaflet dùng `[latitude, longitude]`; API/database vẫn dùng các trường `latitude` và `longitude` riêng, không đảo thứ tự.
+
+Tìm địa chỉ dùng proxy Nominatim qua backend. **Không dùng autocomplete bằng Nominatim công khai**; chỉ gọi tìm kiếm khi nhấn nút, tra ngược sau click/kéo ghim (chờ 1,2 giây sau thao tác cuối). [Chính sách Nominatim](https://operations.osmfoundation.org/policies/nominatim/) giới hạn tổng lưu lượng toàn ứng dụng tối đa 1 request/giây, yêu cầu nhận diện ứng dụng, cache và ghi nguồn OpenStreetMap. Backend dùng Redis chung để cache 24 giờ, khóa một yêu cầu đang chạy và cách các lần bắt đầu ít nhất 1,1 giây; trả 429 khi bận, không tự gọi lặp. Khi triển khai nhiều backend, phải dùng chung Redis và dịch vụ geocoding. Tài khoản phải đăng nhập (CUSTOMER/OWNER/ADMIN) để dùng `GET /api/venue-locations/search?q=...` và `GET /api/venue-locations/reverse?longitude=...&latitude=...`; không dùng các API này làm dịch vụ tra địa chỉ công khai.
+
+Không cần API key/thẻ thanh toán. Có thể đổi dịch vụ tương thích Nominatim bằng `GEOCODING_BASE_URL` (HTTPS) hoặc tắt bằng `GEOCODING_ENABLED=false`, rồi khởi động lại backend. Khi tắt vẫn chọn ghim/nhập địa chỉ bằng tay được. Chỉ gửi địa chỉ cơ sở công khai, không gửi thông tin cá nhân/bí mật. Dữ liệu OSM có thể thiếu số nhà/hẻm, vì vậy người dùng phải kiểm tra kết quả. Chọn ghim/tìm địa chỉ không tự sửa dữ liệu cũ hay phát sinh geocoding hàng loạt.
 
 | Trạng thái hồ sơ | Người đăng ký | ADMIN |
 |---|---|---|

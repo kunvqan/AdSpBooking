@@ -11,7 +11,18 @@ import type { VenueSummary } from '../features/venues/types'
 type UserRow = Pick<
   AuthUser,
   'id' | 'name' | 'email' | 'phone' | 'role' | 'emailVerified' | 'venueIds'
->
+> & { blocked: boolean; version: number }
+
+type UserDetail = UserRow & {
+  hasPassword: boolean
+  googleLinked: boolean
+  blockReason: string | null
+  blockedAt: string | null
+  venues: { id: number; name: string }[]
+  relatedData: { name: string; count: number }[]
+  canDelete: boolean
+}
+type Action = 'detail' | 'profile' | 'status' | 'delete'
 type UserList = {
   items: UserRow[]
   total: number
@@ -52,6 +63,7 @@ function AccessEditor({
         `/admin/users/${user.id}/access`,
         {
           role,
+          version: user.version,
           venueIds: role === 'OWNER' || role === 'STAFF' ? venueIds : [],
         },
         'PATCH',
@@ -84,6 +96,7 @@ function AccessEditor({
         <select
           id="access-role"
           value={role}
+          disabled={busy}
           onChange={(event) => {
             setRole(event.target.value as Role)
             if (
@@ -114,6 +127,7 @@ function AccessEditor({
                   <label className="venue-checkbox" key={venue.id}>
                     <input
                       type="checkbox"
+                      disabled={busy}
                       checked={venueIds.includes(venue.id)}
                       onChange={(event) =>
                         setVenueIds((old) =>
@@ -164,6 +178,342 @@ function AccessEditor({
   )
 }
 
+function UserManagementForm({
+  user,
+  action,
+  busy,
+  setBusy,
+  close,
+  saved,
+  reload,
+}: {
+  user: UserDetail
+  action: Action
+  busy: boolean
+  setBusy: (value: boolean) => void
+  close: () => void
+  saved: (id: number, message: string, deleted: boolean) => void
+  reload: () => void
+}) {
+  const auth = useAuth()
+  const [name, setName] = useState(user.name)
+  const [phone, setPhone] = useState(user.phone ?? '')
+  const [reason, setReason] = useState('')
+  const [confirmation, setConfirmation] = useState('')
+  const [error, setError] = useState('')
+  const self = user.id === auth.session?.user?.id
+  const title =
+    action === 'detail'
+      ? 'Chi tiết tài khoản'
+      : action === 'profile'
+        ? 'Sửa thông tin tài khoản'
+        : action === 'delete'
+          ? 'Xóa tài khoản'
+          : user.blocked
+            ? 'Mở khóa tài khoản'
+            : 'Khóa tài khoản'
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || action === 'detail') return
+    setBusy(true)
+    setError('')
+    try {
+      const path = `/admin/users/${user.id}`
+      const result =
+        action === 'profile'
+          ? await auth.post<{ message: string }>(
+              path + '/profile',
+              { name, phone, version: user.version },
+              'PATCH',
+            )
+          : action === 'status'
+            ? await auth.post<{ message: string }>(
+                path + '/status',
+                {
+                  blocked: !user.blocked,
+                  ...(!user.blocked ? { reason } : {}),
+                  version: user.version,
+                },
+                'PATCH',
+              )
+            : await auth.post<{ message: string }>(
+                path,
+                { version: user.version, confirmationEmail: confirmation },
+                'DELETE',
+              )
+      saved(user.id, result.message, action === 'delete')
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'Chưa cập nhật được tài khoản.',
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <form onSubmit={submit}>
+      <h2 id="user-management-title">{title}</h2>
+      <p>
+        <strong>{user.name}</strong> · {user.email}
+      </p>
+      <dl className="admin-account-details">
+        <div>
+          <dt>Vai trò</dt>
+          <dd>{roleNames[user.role]}</dd>
+        </div>
+        <div>
+          <dt>Trạng thái</dt>
+          <dd>{user.blocked ? 'Đã khóa' : 'Đang mở'}</dd>
+        </div>
+        <div>
+          <dt>Số điện thoại</dt>
+          <dd>{user.phone ?? 'Chưa bổ sung'}</dd>
+        </div>
+        <div>
+          <dt>Email</dt>
+          <dd>{user.emailVerified ? 'Đã xác thực' : 'Chưa xác thực'}</dd>
+        </div>
+        <div>
+          <dt>Mật khẩu website</dt>
+          <dd>{user.hasPassword ? 'Đã thiết lập' : 'Chưa thiết lập'}</dd>
+        </div>
+        <div>
+          <dt>Google</dt>
+          <dd>{user.googleLinked ? 'Đã liên kết' : 'Chưa liên kết'}</dd>
+        </div>
+      </dl>
+      {user.blockReason && <p>Lý do khóa: {user.blockReason}</p>}
+      {user.blockedAt && (
+        <p>
+          Thời điểm khóa:{' '}
+          {new Date(user.blockedAt).toLocaleString('vi-VN', {
+            timeZone: 'Asia/Ho_Chi_Minh',
+          })}
+        </p>
+      )}
+      <p>
+        Phân công:{' '}
+        {user.venues.length
+          ? user.venues.map((venue) => venue.name).join(', ')
+          : 'Chưa có cụm sân'}
+      </p>
+      <div>
+        <strong>Dữ liệu liên quan</strong>
+        {user.relatedData.length ? (
+          <ul>
+            {user.relatedData.map((row) => (
+              <li key={row.name}>
+                {row.name}: {row.count}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>Chưa có dữ liệu liên quan.</p>
+        )}
+      </div>
+      {action === 'profile' && (
+        <>
+          <div className="form-field">
+            <label htmlFor="admin-user-name">Họ và tên</label>
+            <input
+              id="admin-user-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              minLength={2}
+              maxLength={100}
+              required
+              disabled={busy}
+            />
+          </div>
+          <div className="form-field">
+            <label htmlFor="admin-user-phone">Số điện thoại</label>
+            <input
+              id="admin-user-phone"
+              type="tel"
+              maxLength={20}
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              disabled={busy}
+            />
+            <p>
+              Để trống để bỏ số điện thoại. Tài khoản được sửa cần đăng nhập
+              lại; email, mật khẩu và liên kết Google được giữ nguyên.
+            </p>
+          </div>
+        </>
+      )}
+      {action === 'status' && (
+        <>
+          <p>
+            {user.blocked
+              ? 'Mở khóa để người dùng đăng nhập lại. Các phiên cũ không được phục hồi.'
+              : 'Khóa sẽ thu hồi các phiên đăng nhập hiện có và chặn đăng nhập mới, kể cả Google. Đơn đặt, thanh toán, hồ sơ và lịch sử vẫn được giữ.'}
+          </p>
+          {!user.blocked && (
+            <div className="form-field">
+              <label htmlFor="admin-block-reason">Lý do khóa</label>
+              <textarea
+                id="admin-block-reason"
+                required
+                minLength={2}
+                maxLength={500}
+                rows={3}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                disabled={busy}
+              />
+            </div>
+          )}
+          {user.role === 'OWNER' && !user.blocked && (
+            <p>
+              Trước khi khóa, mỗi cụm được phân công cần có một OWNER khác đã
+              xác thực và đang hoạt động.
+            </p>
+          )}
+        </>
+      )}
+      {action === 'delete' && (
+        <>
+          {!user.canDelete ? (
+            <p role="status">
+              Không thể xóa tài khoản này vì là tài khoản đang đăng nhập hoặc đã
+              có dữ liệu liên quan. Hãy dùng chức năng khóa tài khoản khi phù
+              hợp.
+            </p>
+          ) : (
+            <div className="form-field">
+              <label htmlFor="admin-delete-confirm">
+                Nhập lại email {user.email} để xác nhận xóa vĩnh viễn
+              </label>
+              <input
+                id="admin-delete-confirm"
+                type="email"
+                autoComplete="off"
+                value={confirmation}
+                onChange={(event) => setConfirmation(event.target.value)}
+                required
+                disabled={busy}
+              />
+            </div>
+          )}
+        </>
+      )}
+      {error && (
+        <>
+          <p className="auth-error" role="alert">
+            {error}
+          </p>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={reload}
+            disabled={busy}
+          >
+            Tải lại thông tin mới nhất
+          </button>
+        </>
+      )}
+      <div className="dialog-actions">
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={close}
+          disabled={busy}
+        >
+          Đóng
+        </button>
+        {action !== 'detail' && (
+          <button
+            className="button button-primary"
+            disabled={
+              busy ||
+              (action === 'status' && self) ||
+              (action === 'delete' &&
+                (!user.canDelete ||
+                  confirmation.trim().toLowerCase() !== user.email))
+            }
+          >
+            {busy
+              ? 'Đang xử lý…'
+              : action === 'profile'
+                ? 'Lưu thông tin'
+                : action === 'delete'
+                  ? 'Xác nhận xóa vĩnh viễn'
+                  : user.blocked
+                    ? 'Xác nhận mở khóa'
+                    : 'Xác nhận khóa'}
+          </button>
+        )}
+      </div>
+    </form>
+  )
+}
+
+function UserManagementDialog({
+  userId,
+  action,
+  close,
+  saved,
+}: {
+  userId: number
+  action: Action
+  close: () => void
+  saved: (id: number, message: string, deleted: boolean) => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [busy, setBusy] = useState(false)
+  const load = useCallback(
+    (signal: AbortSignal) =>
+      requestJson<UserDetail>(`/admin/users/${userId}`, signal),
+    [userId],
+  )
+  const { resource, retry } = useApiResource(`admin-user:${userId}`, load)
+  useEffect(() => {
+    if (dialog.current && !dialog.current.open) dialog.current.showModal()
+  }, [])
+  return (
+    <dialog
+      ref={dialog}
+      className="access-dialog"
+      aria-label="Quản lý tài khoản"
+      onCancel={(event) => {
+        if (busy) event.preventDefault()
+        else close()
+      }}
+    >
+      {resource.status === 'loading' && (
+        <LoadingState message="Đang tải tài khoản…" />
+      )}
+      {resource.status === 'error' && (
+        <ErrorState message={resource.error.message} retry={retry} />
+      )}
+      {resource.status === 'success' && (
+        <UserManagementForm
+          key={`${resource.data.id}:${resource.data.version}`}
+          user={resource.data}
+          action={action}
+          busy={busy}
+          setBusy={setBusy}
+          close={close}
+          saved={saved}
+          reload={retry}
+        />
+      )}
+      {resource.status !== 'success' && (
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={close}
+        >
+          Đóng
+        </button>
+      )}
+    </dialog>
+  )
+}
+
 export function AdminUsersPage() {
   const auth = useAuth()
   const [query, setQuery] = useState('')
@@ -171,16 +521,22 @@ export function AdminUsersPage() {
   const [page, setPage] = useState(1)
   const [editing, setEditing] = useState<UserRow | null>(null)
   const [message, setMessage] = useState('')
+  const [selection, setSelection] = useState<{
+    id: number
+    action: Action
+  } | null>(null)
+  const [status, setStatus] = useState('all')
+  const [role, setRole] = useState('')
   const load = useCallback(
     (signal: AbortSignal) =>
       requestJson<UserList>(
-        `/admin/users?${new URLSearchParams({ q: query, page: String(page), pageSize: '10' })}`,
+        `/admin/users?${new URLSearchParams({ q: query, page: String(page), pageSize: '10', status, role })}`,
         signal,
       ),
-    [query, page],
+    [query, page, status, role],
   )
   const { resource, retry } = useApiResource(
-    `admin-users:${query}:${page}`,
+    `admin-users:${query}:${page}:${status}:${role}`,
     load,
   )
   function search(event: SubmitEvent<HTMLFormElement>) {
@@ -188,12 +544,22 @@ export function AdminUsersPage() {
     setQuery(draft.trim())
     setPage(1)
   }
-  function saved(id: number) {
+  function saved(
+    id: number,
+    notice = 'Đã cập nhật quyền và phân công. Tài khoản đó cần đăng nhập lại.',
+    deleted = false,
+  ) {
     setEditing(null)
-    setMessage(
-      'Đã cập nhật quyền và phân công. Tài khoản đó cần đăng nhập lại.',
+    setSelection(null)
+    setMessage(notice)
+    if (
+      deleted &&
+      page > 1 &&
+      resource.status === 'success' &&
+      resource.data.items.length === 1
     )
-    retry()
+      setPage(page - 1)
+    else retry()
     if (auth.session?.user?.id === id) void auth.refresh().catch(() => {})
   }
   return (
@@ -201,7 +567,8 @@ export function AdminUsersPage() {
       <p className="eyebrow">QUẢN TRỊ HỆ THỐNG</p>
       <h1>Tài khoản và phân quyền</h1>
       <p className="page-description">
-        Cấp vai trò và giới hạn phạm vi quản lý theo từng cụm sân.
+        Xem, sửa thông tin, khóa/mở khóa và phân quyền. Chỉ xóa tài khoản chưa
+        có dữ liệu liên quan.
       </p>
       <form className="admin-search" onSubmit={search}>
         <label className="sr-only" htmlFor="user-search">
@@ -216,6 +583,40 @@ export function AdminUsersPage() {
           placeholder="Tìm họ tên, email hoặc số điện thoại"
         />
         <button className="button button-primary">Tìm tài khoản</button>
+        <select
+          aria-label="Lọc trạng thái tài khoản"
+          value={status}
+          onChange={(event) => {
+            setStatus(event.target.value)
+            setPage(1)
+          }}
+        >
+          <option value="all">Tất cả trạng thái</option>
+          <option value="active">Đang mở</option>
+          <option value="blocked">Đã khóa</option>
+        </select>
+        <select
+          aria-label="Lọc vai trò"
+          value={role}
+          onChange={(event) => {
+            setRole(event.target.value)
+            setPage(1)
+          }}
+        >
+          <option value="">Tất cả vai trò</option>
+          {Object.entries(roleNames).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={retry}
+        >
+          Tải lại danh sách
+        </button>
       </form>
       {message && (
         <p role="status" className="auth-success">
@@ -239,6 +640,7 @@ export function AdminUsersPage() {
                     <th>Họ tên</th>
                     <th>Email / Số điện thoại</th>
                     <th>Vai trò</th>
+                    <th>Trạng thái</th>
                     <th>Phân công</th>
                     <th>Thao tác</th>
                   </tr>
@@ -253,18 +655,68 @@ export function AdminUsersPage() {
                       </td>
                       <td>{roleNames[user.role]}</td>
                       <td>
+                        <span
+                          className={`admin-account-status${user.blocked ? ' is-blocked' : ''}`}
+                        >
+                          {user.blocked ? 'Đã khóa' : 'Đang mở'}
+                        </span>
+                        {!user.emailVerified && (
+                          <small>Chưa xác thực email</small>
+                        )}
+                      </td>
+                      <td>
                         {user.role === 'ADMIN'
                           ? 'Toàn hệ thống'
                           : `${user.venueIds.length} cụm sân`}
                       </td>
                       <td>
-                        <button
-                          className="button button-secondary"
-                          onClick={() => setEditing(user)}
-                        >
-                          Phân quyền
-                          <span className="sr-only"> {user.email}</span>
-                        </button>
+                        <div className="admin-user-actions">
+                          <button
+                            type="button"
+                            className="button button-secondary"
+                            onClick={() =>
+                              setSelection({ id: user.id, action: 'detail' })
+                            }
+                          >
+                            Chi tiết
+                          </button>
+                          <button
+                            type="button"
+                            className="button button-secondary"
+                            onClick={() =>
+                              setSelection({ id: user.id, action: 'profile' })
+                            }
+                          >
+                            Sửa thông tin
+                          </button>
+                          <button
+                            className="button button-secondary"
+                            onClick={() => setEditing(user)}
+                          >
+                            Phân quyền
+                            <span className="sr-only"> {user.email}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="button button-secondary"
+                            disabled={user.id === auth.session?.user?.id}
+                            onClick={() =>
+                              setSelection({ id: user.id, action: 'status' })
+                            }
+                          >
+                            {user.blocked ? 'Mở khóa' : 'Khóa'}
+                          </button>
+                          <button
+                            type="button"
+                            className="button button-secondary"
+                            disabled={user.id === auth.session?.user?.id}
+                            onClick={() =>
+                              setSelection({ id: user.id, action: 'delete' })
+                            }
+                          >
+                            Xóa
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -304,6 +756,15 @@ export function AdminUsersPage() {
           key={editing.id}
           user={editing}
           close={() => setEditing(null)}
+          saved={saved}
+        />
+      )}
+      {selection && (
+        <UserManagementDialog
+          key={`${selection.id}:${selection.action}`}
+          userId={selection.id}
+          action={selection.action}
+          close={() => setSelection(null)}
           saved={saved}
         />
       )}

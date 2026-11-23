@@ -78,7 +78,7 @@ export function ResetPasswordPage() {
       ) : (
         <form className="auth-form" onSubmit={submit}>
           <p className="auth-intro">
-            Đặt mật khẩu mới từ 12 đến 128 ký tự. Các phiên đăng nhập cũ sẽ bị
+            Đặt mật khẩu mới từ 8 đến 128 ký tự. Các phiên đăng nhập cũ sẽ bị
             thu hồi.
           </p>
           <AuthField
@@ -88,7 +88,7 @@ export function ResetPasswordPage() {
             value={password}
             change={setPassword}
             required
-            minLength={12}
+            minLength={8}
             maxLength={128}
             autoComplete="new-password"
             placeholder="Nhập mật khẩu mới"
@@ -100,7 +100,7 @@ export function ResetPasswordPage() {
             value={confirmation}
             change={setConfirmation}
             required
-            minLength={12}
+            minLength={8}
             maxLength={128}
             autoComplete="new-password"
             placeholder="Nhập lại mật khẩu mới"

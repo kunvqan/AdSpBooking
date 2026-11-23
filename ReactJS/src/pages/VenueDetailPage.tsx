@@ -196,6 +196,8 @@ function VenueContent({
                 address: venue.address,
                 phone: venue.phone ?? '',
                 images: venue.images,
+                longitude: venue.kinhDo,
+                latitude: venue.viDo,
               }}
               cancel={() => setEditing(false)}
               save={async (payload) => {

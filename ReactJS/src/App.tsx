@@ -22,7 +22,11 @@ import { ManagedBookingDetailPage } from './pages/ManagedBookingDetailPage'
 import { VenueReportPage } from './pages/VenueReportPage'
 import { OwnerApplicationsPage } from './pages/OwnerApplicationsPage'
 import { lazy, Suspense } from 'react'
-import { LoadingState } from './components/RequestState'
+import {
+  ErrorState,
+  LoadingState,
+  PageErrorBoundary,
+} from './components/RequestState'
 import './App.css'
 import './auth.css'
 import './booking.css'
@@ -85,9 +89,18 @@ export default function App() {
           <Route
             path="venues/map"
             element={
-              <Suspense fallback={<LoadingState message="Đang mở bản đồ…" />}>
-                <VenuesMapPage />
-              </Suspense>
+              <PageErrorBoundary
+                fallback={
+                  <ErrorState
+                    message="Chưa thể mở bản đồ. Vui lòng tải lại trang để thử lại."
+                    retry={() => window.location.reload()}
+                  />
+                }
+              >
+                <Suspense fallback={<LoadingState message="Đang mở bản đồ…" />}>
+                  <VenuesMapPage />
+                </Suspense>
+              </PageErrorBoundary>
             }
           />
           <Route path="venues/:id" element={<VenueDetailRoute />} />

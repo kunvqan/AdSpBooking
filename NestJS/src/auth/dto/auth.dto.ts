@@ -28,9 +28,9 @@ export class RegisterDto {
   })
   phone!: string;
   @IsString()
-  @Length(12, 128, { message: 'Mật khẩu cần từ 12 đến 128 ký tự.' })
+  @Length(8, 128, { message: 'Mật khẩu cần từ 8 đến 128 ký tự.' })
   password!: string;
-  @IsString() @Length(12, 128) confirmPassword!: string;
+  @IsString() @Length(8, 128) confirmPassword!: string;
 }
 
 export class LoginDto {
@@ -59,17 +59,17 @@ export class VerifyOtpDto extends ChallengeDto {
 export class ResetPasswordDto {
   @IsString() @Matches(/^[a-f0-9]{48}$/) resetToken!: string;
   @IsString()
-  @Length(12, 128, { message: 'Mật khẩu cần từ 12 đến 128 ký tự.' })
+  @Length(8, 128, { message: 'Mật khẩu cần từ 8 đến 128 ký tự.' })
   password!: string;
-  @IsString() @Length(12, 128) confirmPassword!: string;
+  @IsString() @Length(8, 128) confirmPassword!: string;
 }
 
 export class ChangePasswordDto {
   @IsString() @Length(1, 128) currentPassword!: string;
   @IsString()
-  @Length(12, 128, { message: 'Mật khẩu mới cần từ 12 đến 128 ký tự.' })
+  @Length(8, 128, { message: 'Mật khẩu mới cần từ 8 đến 128 ký tự.' })
   password!: string;
-  @IsString() @Length(12, 128) confirmPassword!: string;
+  @IsString() @Length(8, 128) confirmPassword!: string;
 }
 
 export class GoogleLoginDto {

@@ -58,6 +58,7 @@ export class BookingChatService {
                 hoTen: true,
                 vaiTro: true,
                 ngayXacThucEmail: true,
+                biKhoa: true,
                 phanCong: { select: { maCumSan: true } },
               },
             },
@@ -84,6 +85,7 @@ export class BookingChatService {
     const canSend =
       (manager.vaiTro === 'STAFF' || manager.vaiTro === 'OWNER') &&
       Boolean(manager.ngayXacThucEmail) &&
+      !manager.biKhoa &&
       order.chiTietDatSan.length > 0 &&
       order.chiTietDatSan.every(({ san }) => venueIds.has(san.maCumSan));
     if (!isCustomer && (actor.id !== manager.maTaiKhoan || !canSend))

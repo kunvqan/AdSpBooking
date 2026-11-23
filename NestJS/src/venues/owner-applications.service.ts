@@ -48,6 +48,28 @@ const profileData = (dto: OwnerApplicationDto | UpdateVenueProfileDto) => ({
   diaChi: dto.address,
   soDienThoaiLienHe: dto.phone,
 });
+const locationData = (
+  dto: OwnerApplicationDto | UpdateVenueProfileDto,
+  previous?: {
+    diaChi: string;
+    kinhDo: Prisma.Decimal | null;
+    viDo: Prisma.Decimal | null;
+  },
+) => {
+  const longitude = dto.longitude,
+    latitude = dto.latitude;
+  if (longitude === undefined && latitude === undefined)
+    return previous?.diaChi === dto.address
+      ? { kinhDo: previous.kinhDo, viDo: previous.viDo }
+      : { kinhDo: null, viDo: null };
+  if (longitude === null && latitude === null)
+    return { kinhDo: null, viDo: null };
+  if (typeof longitude !== 'number' || typeof latitude !== 'number')
+    throw new BadRequestException(
+      'Vui lòng chọn đủ vị trí trên bản đồ hoặc bỏ cả hai tọa độ.',
+    );
+  return { kinhDo: longitude, viDo: latitude };
+};
 
 @Injectable()
 export class OwnerApplicationsService {
@@ -159,6 +181,7 @@ export class OwnerApplicationsService {
         const user = await tx.taiKhoan.findUniqueOrThrow({
           where: { maTaiKhoan: userId },
         });
+        if (user.biKhoa) throw new ForbiddenException('Tài khoản đã bị khóa.');
         if (!['CUSTOMER', 'OWNER'].includes(user.vaiTro))
           throw new ForbiddenException(
             'Chỉ khách hàng hoặc chủ sân được gửi hồ sơ.',
@@ -186,8 +209,7 @@ export class OwnerApplicationsService {
           );
         const data = {
           ...profileData(dto),
-          kinhDo: null,
-          viDo: null,
+          ...locationData(dto, existing ?? undefined),
           nguoiDangCho: userId,
           trangThai: 'PENDING' as const,
           lyDoXuLy: null,
@@ -260,80 +282,126 @@ export class OwnerApplicationsService {
       where: { maHoSo: id },
     });
     if (!source) throw new NotFoundException('Không tìm thấy hồ sơ.');
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT maTaiKhoan FROM tai_khoan WHERE maTaiKhoan = ${source.maNguoiGui} FOR UPDATE`;
-      const row = await tx.hoSoChuSan.findUniqueOrThrow({
-        where: { maHoSo: id },
-        include: applicationInclude,
-      });
-      if (
-        row.trangThai === 'APPROVED' &&
-        dto.decision === 'APPROVED' &&
-        row.phienBan === dto.version + 1
-      )
-        return applicationView(row);
-      if (row.phienBan !== dto.version)
-        throw new ConflictException(
-          'Hồ sơ đã thay đổi. Vui lòng tải lại và xem thông tin mới trước khi duyệt.',
-        );
-      if (row.trangThai !== 'PENDING')
-        throw new ConflictException(
-          'Hồ sơ đã được xử lý hoặc cần được người đăng ký gửi lại.',
-        );
-      let venueId: number | undefined;
-      if (dto.decision === 'APPROVED') {
-        const user = await tx.taiKhoan.findUniqueOrThrow({
-          where: { maTaiKhoan: row.maNguoiGui },
+    return this.prisma.$transaction(
+      async (tx) => {
+        // Use the same lock order as account management before locking the applicant.
+        await tx.$queryRaw`SELECT maTaiKhoan FROM tai_khoan FORCE INDEX (tai_khoan_vaiTro_biKhoa_idx) WHERE vaiTro = 'ADMIN' ORDER BY maTaiKhoan FOR UPDATE`;
+        const reviewer = await tx.taiKhoan.findUnique({
+          where: { maTaiKhoan: reviewerId },
         });
-        if (!['CUSTOMER', 'OWNER'].includes(user.vaiTro))
-          throw new ConflictException('Vai trò người đăng ký đã thay đổi.');
-        if (!row.anh.length)
-          throw new BadRequestException('Hồ sơ cần ít nhất một ảnh cơ sở.');
         if (
-          await tx.cumSan.findFirst({
-            where: { tenCumSan: row.tenCumSan, diaChi: row.diaChi },
-          })
+          reviewer?.vaiTro !== 'ADMIN' ||
+          reviewer.biKhoa ||
+          !reviewer.ngayXacThucEmail
         )
-          throw new ConflictException(
-            'Đã có cụm sân cùng tên và địa chỉ. Hãy kiểm tra trước khi duyệt.',
+          throw new ForbiddenException(
+            'Quyền xét duyệt đã thay đổi. Vui lòng đăng nhập lại.',
           );
-        const venue = await tx.cumSan.create({
-          data: {
-            tenCumSan: row.tenCumSan,
-            diaChi: row.diaChi,
-            soDienThoaiLienHe: row.soDienThoaiLienHe,
-            kinhDo: null,
-            viDo: null,
-            congKhai: false,
-            phanCong: { create: { maTaiKhoan: row.maNguoiGui } },
-          },
-        });
-        venueId = venue.maCumSan;
-        await tx.anhCumSan.updateMany({
+        await tx.$queryRaw`SELECT maTaiKhoan FROM tai_khoan WHERE maTaiKhoan = ${source.maNguoiGui} FOR UPDATE`;
+        const row = await tx.hoSoChuSan.findUniqueOrThrow({
           where: { maHoSo: id },
-          data: { maCumSan: venueId },
+          include: applicationInclude,
         });
-        if (user.vaiTro === 'CUSTOMER')
+        if (
+          row.trangThai === 'APPROVED' &&
+          dto.decision === 'APPROVED' &&
+          row.phienBan === dto.version + 1
+        )
+          return applicationView(row);
+        if (row.phienBan !== dto.version)
+          throw new ConflictException(
+            'Hồ sơ đã thay đổi. Vui lòng tải lại và xem thông tin mới trước khi duyệt.',
+          );
+        if (row.trangThai !== 'PENDING')
+          throw new ConflictException(
+            'Hồ sơ đã được xử lý hoặc cần được người đăng ký gửi lại.',
+          );
+        let venueId: number | undefined;
+        if (dto.decision === 'APPROVED') {
+          const user = await tx.taiKhoan.findUniqueOrThrow({
+            where: { maTaiKhoan: row.maNguoiGui },
+          });
+          if (user.biKhoa)
+            throw new ConflictException(
+              'Người đăng ký đang bị khóa. Không thể duyệt tạo cụm sân.',
+            );
+          if (!['CUSTOMER', 'OWNER'].includes(user.vaiTro))
+            throw new ConflictException('Vai trò người đăng ký đã thay đổi.');
+          if (!row.anh.length)
+            throw new BadRequestException('Hồ sơ cần ít nhất một ảnh cơ sở.');
+          if (
+            await tx.cumSan.findFirst({
+              where: { tenCumSan: row.tenCumSan, diaChi: row.diaChi },
+            })
+          )
+            throw new ConflictException(
+              'Đã có cụm sân cùng tên và địa chỉ. Hãy kiểm tra trước khi duyệt.',
+            );
+          const venue = await tx.cumSan.create({
+            data: {
+              tenCumSan: row.tenCumSan,
+              diaChi: row.diaChi,
+              soDienThoaiLienHe: row.soDienThoaiLienHe,
+              kinhDo: row.kinhDo,
+              viDo: row.viDo,
+              congKhai: false,
+              phanCong: { create: { maTaiKhoan: row.maNguoiGui } },
+            },
+          });
+          venueId = venue.maCumSan;
+          await tx.anhCumSan.updateMany({
+            where: { maHoSo: id },
+            data: { maCumSan: venueId },
+          });
           await tx.taiKhoan.update({
             where: { maTaiKhoan: user.maTaiKhoan },
-            data: { vaiTro: 'OWNER', phienBanXacThuc: { increment: 1 } },
+            data: {
+              phienBanQuanLy: { increment: 1 },
+              ...(user.vaiTro === 'CUSTOMER'
+                ? { vaiTro: 'OWNER', phienBanXacThuc: { increment: 1 } }
+                : {}),
+            },
           });
-      }
-      const updated = await tx.hoSoChuSan.update({
-        where: { maHoSo: id },
-        data: {
-          trangThai: dto.decision,
-          phienBan: { increment: 1 },
-          maNguoiDuyet: reviewerId,
-          lyDoXuLy: dto.note ?? null,
-          ngayXuLy: new Date(),
-          nguoiDangCho:
-            dto.decision === 'NEEDS_CHANGES' ? row.maNguoiGui : null,
-          ...(venueId ? { maCumSan: venueId } : {}),
-        },
-        include: applicationInclude,
+        }
+        const updated = await tx.hoSoChuSan.update({
+          where: { maHoSo: id },
+          data: {
+            trangThai: dto.decision,
+            phienBan: { increment: 1 },
+            maNguoiDuyet: reviewerId,
+            lyDoXuLy: dto.note ?? null,
+            ngayXuLy: new Date(),
+            nguoiDangCho:
+              dto.decision === 'NEEDS_CHANGES' ? row.maNguoiGui : null,
+            ...(venueId ? { maCumSan: venueId } : {}),
+          },
+          include: applicationInclude,
+        });
+        return applicationView(updated);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  }
+
+  async removeVenue(id: number) {
+    return this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<{ maCumSan: number }[]>`SELECT maCumSan FROM cum_san WHERE maCumSan = ${id} FOR UPDATE`;
+      if (!rows.length) throw new NotFoundException('Không tìm thấy cụm sân.');
+      await tx.$queryRaw`SELECT maSan FROM san WHERE maCumSan = ${id} ORDER BY maSan FOR UPDATE`;
+      const scope = { maCumSan: id };
+      if (await tx.chiTietDatSan.count({ where: { san: scope } }))
+        throw new ConflictException('Cụm sân đã có lịch sử đặt sân. Bạn có thể ẩn cụm với khách trong trang quản lý cụm.');
+      await tx.hoSoChuSan.updateMany({ where: scope, data: { maCumSan: null, phienBan: { increment: 1 } } });
+      await tx.anhCumSan.updateMany({ where: scope, data: { maCumSan: null } });
+      await tx.taiKhoan.updateMany({
+        where: { phanCong: { some: scope } },
+        data: { phienBanQuanLy: { increment: 1 } },
       });
-      return applicationView(updated);
+      await tx.taiKhoanCumSan.deleteMany({ where: scope });
+      await tx.bangGia.deleteMany({ where: { san: scope } });
+      await tx.san.deleteMany({ where: scope });
+      await tx.cumSan.delete({ where: scope });
+      return { message: 'Đã xóa cụm sân.' };
     });
   }
 
@@ -369,7 +437,7 @@ export class OwnerApplicationsService {
         where: { maCumSan: id },
         data: {
           ...profileData(dto),
-          ...(venue.diaChi !== dto.address ? { kinhDo: null, viDo: null } : {}),
+          ...locationData(dto, venue),
         },
       });
     });

@@ -4,6 +4,7 @@ export type VenueSummary = {
   address: string
   courtCount: number
   activeCourtCount: number
+  coverImageUrl?: string | null
   published?: boolean
 }
 

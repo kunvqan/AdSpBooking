@@ -9,36 +9,13 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import { Transform } from 'class-transformer';
-import { IsString, Length, Matches, ValidateIf } from 'class-validator';
 import type { Request } from 'express';
 import { AuthGuard } from '../auth/guards/auth.guards.js';
-import { normalizePhone } from '../auth/auth.types.js';
+import { UpdateProfileDto } from './access.dto.js';
 import { AuthSessionService } from '../auth/services/auth-session.service.js';
 import { AuthSecurityService } from '../auth/services/auth-security.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-
-class UpdateProfileDto {
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
-  @IsString()
-  @Length(2, 100, { message: 'Họ tên cần từ 2 đến 100 ký tự.' })
-  name!: string;
-
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' && !value.trim() ? null : normalizePhone(value),
-  )
-  @ValidateIf(
-    (_object, value: unknown) => value !== undefined && value !== null,
-  )
-  @IsString()
-  @Matches(/^0[35789]\d{8}$/, {
-    message: 'Số điện thoại Việt Nam không hợp lệ.',
-  })
-  phone?: string | null;
-}
 
 @Controller('users/me')
 @UseGuards(AuthGuard)
@@ -58,8 +35,13 @@ export class ProfileController {
         where: {
           maTaiKhoan: identity.userId,
           phienBanXacThuc: identity.version,
+          biKhoa: false,
         },
-        data: { hoTen: dto.name, soDienThoai: dto.phone },
+        data: {
+          hoTen: dto.name,
+          soDienThoai: dto.phone,
+          phienBanQuanLy: { increment: 1 },
+        },
       });
       if (result.count !== 1)
         throw new UnauthorizedException(

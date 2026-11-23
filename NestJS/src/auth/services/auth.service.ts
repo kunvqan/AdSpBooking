@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   Injectable,
   OnModuleInit,
@@ -113,6 +114,10 @@ export class AuthService implements OnModuleInit {
       throw new UnauthorizedException(
         'Thông tin đăng nhập không đúng hoặc email chưa được xác thực.',
       );
+    if (account.biKhoa)
+      throw new ForbiddenException(
+        'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.',
+      );
     return this.sessions.establish(req, account);
   }
   async forgot(email: string, req: Request) {
@@ -123,16 +128,18 @@ export class AuthService implements OnModuleInit {
         maTaiKhoan: true,
         phienBanXacThuc: true,
         ngayXacThucEmail: true,
+        biKhoa: true,
       },
     });
-    const payload = account?.ngayXacThucEmail
-      ? {
-          kind: 'reset-password' as const,
-          email,
-          userId: account.maTaiKhoan,
-          version: account.phienBanXacThuc,
-        }
-      : { kind: 'noop-reset' as const, email };
+    const payload =
+      account?.ngayXacThucEmail && !account.biKhoa
+        ? {
+            kind: 'reset-password' as const,
+            email,
+            userId: account.maTaiKhoan,
+            version: account.phienBanXacThuc,
+          }
+        : { kind: 'noop-reset' as const, email };
     return this.otp.start(payload, req.sessionID, this.ip(req));
   }
   async googleChallenge(req: Request) {
@@ -154,6 +161,10 @@ export class AuthService implements OnModuleInit {
     const linked = await this.prisma.taiKhoan.findUnique({
       where: { googleId: identity.googleId },
     });
+    if (linked?.biKhoa)
+      throw new ForbiddenException(
+        'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.',
+      );
     if (linked?.ngayXacThucEmail)
       return {
         kind: 'authenticated' as const,
@@ -162,6 +173,10 @@ export class AuthService implements OnModuleInit {
     const account = await this.prisma.taiKhoan.findUnique({
       where: { email: identity.email },
     });
+    if (account?.biKhoa)
+      throw new ForbiddenException(
+        'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.',
+      );
     if (account?.googleId && account.googleId !== identity.googleId)
       throw new ConflictException(
         'Email này đã liên kết với tài khoản Google khác.',
@@ -243,6 +258,7 @@ export class AuthService implements OnModuleInit {
               });
               if (
                 !existing ||
+                existing.biKhoa ||
                 existing.email !== pending.email ||
                 existing.phienBanXacThuc !== pending.version ||
                 (existing.googleId && existing.googleId !== pending.googleId)
@@ -289,7 +305,11 @@ export class AuthService implements OnModuleInit {
       version: number;
     }>('reset-password', dto.resetToken, req.sessionID);
     const result = await this.prisma.taiKhoan.updateMany({
-      where: { maTaiKhoan: ticket.userId, phienBanXacThuc: ticket.version },
+      where: {
+        maTaiKhoan: ticket.userId,
+        phienBanXacThuc: ticket.version,
+        biKhoa: false,
+      },
       data: { matKhauHash: hash, phienBanXacThuc: { increment: 1 } },
     });
     if (result.count !== 1)
@@ -314,11 +334,13 @@ export class AuthService implements OnModuleInit {
     );
 
     const account = await this.prisma.taiKhoan.findUnique({
-      where: { maTaiKhoan: userId, phienBanXacThuc: version },
+      where: { maTaiKhoan: userId, phienBanXacThuc: version, biKhoa: false },
       select: { matKhauHash: true },
     });
     if (!account)
-      throw new UnauthorizedException('Vui lòng đăng nhập lại để đổi mật khẩu.');
+      throw new UnauthorizedException(
+        'Vui lòng đăng nhập lại để đổi mật khẩu.',
+      );
     if (!account.matKhauHash)
       throw new BadRequestException(
         'Tài khoản chưa có mật khẩu. Hãy đặt mật khẩu qua email.',
@@ -326,13 +348,12 @@ export class AuthService implements OnModuleInit {
     const valid = await argon2
       .verify(account.matKhauHash, dto.currentPassword)
       .catch(() => false);
-    if (!valid)
-      throw new BadRequestException('Mật khẩu hiện tại không đúng.');
+    if (!valid) throw new BadRequestException('Mật khẩu hiện tại không đúng.');
     if (dto.password === dto.currentPassword)
       throw new BadRequestException('Mật khẩu mới cần khác mật khẩu hiện tại.');
 
     const result = await this.prisma.taiKhoan.updateMany({
-      where: { maTaiKhoan: userId, phienBanXacThuc: version },
+      where: { maTaiKhoan: userId, phienBanXacThuc: version, biKhoa: false },
       data: {
         matKhauHash: await this.hash(dto.password),
         phienBanXacThuc: { increment: 1 },

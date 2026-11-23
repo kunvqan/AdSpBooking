@@ -3,10 +3,79 @@ import assert from 'node:assert/strict';
 import { bookingFixture } from './booking-fixture.mjs';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import { ConfigService } from '@nestjs/config';
+import { setTimeout as delay } from 'node:timers/promises';
+
+test('venue geocoding requires login, caches results and enforces one upstream request across users', async () => {
+  const f = await bookingFixture();
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let release;
+  let started;
+  const pending = new Promise(resolve => { started = resolve; });
+  try {
+    const config = f.app.get(ConfigService);
+    config.set('GEOCODING_ENABLED', 'true');
+    config.set('GEOCODING_BASE_URL', 'https://geocoding.example');
+    globalThis.fetch = async (input, options) => {
+      const url = new URL(input);
+      assert.equal(url.origin, 'https://geocoding.example');
+      assert.match(options.headers['User-Agent'], /AdSpBooking/);
+      calls.push({ url, at: Date.now() });
+      if (url.searchParams.get('q') === 'provider failure') return new Response('', { status: 503 });
+      const point = { display_name: 'Địa chỉ kết quả tại Việt Nam', lon: '106.7123456', lat: '10.8012345' };
+      if (url.searchParams.get('q') === 'slow provider') {
+        started();
+        return new Promise(resolve => { release = () => resolve(Response.json([point])); });
+      }
+      return Response.json(url.pathname === '/search' ? [point, { lon: 'bad', lat: 0 }] : point);
+    };
+    const guest = await f.agent(), first = await f.agent(f.users[0]), second = await f.agent(f.users[1]);
+    const search = '/venue-locations/search?q=' + encodeURIComponent('Thủ Đức, Hồ Chí Minh');
+    assert.equal((await guest.get(search)).status, 401);
+    for (const path of ['/venue-locations/search?q=ab', '/venue-locations/search?q=a&q=b', '/venue-locations/reverse?longitude=106.7', '/venue-locations/reverse?longitude=181&latitude=10', '/venue-locations/reverse?longitude=&latitude=10']) assert.equal((await first.get(path)).status, 400);
+    assert.equal(calls.length, 0);
+    const result = await first.get(search);
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.body.items, [{ address: 'Địa chỉ kết quả tại Việt Nam', longitude: 106.7123456, latitude: 10.8012345 }]);
+    assert.equal(calls[0].url.searchParams.get('countrycodes'), 'vn');
+    assert.equal((await second.get(search)).status, 200);
+    assert.equal(calls.length, 1);
+    assert.equal((await second.get('/venue-locations/search?q=another%20address')).status, 429);
+    assert.equal(calls.length, 1);
+    await delay(1150);
+    const reverse = await second.get('/venue-locations/reverse?longitude=106.7123456&latitude=10.8012345');
+    assert.equal(reverse.status, 200);
+    assert.equal(reverse.body.item.address, 'Địa chỉ kết quả tại Việt Nam');
+    assert(calls[1].at - calls[0].at >= 1100);
+    await delay(1150);
+    assert.equal((await first.get('/venue-locations/search?q=provider%20failure')).status, 503);
+    config.set('GEOCODING_ENABLED', 'false');
+    assert.equal((await first.get(search)).status, 503);
+    assert.equal(calls.length, 3);
+    config.set('GEOCODING_ENABLED', 'true');
+    await delay(1150);
+    const slow = first.get('/venue-locations/search?q=slow%20provider').then(response => response);
+    await pending;
+    await delay(1150);
+    assert.equal((await second.get('/venue-locations/search?q=another%20user')).status, 429);
+    assert.equal(calls.length, 4);
+    release();
+    assert.equal((await slow).status, 200);
+    await f.prisma.taiKhoan.update({ where: { maTaiKhoan: f.ids[1] }, data: { vaiTro: 'STAFF' } });
+    assert.equal((await second.get(search)).status, 403);
+  } finally {
+    release?.();
+    globalThis.fetch = originalFetch;
+    await f.cleanup();
+  }
+});
 
 test('Google Maps links use the exact address even when legacy coordinates exist', async () => {
   const vite = await createServer({
     root: fileURLToPath(new URL('../../ReactJS', import.meta.url)),
+    cacheDir: fileURLToPath(new URL('../../node_modules/.cache/vite-tests/maps', import.meta.url)),
+    optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, hmr: false },
     appType: 'custom',
   });

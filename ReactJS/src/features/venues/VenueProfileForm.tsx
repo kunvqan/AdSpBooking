@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { imageUrl } from './api'
 import { useAuth } from '../auth/auth.context'
+import { VenueLocationPicker } from './VenueLocationPicker'
 
 export type VenueImage = { id: number; url: string }
 export type VenueProfile = {
@@ -9,12 +10,16 @@ export type VenueProfile = {
   address: string
   phone: string
   images: VenueImage[]
+  longitude?: number | null
+  latitude?: number | null
 }
 export type VenueProfilePayload = {
   name: string
   address: string
   phone: string
   imageIds: number[]
+  longitude: number | null
+  latitude: number | null
 }
 
 export function VenueImages({
@@ -49,11 +54,13 @@ export function VenueProfileForm({
   save,
   cancel,
   submitLabel = 'Lưu thông tin',
+  requirePosition = false,
 }: {
   initial?: VenueProfile
   save: (payload: VenueProfilePayload) => Promise<void>
   cancel: () => void
   submitLabel?: string
+  requirePosition?: boolean
 }) {
   const auth = useAuth()
   const [fields, setFields] = useState<VenueProfile>(
@@ -66,9 +73,14 @@ export function VenueProfileForm({
   )
   const [busy, setBusy] = useState(false),
     [uploading, setUploading] = useState(false),
-    [error, setError] = useState('')
-  const change = (key: keyof Omit<VenueProfile, 'images'>, value: string) =>
-    setFields((current) => ({ ...current, [key]: value }))
+    [error, setError] = useState(''),
+    [locating, setLocating] = useState(false)
+  const change = (key: 'name' | 'address' | 'phone', value: string) =>
+    setFields((current) => ({
+      ...current,
+      [key]: value,
+      ...(key === 'address' ? { longitude: null, latitude: null } : {}),
+    }))
   async function upload(files: FileList | null) {
     if (!files?.length || uploading) return
     setUploading(true)
@@ -94,9 +106,19 @@ export function VenueProfileForm({
   }
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || uploading) return
+    if (busy || uploading || locating) return
     if (!fields.images.length) {
       setError('Vui lòng thêm ít nhất một ảnh cơ sở.')
+      return
+    }
+    if (
+      requirePosition &&
+      (typeof fields.longitude !== 'number' ||
+        typeof fields.latitude !== 'number')
+    ) {
+      setError(
+        'Vui lòng tìm và chọn địa chỉ hoặc đặt ghim trên bản đồ trước khi gửi hồ sơ.',
+      )
       return
     }
     setBusy(true)
@@ -107,6 +129,8 @@ export function VenueProfileForm({
         address: fields.address.trim(),
         phone: fields.phone,
         imageIds: fields.images.map((image) => image.id),
+        longitude: fields.longitude ?? null,
+        latitude: fields.latitude ?? null,
       })
     } catch (cause) {
       setError(
@@ -118,7 +142,7 @@ export function VenueProfileForm({
   }
   return (
     <form className="venue-profile-form" onSubmit={submit}>
-      <fieldset disabled={busy || uploading}>
+      <fieldset disabled={busy || uploading || locating}>
         <div className="form-field">
           <label htmlFor="venue-name">Tên cụm sân</label>
           <input
@@ -154,6 +178,25 @@ export function VenueProfileForm({
             onChange={(event) => change('phone', event.target.value)}
           />
         </div>
+        <VenueLocationPicker
+          address={fields.address}
+          position={
+            typeof fields.longitude === 'number' &&
+            typeof fields.latitude === 'number'
+              ? { longitude: fields.longitude, latitude: fields.latitude }
+              : null
+          }
+          disabled={busy || uploading}
+          working={setLocating}
+          change={(position, address) =>
+            setFields((current) => ({
+              ...current,
+              longitude: position?.longitude ?? null,
+              latitude: position?.latitude ?? null,
+              ...(address !== undefined ? { address } : {}),
+            }))
+          }
+        />
         <div className="form-field">
           <label htmlFor="venue-images">
             Ảnh cơ sở (1–6 ảnh JPEG, PNG hoặc WebP, mỗi ảnh tối đa 5 MB)

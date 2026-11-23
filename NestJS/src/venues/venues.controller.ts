@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -13,6 +14,7 @@ import {
 import { calendarDate, positiveInteger, searchText } from './params.js';
 import { VenuesService } from './venues.service.js';
 import { mapBounds } from './map-bounds.js';
+import { VenueLocationService } from './venue-location.service.js';
 import type { Request } from 'express';
 import { AuthGuard, Roles, RolesGuard } from '../auth/guards/auth.guards.js';
 import { OwnerApplicationsService } from './owner-applications.service.js';
@@ -50,6 +52,23 @@ export class VenuesController {
   @Get(':id')
   detail(@Param('id') id: string) {
     return this.venues.detail(positiveInteger(id, 'Mã cụm sân'));
+  }
+}
+
+@Controller('venue-locations')
+@UseGuards(AuthGuard, RolesGuard)
+@Roles('CUSTOMER', 'OWNER', 'ADMIN')
+export class VenueLocationController {
+  constructor(private readonly locations: VenueLocationService) {}
+  @Get('search') search(@Query('q') q: unknown, @Req() req: Request) {
+    return this.locations.search(q, req.currentUser!.id);
+  }
+  @Get('reverse') reverse(
+    @Query('longitude') longitude: unknown,
+    @Query('latitude') latitude: unknown,
+    @Req() req: Request,
+  ) {
+    return this.locations.reverse(longitude, latitude, req.currentUser!.id);
   }
 }
 
@@ -143,6 +162,11 @@ export class ReviewOwnerApplicationsController {
 @Roles('OWNER', 'ADMIN')
 export class VenueProfileController {
   constructor(private readonly applications: OwnerApplicationsService) {}
+  @Delete()
+  @Roles('ADMIN')
+  remove(@Param('id') id: string) {
+    return this.applications.removeVenue(positiveInteger(id, 'Mã cụm sân'));
+  }
   @Patch() update(
     @Param('id') id: string,
     @Req() req: Request,

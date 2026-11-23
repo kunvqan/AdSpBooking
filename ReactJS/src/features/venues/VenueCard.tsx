@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
+import { imageUrl } from './api'
 import type { VenueSummary } from './types'
 
 export function CourtArtwork({ variant = 0 }: { variant?: number }) {
@@ -24,7 +26,6 @@ export function CourtArtwork({ variant = 0 }: { variant?: number }) {
           strokeLinecap="round"
         />
       </svg>
-      <span className="artwork-label">BADMINTON / CẦU LÔNG</span>
     </div>
   )
 }
@@ -36,18 +37,41 @@ export function VenueCard({
   venue: VenueSummary
   returnTo: string
 }) {
+  const [failedImage, setFailedImage] = useState<string | null>(null)
+  const cover = venue.coverImageUrl ? imageUrl(venue.coverImageUrl) : null
   return (
     <article className="venue-card">
-      <div className="venue-card-art">
-        <CourtArtwork variant={venue.id} />
+      <Link
+        className="venue-card-art"
+        to={`/venues/${venue.id}`}
+        state={{ from: returnTo }}
+        aria-label={`Xem chi tiết ${venue.name}`}
+      >
+        {cover && cover !== failedImage ? (
+          <img
+            key={cover}
+            className="venue-card-image"
+            src={cover}
+            alt={venue.name}
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailedImage(cover)}
+          />
+        ) : (
+          <CourtArtwork variant={venue.id} />
+        )}
         <span className="sport-tag">
           <Icon name="court" />
           Cầu lông
         </span>
-      </div>
+      </Link>
       <div className="venue-card-body">
         <div className="card-title-row">
-          <h3>{venue.name}</h3>
+          <h3>
+            <Link to={`/venues/${venue.id}`} state={{ from: returnTo }}>
+              {venue.name}
+            </Link>
+          </h3>
           <span className="venue-number" aria-hidden="true">
             {String(venue.id).padStart(2, '0')}
           </span>

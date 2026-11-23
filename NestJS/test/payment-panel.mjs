@@ -8,6 +8,8 @@ import { createServer } from 'vite';
 test('payment panel separates payment success from the current order status for Guest and Customer', async () => {
   const vite = await createServer({
     root: fileURLToPath(new URL('../../ReactJS', import.meta.url)),
+    cacheDir: fileURLToPath(new URL('../../node_modules/.cache/vite-tests/payment-panel', import.meta.url)),
+    optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, hmr: false },
     appType: 'custom',
   });

@@ -27,7 +27,11 @@ async function main() {
       if (account.vaiTro !== VaiTro.ADMIN)
         await tx.taiKhoan.update({
           where: { maTaiKhoan: account.maTaiKhoan },
-          data: { vaiTro: VaiTro.ADMIN, phienBanXacThuc: { increment: 1 } },
+          data: {
+            vaiTro: VaiTro.ADMIN,
+            phienBanXacThuc: { increment: 1 },
+            phienBanQuanLy: { increment: 1 },
+          },
         });
       await tx.taiKhoanCumSan.deleteMany({
         where: { maTaiKhoan: account.maTaiKhoan },

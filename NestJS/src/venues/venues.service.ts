@@ -89,6 +89,7 @@ export class VenuesService {
           maCumSan: true,
           tenCumSan: true,
           diaChi: true,
+          anh: { orderBy: { maAnh: 'asc' }, take: 1, select: { duongDan: true } },
           danhSachSan: { select: { trangThai: true } },
         },
       }),
@@ -98,6 +99,7 @@ export class VenuesService {
         id: venue.maCumSan,
         name: venue.tenCumSan,
         address: venue.diaChi,
+        coverImageUrl: venue.anh[0]?.duongDan ?? null,
         courtCount: venue.danhSachSan.length,
         activeCourtCount: venue.danhSachSan.filter(
           (court) => court.trangThai === 'ACTIVE',

@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../features/auth/auth.context'
 import { roleNames } from '../features/auth/types'
@@ -9,13 +9,30 @@ import { ErrorState, LoadingState } from '../components/RequestState'
 import type { VenueSummary } from '../features/venues/types'
 
 export function ManagementPage() {
-  const user = useAuth().session?.user
+  const auth = useAuth()
+  const user = auth.session?.user
+  const [removing, setRemoving] = useState<number | null>(null)
+  const [notice, setNotice] = useState('')
   const load = useCallback(
     (signal: AbortSignal) =>
       requestJson<{ items: VenueSummary[] }>('/management/venues', signal),
     [],
   )
   const { resource, retry } = useApiResource(`management:${user?.id}`, load)
+  async function removeVenue(venue: VenueSummary) {
+    if (!window.confirm(`Xóa vĩnh viễn cụm “${venue.name}”, các sân, bảng giá và phân công của cụm?`)) return
+    setRemoving(venue.id)
+    setNotice('')
+    try {
+      await auth.post(`/management/venues/${venue.id}`, {}, 'DELETE')
+      setNotice(`Đã xóa cụm “${venue.name}”.`)
+      retry()
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Chưa xóa được cụm sân.')
+    } finally {
+      setRemoving(null)
+    }
+  }
   return (
     <section className="container account-page">
       <p className="eyebrow">KHU VỰC QUẢN LÝ</p>
@@ -36,6 +53,7 @@ export function ManagementPage() {
           ? 'Bạn có quyền xem toàn bộ cụm sân.'
           : 'Chỉ các cụm sân được quản trị viên phân công xuất hiện ở đây.'}
       </p>
+      {notice && <p role="status">{notice}</p>}
       {resource.status === 'loading' && (
         <LoadingState message="Đang tải phạm vi quản lý…" />
       )}
@@ -74,6 +92,12 @@ export function ManagementPage() {
                   >
                     Xem cụm sân
                   </Link>
+                  {user?.role === 'ADMIN' && (
+                    <button type="button" className="button button-secondary"
+                      disabled={removing !== null} onClick={() => void removeVenue(venue)}>
+                      {removing === venue.id ? 'Đang xóa…' : 'Xóa cụm sân'}
+                    </button>
+                  )}
                   {(user?.role === 'STAFF' || user?.role === 'OWNER') && (
                     <Link
                       className="button button-primary"

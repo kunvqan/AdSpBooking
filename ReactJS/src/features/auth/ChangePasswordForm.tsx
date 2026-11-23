@@ -54,7 +54,7 @@ export function ChangePasswordForm() {
       {open ? (
         <form className="account-password-form" onSubmit={submit}>
           <p>
-            Mật khẩu mới cần từ 12 đến 128 ký tự. Các phiên đăng nhập khác sẽ
+            Mật khẩu mới cần từ 8 đến 128 ký tự. Các phiên đăng nhập khác sẽ
             hết hiệu lực sau khi lưu.
           </p>
           <AuthField
@@ -74,7 +74,7 @@ export function ChangePasswordForm() {
             type="password"
             autoComplete="new-password"
             required
-            minLength={12}
+            minLength={8}
             maxLength={128}
             value={password}
             change={setPassword}
@@ -86,7 +86,7 @@ export function ChangePasswordForm() {
             type="password"
             autoComplete="new-password"
             required
-            minLength={12}
+            minLength={8}
             maxLength={128}
             value={confirmation}
             change={setConfirmation}

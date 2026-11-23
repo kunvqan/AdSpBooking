@@ -43,8 +43,8 @@ export function RegisterPage() {
       invalid.email = 'Vui lòng nhập email hợp lệ.'
     if (fields.name.trim().length < 2)
       invalid.name = 'Họ tên cần ít nhất 2 ký tự.'
-    if (fields.password.length < 12 || fields.password.length > 128)
-      invalid.password = 'Mật khẩu cần từ 12 đến 128 ký tự.'
+    if (fields.password.length < 8 || fields.password.length > 128)
+      invalid.password = 'Mật khẩu cần từ 8 đến 128 ký tự.'
     if (fields.confirmPassword !== fields.password || !fields.confirmPassword)
       invalid.confirmPassword = 'Nhập lại mật khẩu chưa khớp.'
     setErrors(invalid)
@@ -124,7 +124,7 @@ export function RegisterPage() {
           maxLength={128}
           placeholder="Nhập mật khẩu (*)"
         />
-        <p className="auth-hint">Mật khẩu từ 12 đến 128 ký tự.</p>
+        <p className="auth-hint">Mật khẩu từ 8 đến 128 ký tự.</p>
         <AuthField
           id="register-confirm"
           label="Nhập lại mật khẩu"

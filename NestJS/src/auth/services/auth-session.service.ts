@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import type { Request } from 'express';
 import type { SessionData } from 'express-session';
@@ -17,6 +17,7 @@ export const accountSelect = {
   googleId: true,
   ngayXacThucEmail: true,
   phienBanXacThuc: true,
+  biKhoa: true,
   phanCong: { select: { maCumSan: true } },
 } as const;
 
@@ -47,7 +48,9 @@ export class AuthSessionService {
     return user;
   }
 
-  async resolveIdentity(identity: SessionData['auth']): Promise<AuthUser | null> {
+  async resolveIdentity(
+    identity: SessionData['auth'],
+  ): Promise<AuthUser | null> {
     if (!identity) return null;
     const account =
       identity.expiresAt > Date.now()
@@ -58,6 +61,7 @@ export class AuthSessionService {
         : null;
     if (
       !account ||
+      account.biKhoa ||
       account.phienBanXacThuc !== identity.version ||
       !account.ngayXacThucEmail
     )
@@ -88,6 +92,19 @@ export class AuthSessionService {
     req: Request,
     account: { maTaiKhoan: number; phienBanXacThuc: number },
   ): Promise<SessionInfo> {
+    const current = await this.prisma.taiKhoan.findFirst({
+      where: {
+        maTaiKhoan: account.maTaiKhoan,
+        phienBanXacThuc: account.phienBanXacThuc,
+        biKhoa: false,
+        ngayXacThucEmail: { not: null },
+      },
+      select: { maTaiKhoan: true },
+    });
+    if (!current)
+      throw new UnauthorizedException(
+        'Tài khoản đã bị khóa hoặc vừa thay đổi. Vui lòng đăng nhập lại.',
+      );
     await this.renew(req);
     req.session.auth = {
       userId: account.maTaiKhoan,

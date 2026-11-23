@@ -150,6 +150,8 @@ test('owner applications atomically create a private venue, promote owner and pu
       const detail = await guest.get(`/venues/${venueId}`);
       assert.equal(detail.status, 200);
       assert.equal(detail.body.images.length, 1);
+      const listed = (await guest.get(`/venues?q=${encodeURIComponent(payload.name)}`)).body.items.find(item => item.id === venueId);
+      assert.equal(listed.coverImageUrl, detail.body.images[0].url);
       assert.equal(detail.body.phone, '0901234567');
       assert.equal(detail.body.kinhDo, null);
       assert.equal(detail.body.viDo, null);
@@ -173,6 +175,32 @@ test('owner applications atomically create a private venue, promote owner and pu
       assert.equal((await owner.get('/owner-applications')).body.items[0].name, payload.name);
       await owner.patch(`/management/venues/${venueId}/publication`, { published: false });
       assert.equal((await guest.get(`/venues/${venueId}`)).status, 404);
+    });
+    await t.test('selected coordinates survive application edit, approval and publishing onto the public map', async () => {
+      const extraImage = await upload(owner);
+      const picked = { ...payload, name: payload.name + ' map pin', imageIds: [extraImage.body.id], longitude: 106.7123456, latitude: 10.8012345 };
+      const application = (await owner.post('/owner-applications', picked, 201)).body;
+      assert.equal(application.longitude, picked.longitude);
+      assert.equal(application.latitude, picked.latitude);
+      await owner.patch(`/owner-applications/${application.id}`, { ...picked, version: 1, address: picked.address + ' amended' });
+      const approved = (await admin.post(`/admin/owner-applications/${application.id}/review`, { version: 2, decision: 'APPROVED' }, 201)).body;
+      const venueId = approved.venueId; venues.push(venueId);
+      const court = (await owner.post(`/management/venues/${venueId}/courts`, { name: 'Sân có ghim' }, 201)).body;
+      await owner.post(`/management/venues/${venueId}/courts/${court.id}/prices`, { weekday: new Date(f.date + 'T00:00:00Z').getUTCDay(), from: '06:00', to: '23:00', hourlyRate: '70000' }, 201);
+      await owner.patch(`/management/venues/${venueId}/publication`, { published: true });
+      const pin = (await guest.get(`/venues/map?q=${encodeURIComponent(picked.name)}`)).body.items.find(item => item.id === venueId);
+      assert.equal(pin.kinhDo, picked.longitude);
+      assert.equal(pin.viDo, picked.latitude);
+      await owner.patch(`/management/venues/${venueId}`, { ...payload, longitude: 181, latitude: 10 }, 400);
+      await owner.patch(`/management/venues/${venueId}`, { ...payload, longitude: 106.7 }, 400);
+      await owner.patch(`/management/venues/${venueId}`, { ...payload, longitude: null, latitude: 10 }, 400);
+      const retained = (await owner.get(`/management/venues/${venueId}`)).body;
+      assert.equal(retained.kinhDo, picked.longitude);
+      const moved = { ...picked, address: 'Địa chỉ mới gắn đúng vị trí mới', longitude: 106.8, latitude: 10.9 };
+      await owner.patch(`/management/venues/${venueId}`, moved);
+      assert.equal((await guest.get(`/venues/${venueId}`)).body.kinhDo, moved.longitude);
+      await owner.patch(`/management/venues/${venueId}`, { ...moved, longitude: null, latitude: null });
+      assert(!(await guest.get(`/venues/map?q=${encodeURIComponent(picked.name)}`)).body.items.some(item => item.id === venueId));
     });
     await t.test('cancel vs approval has one outcome and leaves an approved venue untouched', async () => {
       const extraImage = await upload(owner);
@@ -217,6 +245,16 @@ test('owner applications atomically create a private venue, promote owner and pu
       assert.equal((await admin.get('/admin/owner-applications?status=CANCELLED')).status, 200);
       await owner.post(`/owner-applications/${active.id}/cancel`, { version: 1 });
     });
+    await t.test('only admin deletes an unused venue and keeps its approved application', async () => {
+      const path = `/management/venues/${venueId}`;
+      await owner.delete(path, 403);
+      await guest.delete(path, 401);
+      await admin.delete(path);
+      await admin.delete(path, 404);
+      const application = await f.prisma.hoSoChuSan.findUniqueOrThrow({ where: { maHoSo: id } });
+      assert.equal(application.trangThai, 'APPROVED');
+      assert.equal(application.maCumSan, null);
+    });
   } finally {
     const where = { maNguoiTai: { in: f.ids } };
     const images = await f.prisma.anhCumSan.findMany({ where });
@@ -251,6 +289,7 @@ test('owner report separates payment dates, creation dates and confirmed play ho
     await createOrder('CONFIRMED', '2030-01-01T16:59:00Z', 70000);
     await createOrder('CANCELLED', '2030-01-01T17:00:00Z', 30000);
     await createOrder('EXPIRED', '2030-01-02T01:00:00Z', 10000, true);
+    await customer.delete(`/management/venues/${f.venue.maCumSan}`, 409);
     const first = await owner.get(path + '?from=2030-01-01&to=2030-01-01');
     assert.equal(first.status, 200);
     assert.deepEqual(first.body.summary, { receivedAmount: '0.00', reviewAmount: '0.00', orderCount: 1, bookedMinutes: 0 });

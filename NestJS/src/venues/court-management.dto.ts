@@ -6,6 +6,7 @@ import {
   ArrayUnique,
   IsArray,
   IsBoolean,
+  IsNumber,
   IsInt,
   IsOptional,
   IsString,
@@ -75,6 +76,16 @@ export class VenueProfileDto {
     message: 'Số điện thoại liên hệ không hợp lệ.',
   })
   phone!: string;
+  @IsOptional()
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-180)
+  @Max(180)
+  longitude?: number | null;
+  @IsOptional()
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-90)
+  @Max(90)
+  latitude?: number | null;
 }
 export class OwnerApplicationDto extends VenueProfileDto {
   @IsArray()

@@ -7,14 +7,17 @@ import { CourtsController, VenuesController } from './venues.controller.js';
 import { VenuesService } from './venues.service.js';
 import { RealtimeModule } from '../realtime/realtime.module.js';
 import { OwnerApplicationsService } from './owner-applications.service.js';
+import { RedisModule } from '../redis/redis.module.js';
+import { VenueLocationService } from './venue-location.service.js';
 import {
   OwnerApplicationsController,
   ReviewOwnerApplicationsController,
   VenueProfileController,
+  VenueLocationController,
 } from './venues.controller.js';
 
 @Module({
-  imports: [PrismaModule, AuthModule, RealtimeModule],
+  imports: [PrismaModule, AuthModule, RealtimeModule, RedisModule],
   controllers: [
     VenuesController,
     CourtsController,
@@ -22,8 +25,14 @@ import {
     OwnerApplicationsController,
     ReviewOwnerApplicationsController,
     VenueProfileController,
+    VenueLocationController,
   ],
-  providers: [VenuesService, CourtManagementService, OwnerApplicationsService],
+  providers: [
+    VenuesService,
+    CourtManagementService,
+    OwnerApplicationsService,
+    VenueLocationService,
+  ],
   exports: [VenuesService],
 })
 export class VenuesModule {}

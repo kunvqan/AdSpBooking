@@ -69,6 +69,7 @@ test(
       const url = await f.app.getUrl();
       const { io } = await import('socket.io-client');
       async function cookieFor(actor, user) {
+        await actor.refresh();
         const login = await actor.post('/auth/login', {
           method: 'email',
           identifier: user.email,
@@ -261,6 +262,40 @@ test(
             () => connect(managerCookie),
             /Không thể truy cập cuộc chat/,
           );
+        },
+      );
+
+      await t.test(
+        'keeps history read-only while the approver is blocked and rejects their old session',
+        async () => {
+          const cookie = await cookieFor(manager, managerUser);
+          await f.prisma.taiKhoan.update({
+            where: { maTaiKhoan: managerUser.maTaiKhoan },
+            data: { biKhoa: true, phienBanXacThuc: { increment: 1 } },
+          });
+          try {
+            const history = await customer.get(messages);
+            assert.equal(history.status, 200);
+            assert.equal(history.body.canSend, false);
+            assert.equal(history.body.items.length, 4);
+            await customer.post(
+              messages,
+              { text: 'Không gửi tới người bị khóa' },
+              403,
+            );
+            assert.equal((await manager.get(messages)).status, 401);
+            await assert.rejects(
+              () => connect(cookie),
+              /Không thể truy cập cuộc chat/,
+            );
+          } finally {
+            await f.prisma.taiKhoan.update({
+              where: { maTaiKhoan: managerUser.maTaiKhoan },
+              data: { biKhoa: false, phienBanXacThuc: { increment: 1 } },
+            });
+          }
+          assert.equal((await customer.get(messages)).body.canSend, true);
+          assert.equal((await manager.get(messages)).status, 401);
         },
       );
 

@@ -5,6 +5,13 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // Separate Vite processes must not rewrite each other's dependency cache.
+  cacheDir: fileURLToPath(
+    new URL(`./node_modules/.vite/dev-${process.pid}`, import.meta.url),
+  ),
+  optimizeDeps: {
+    include: ['leaflet', 'maplibre-gl'],
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

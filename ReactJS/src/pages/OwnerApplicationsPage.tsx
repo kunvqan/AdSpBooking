@@ -22,6 +22,8 @@ type Application = {
   applicantEmail: string
   name: string
   address: string
+  longitude: number | null
+  latitude: number | null
   phone: string
   status: 'PENDING' | 'NEEDS_CHANGES' | 'REJECTED' | 'APPROVED' | 'CANCELLED'
   note: string | null
@@ -232,7 +234,7 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
   const load = useCallback(
     async (signal: AbortSignal) => {
       const data = await requestJson<Page>(
-        `${path}?${new URLSearchParams({ page, ...(status ? { status } : {}) })}`,
+        `${path}?${new URLSearchParams({ page, ...(admin ? { status } : {}) })}`,
         signal,
       )
       const applications = [
@@ -250,7 +252,7 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
       }
       return data
     },
-    [path, page, status],
+    [admin, path, page, status],
   )
   const { resource, retry } = useApiResource(
     `applications:${auth.session?.user?.id}:${path}:${page}:${status}`,
@@ -302,9 +304,23 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
         >
           Cập nhật trạng thái hồ sơ
         </button>
+        {!admin && !form && (
+          <button
+            className="button button-primary"
+            type="button"
+            disabled={pending || resource.status !== 'success'}
+            onClick={() => {
+              setEditing(null)
+              setNotice('')
+              setForm(true)
+            }}
+          >
+            Gửi hồ sơ cụm sân mới
+          </button>
+        )}
       </div>
-      {admin ? (
-        <div className="form-field">
+      {admin && (
+        <div className="form-field owner-application-filter">
           <label htmlFor="application-filter">Trạng thái hồ sơ</label>
           <select
             id="application-filter"
@@ -319,21 +335,6 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
             ))}
           </select>
         </div>
-      ) : (
-        !form && (
-          <button
-            className="button button-primary"
-            type="button"
-            disabled={pending || resource.status !== 'success'}
-            onClick={() => {
-              setEditing(null)
-              setNotice('')
-              setForm(true)
-            }}
-          >
-            Gửi hồ sơ cụm sân mới
-          </button>
-        )
       )}
       {!admin && pending && !form && (
         <p className="auth-hint">
@@ -349,6 +350,7 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
               : 'Thông tin cụm sân đăng ký'}
           </h2>
           <VenueProfileForm
+            requirePosition
             key={editing?.id ?? 'new'}
             initial={editing ? profile(editing) : undefined}
             cancel={() => setForm(false)}
@@ -395,6 +397,11 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
                 </p>
               )}
               <p>{item.address}</p>
+              <p className="auth-hint">
+                {item.longitude !== null && item.latitude !== null
+                  ? 'Đã chọn vị trí ghim trên bản đồ.'
+                  : 'Chưa có vị trí ghim trên bản đồ.'}
+              </p>
               <p>Liên hệ: {item.phone}</p>
               <a
                 className="button button-secondary"
@@ -460,7 +467,7 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
                 disabled={resource.data.page <= 1}
                 onClick={() =>
                   setParams({
-                    ...(status ? { status } : {}),
+                    ...(admin ? { status } : {}),
                     page: String(resource.data.page - 1),
                   })
                 }
@@ -475,7 +482,7 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
                 disabled={resource.data.page >= resource.data.totalPages}
                 onClick={() =>
                   setParams({
-                    ...(status ? { status } : {}),
+                    ...(admin ? { status } : {}),
                     page: String(resource.data.page + 1),
                   })
                 }

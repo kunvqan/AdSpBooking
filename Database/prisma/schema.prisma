@@ -80,6 +80,10 @@ model TaiKhoan {
 
   ngayXacThucEmail DateTime? @db.DateTime(0)
   phienBanXacThuc  Int       @default(0)
+  phienBanQuanLy Int @default(1)
+  biKhoa Boolean @default(false)
+  lyDoKhoa String? @db.VarChar(500)
+  ngayKhoa DateTime? @db.DateTime(0)
 
   vaiTro VaiTro @default(CUSTOMER)
 
@@ -94,6 +98,8 @@ model TaiKhoan {
   hoSoChuSan HoSoChuSan[] @relation("NguoiDangKyChuSan")
   hoSoDaDuyet HoSoChuSan[] @relation("NguoiDuyetChuSan")
   anhDaTai AnhCumSan[]
+
+  @@index([vaiTro, biKhoa])
 
   @@map("tai_khoan")
 }
