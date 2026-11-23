@@ -593,21 +593,21 @@
 .venue-overview h1 {
   margin: 0;
   color: #173b29;
-  font-size: clamp(27px, 3vw, 37px);
+  font-size: clamp(30px, 3.4vw, 42px);
   line-height: 1.2;
   letter-spacing: -1.4px;
 }
 .venue-overview .address {
   max-width: 470px;
   margin: 17px 0 21px;
-  font-size: 13px;
+  font-size: 16px;
 }
 .overview-facts {
   display: flex;
   flex-wrap: wrap;
   gap: 24px;
   color: #5f715e;
-  font-size: 12px;
+  font-size: 14px;
 }
 .venue-google-maps {
   margin-bottom: 20px;
@@ -624,7 +624,10 @@
 .venue-gallery { display: flex; flex-wrap: wrap; gap: 14px; margin: 18px 0; }
 .venue-gallery > a, .venue-gallery > figure { display: grid; gap: 8px; width: min(220px, 100%); margin: 0; }
 .venue-gallery img { width: 100%; height: 155px; object-fit: cover; border-radius: 8px; background: #edf2e9; }
-.venue-hero-photo { width: 100%; height: 100%; object-fit: cover; }
+.venue-hero-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #f4f5f6; }
+.venue-photo-controls { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; border-radius: 24px; background: #fff; color: #18262a; box-shadow: 0 1px 8px #0002; }
+.venue-photo-controls span { white-space: nowrap; font-size: 13px; }
+.venue-photo-controls button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: 25px; cursor: pointer; }
 .application-card { margin: 24px 0; padding: clamp(18px, 4vw, 30px); border: 1px solid #dfe7d8; border-radius: 12px; background: white; overflow-wrap: anywhere; }
 .application-card > h2 { margin: 12px 0; }
 .application-review { margin-top: 24px; }
@@ -965,6 +968,18 @@
 .site-footer p {
   margin: 0;
 }
+.footer-support {
+  display: grid;
+  gap: 4px;
+  order: 4;
+  font-size: 13px;
+  font-style: normal;
+  line-height: 1.6;
+}
+.footer-support a {
+  color: inherit;
+  text-decoration: underline;
+}
 
 @media (max-width: 1050px) {
   .venue-grid {
@@ -1139,8 +1154,8 @@
     letter-spacing: -0.9px;
   }
   .venue-overview-art {
-    min-height: 175px;
-    height: 175px;
+    order: -1;
+    height: clamp(210px, 55vw, 310px);
   }
   .venue-overview-art .court-artwork > svg {
     left: 15%;

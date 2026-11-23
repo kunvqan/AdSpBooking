@@ -14,10 +14,7 @@ import { useApiResource } from '../lib/useApiResource'
 import { NotFoundPage } from './NotFoundPage'
 import { venueReturnTo } from '../features/maps/map-state'
 import { googleMapsUrl } from '../features/maps/google-maps'
-import {
-  VenueImages,
-  VenueProfileForm,
-} from '../features/venues/VenueProfileForm'
+import { VenueProfileForm } from '../features/venues/VenueProfileForm'
 
 function todayIn(timeZone: string) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -55,6 +52,9 @@ function VenueContent({
   reload: () => void
 }) {
   const auth = useAuth()
+  const [photoIndex, setPhotoIndex] = useState(0)
+  const index = Math.min(photoIndex, venue.images.length - 1)
+  const photo = venue.images[index]
   const [editing, setEditing] = useState(false),
     [publishing, setPublishing] = useState(false),
     [profileError, setProfileError] = useState('')
@@ -136,24 +136,26 @@ function VenueContent({
           </span>
         </div>
         <div className="venue-overview-art">
-          {venue.images.length ? (
+          {photo ? (
+            <a href={imageUrl(photo.url)} target="_blank" rel="noopener noreferrer">
             <img
               className="venue-hero-photo"
-              src={imageUrl(venue.images[0].url)}
-              alt={venue.name}
+              src={imageUrl(photo.url)}
+              alt={`${venue.name} — ảnh ${index + 1}`}
             />
+            </a>
           ) : (
             <CourtArtwork variant={venue.id} />
           )}
-          <span className="artwork-caption">KHÔNG GIAN CHO NHỮNG TRẬN CẦU</span>
+          {venue.images.length > 1 && (
+            <div className="venue-photo-controls">
+              <button type="button" aria-label="Ảnh trước" onClick={() => setPhotoIndex((index - 1 + venue.images.length) % venue.images.length)}>‹</button>
+              <span aria-live="polite">{index + 1} / {venue.images.length}</span>
+              <button type="button" aria-label="Ảnh tiếp theo" onClick={() => setPhotoIndex((index + 1) % venue.images.length)}>›</button>
+            </div>
+          )}
         </div>
       </section>
-      {venue.images.length > 0 && (
-        <section className="venue-photo-section">
-          <h2>Hình ảnh cụm sân</h2>
-          <VenueImages images={venue.images} name={venue.name} />
-        </section>
-      )}
       {canEditProfile && (
         <section className="application-card">
           <h2>Thông tin và hiển thị cụm sân</h2>

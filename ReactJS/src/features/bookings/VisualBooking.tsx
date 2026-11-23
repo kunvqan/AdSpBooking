@@ -8,7 +8,7 @@ import { ErrorState, LoadingState } from '../../components/RequestState'
 import { getVenueAvailability } from './api'
 import { usePollingResource, useVenueUpdates } from './usePollingResource'
 import { BookingCheckout } from './BookingCheckout'
-import { durationText, money, slotStateNames } from './types'
+import { durationText, money, slotStateNames, weekdayNames, weekOrder } from './types'
 import type { BookingQuote, SelectedSlot } from './types'
 
 type CartSlot = SelectedSlot & {
@@ -60,6 +60,11 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
     [recurringSlot, setRecurringSlot] = useState<CartSlot | null>(null),
     [recurringTo, setRecurringTo] = useState(''),
     [recurringDays, setRecurringDays] = useState('30')
+  const [extraWeekdays, setExtraWeekdays] = useState<number[] | null>(null)
+  const firstWeekday = new Date(date + 'T00:00:00Z').getUTCDay()
+  const weekdays = extraWeekdays === null ? undefined : weekOrder.filter(
+    (day) => day === firstWeekday || extraWeekdays.includes(day),
+  )
   const [quote, setQuote] = useState<BookingQuote | null>(null),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
@@ -76,6 +81,10 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
   const dayCount = Number(recurringDays)
   const validDayCount =
     Number.isInteger(dayCount) && dayCount >= 30 && dayCount <= 90
+  const sessions = validDayCount && weekdays
+    ? Math.floor(dayCount / 7) * weekdays.length +
+      weekdays.filter((day) => (day - firstWeekday + 7) % 7 < dayCount % 7).length
+    : dayCount
   const recurringEndOptions: string[] = []
   if (recurringSlot) {
     const slots =
@@ -139,6 +148,7 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
               from: recurringSlot.from,
               to: recurringTo,
               recurringDays: dayCount,
+              weekdays,
             }
           : {
               slots: sorted.map(({ courtId, date: slotDate, from }) => ({
@@ -277,7 +287,7 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
       </div>
       <p className="visual-instruction">
         {recurring
-          ? 'Chọn ngày bắt đầu và ô giờ trống. Lịch tự lặp cùng sân, cùng khung giờ mỗi ngày, giảm 10% giá mỗi giờ.'
+          ? 'Chọn ô giờ trống cho buổi đầu tiên, sau đó chọn các thứ muốn chơi. Các buổi dùng cùng sân, cùng khung giờ và được giảm 10%.'
           : 'Chọn ô trống để thêm vào giỏ, nhấn lại để bỏ chọn. Mỗi ô 30 phút · Giờ Việt Nam. Chỉ giữ chỗ sau khi bạn xác nhận đơn.'}
       </p>
       {!data && !resource.error && (
@@ -392,7 +402,7 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
         {recurring ? (
           <div className="visual-recurring-fields">
             <label>
-              Số ngày liên tiếp
+              Thời hạn lịch (ngày)
               <input
                 type="number"
                 min={30}
@@ -406,9 +416,43 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
                 }}
               />
             </label>
+            <label>
+              Lặp lại
+              <select
+                value={weekdays ? 'weekly' : 'daily'}
+                disabled={busy}
+                onChange={(event) => {
+                  setExtraWeekdays(event.target.value === 'weekly' ? [] : null)
+                  setError('')
+                }}
+              >
+                <option value="daily">Hằng ngày</option>
+                <option value="weekly">Chọn thứ trong tuần</option>
+              </select>
+            </label>
+            {weekdays && (
+              <fieldset className="recurring-weekdays">
+                <legend>Thứ muốn chơi (gồm thứ của buổi đầu)</legend>
+                {weekOrder.map((day) => (
+                  <label key={day}>
+                    <input
+                      type="checkbox"
+                      checked={weekdays.includes(day)}
+                      disabled={busy || day === firstWeekday}
+                      onChange={(event) => {
+                        const checked = event.target.checked
+                        setExtraWeekdays((old) => checked ? [...(old ?? []), day] : old?.filter((item) => item !== day) ?? [])
+                        setError('')
+                      }}
+                    />
+                    {weekdayNames[day]}
+                  </label>
+                ))}
+              </fieldset>
+            )}
             {recurringSlot && (
               <label>
-                Giờ kết thúc mỗi ngày
+                Giờ kết thúc mỗi buổi
                 <select
                   value={recurringTo}
                   disabled={busy || !recurringEndOptions.length}
@@ -427,7 +471,7 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
               {!validDayCount
                 ? 'Chọn từ 30 đến 90 ngày.'
                 : recurringSlot?.date === date
-                  ? `${recurringSlot.courtName} · ${recurringSlot.from}–${recurringTo} mỗi ngày · ${date.split('-').reverse().join('/')} đến ${addDays(
+                  ? `${recurringSlot.courtName} · ${sessions} buổi · ${recurringSlot.from}–${recurringTo} · ${date.split('-').reverse().join('/')} đến ${addDays(
                       date,
                       dayCount - 1,
                     )

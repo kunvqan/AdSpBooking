@@ -121,6 +121,13 @@ export function PublicLayout() {
         </Link>
         <p>Tìm sân phù hợp. Giữ nhịp đam mê.</p>
         <span>Cầu lông · Việt Nam</span>
+        <address className="footer-support">
+          <strong>Liên hệ hỗ trợ</strong>
+          <span>Quan Nguyen Vu</span>
+          <span>Điện thoại: <a href="tel:+84931607660">0931607660</a></span>
+          <span>Email: <a href="mailto:quannv05aug@gmail.com">quannv05aug@gmail.com</a></span>
+          <span>Địa chỉ: HCM-UTE 01 Võ Văn Ngân, Thủ Đức, TP.HCM</span>
+        </address>
       </footer>
     </div>
   )

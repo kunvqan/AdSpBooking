@@ -8,6 +8,17 @@ export const RECURRING_MIN_DAYS = 30;
 export const RECURRING_MAX_DAYS = 90;
 export const RECURRING_DISCOUNT = 0.1;
 
+export function recurringRule(date: string, days: number, weekdays?: number[]) {
+  const start = calendarDate(date);
+  const end = new Date(start);
+  end.setUTCDate(end.getUTCDate() + days - 1);
+  return {
+    ngayBatDau: start,
+    ngayKetThuc: end,
+    cacThu: weekdays ? [...weekdays].sort((a, b) => a - b) : [0, 1, 2, 3, 4, 5, 6],
+  };
+}
+
 export function clockMinutes(value: string): number {
   if (!/^\d{2}:\d{2}$/.test(value))
     throw new BadRequestException('Giờ phải có dạng HH:mm.');

@@ -296,6 +296,39 @@ test('only the owner can move a confirmed booking to an available schedule of th
     );
 
     await t.test(
+      'a Mon/Wed/Fri series only holds selected sessions and shifts their spacing together',
+      async () => {
+        const offset = (8 - new Date(f.date).getUTCDay()) % 7;
+        const monday = dateAt(offset);
+        const selection = { ...range(courtA, '06:00', '07:00', monday), recurringDays: 30 };
+        for (const weekdays of [[], [1, 1], [1, 7], ['1'], [3, 5]]) {
+          await owner.post('/bookings/quote', { ...selection, weekdays }, 400);
+        }
+        const weekly = (await owner.post('/bookings/quote', { ...selection, weekdays: [1] })).body;
+        assert.equal(weekly.blocks.length, 10);
+        const quote = (await owner.post('/bookings/quote', { ...selection, weekdays: [1, 3, 5] })).body;
+        const dates = [0, 2, 4, 7, 9, 11, 14, 16, 18, 21, 23, 25, 28];
+        assert.deepEqual([...new Set(quote.blocks.map((block) => block.date))], dates.map((n) => dateAt(offset + n)));
+        assert.equal(quote.total, '702000.00');
+        const order = await create(owner, quote.recurring);
+        assert.equal(order.blocks.length, 26);
+        assert.equal(await state(courtA, dateAt(offset + 1), '06:00'), 'AVAILABLE');
+        await owner.post('/bookings/quote', quote.recurring, 409);
+
+        const change = { courtId: courtB, date: dateAt(offset + 1), from: '06:00' };
+        const previewed = await preview(owner, order.id, change);
+        assert.deepEqual(previewed.next.weekdays, [2, 4, 6]);
+        const moved = await confirm(owner, order.id, change, previewed);
+        assert.equal(moved.blocks.length, 26);
+        const series = await f.prisma.lichDatCoDinh.findUniqueOrThrow({ where: { maDon: order.id } });
+        assert.deepEqual(series.cacThu, [2, 4, 6]);
+        assert.equal(series.ngayKetThuc.toISOString().slice(0, 10), dateAt(offset + 30));
+        assert.equal(await state(courtB, dateAt(offset + 29), '06:00'), 'BOOKED');
+        assert.equal(await state(courtB, dateAt(offset + 30), '06:00'), 'AVAILABLE');
+      },
+    );
+
+    await t.test(
       'two concurrent moves cannot claim the same destination',
       async () => {
         const first = await create(owner, range(courtA, '14:00', '14:30'));

@@ -117,8 +117,7 @@ function AccountBookings() {
 export function MyBookingsPage() {
   const auth = useAuth(),
     navigate = useNavigate()
-  const [saved] = useState(savedBookings),
-    [pending, setPending] = useState(pendingBooking),
+  const [pending, setPending] = useState(pendingBooking),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   const actor = auth.session?.user
@@ -193,11 +192,20 @@ export function MyBookingsPage() {
         (auth.session?.user ? (
           <AccountBookings key={auth.session.user.id} />
         ) : (
-          <p className="page-description">
-            <Link to="/login?next=%2Fbookings">Đăng nhập</Link> để xem đơn đã đặt
-            bằng tài khoản.
-          </p>
+          <GuestBookings />
         ))}
+    </section>
+  )
+}
+
+function GuestBookings() {
+  const [saved] = useState(savedBookings)
+  return (
+    <>
+      <p className="page-description">
+        <Link to="/login?next=%2Fbookings">Đăng nhập</Link> để xem đơn đã đặt
+        bằng tài khoản.
+      </p>
       {saved.length > 0 ? (
         <div className="guest-booking-list">
           <h2>Đơn đặt không đăng nhập đã lưu</h2>
@@ -220,17 +228,14 @@ export function MyBookingsPage() {
           ))}
         </div>
       ) : (
-        auth.status === 'ready' &&
-        !auth.session?.user && (
-          <div className="request-state">
-            <h2>Chưa có đơn nào được lưu</h2>
-            <p>Nếu đã đặt sân, hãy mở liên kết tra cứu đơn bạn đã lưu.</p>
-            <Link to="/venues" className="button button-primary">
-              Khám phá sân
-            </Link>
-          </div>
-        )
+        <div className="request-state">
+          <h2>Chưa có đơn nào được lưu</h2>
+          <p>Nếu đã đặt sân, hãy mở liên kết tra cứu đơn bạn đã lưu.</p>
+          <Link to="/venues" className="button button-primary">
+            Khám phá sân
+          </Link>
+        </div>
       )}
-    </section>
+    </>
   )
 }

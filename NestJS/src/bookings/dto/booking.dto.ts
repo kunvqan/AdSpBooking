@@ -12,6 +12,7 @@ import {
   IsArray,
   ArrayMinSize,
   ArrayMaxSize,
+  ArrayUnique,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
@@ -37,6 +38,16 @@ export class QuoteBookingDto {
     message: 'Mỗi lịch cố định được đặt tối đa 90 ngày.',
   })
   recurringDays?: number;
+
+  @ValidateIf((dto: QuoteBookingDto) => dto.weekdays !== undefined)
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(7)
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  @Max(6, { each: true })
+  weekdays?: number[];
 
   @IsOptional()
   @IsArray()

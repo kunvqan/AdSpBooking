@@ -14,6 +14,8 @@ import type { BookingSlotDto, QuoteBookingDto } from '../dto/booking.dto.js';
 export function normalizeSelection(dto: QuoteBookingDto): BookingSlotDto[] {
   let slots: BookingSlotDto[];
   const recurringDays = dto.recurringDays ?? 0;
+  if (dto.weekdays !== undefined && !recurringDays)
+    throw new BadRequestException('Chỉ lịch cố định mới được chọn thứ trong tuần.');
   if (
     dto.recurringDays !== undefined &&
     (!Number.isInteger(recurringDays) ||
@@ -43,8 +45,11 @@ export function normalizeSelection(dto: QuoteBookingDto): BookingSlotDto[] {
     if (end <= start || start < 360 || end > 1380)
       throw new BadRequestException('Chọn giờ trong khoảng 06:00–23:00.');
     const date = calendarDate(dto.date);
+    if (dto.weekdays && !dto.weekdays.includes(date.getUTCDay()))
+      throw new BadRequestException('Ngày bắt đầu phải thuộc một trong các thứ đã chọn.');
     slots = [];
-    for (let day = 0; day < (recurringDays || 1); day++) {
+    for (let day = 0; day < (recurringDays || 1); day++, date.setUTCDate(date.getUTCDate() + 1)) {
+      if (dto.weekdays && !dto.weekdays.includes(date.getUTCDay())) continue;
       const slotDate = date.toISOString().slice(0, 10);
       for (let value = start; value < end; value += COURT_HOURS.blockMinutes)
         slots.push({
@@ -52,7 +57,6 @@ export function normalizeSelection(dto: QuoteBookingDto): BookingSlotDto[] {
           date: slotDate,
           from: clockText(value),
         });
-      date.setUTCDate(date.getUTCDate() + 1);
     }
   }
   if (!slots.length || (!recurringDays && slots.length > 200))

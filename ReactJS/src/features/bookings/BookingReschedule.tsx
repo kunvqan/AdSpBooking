@@ -142,7 +142,7 @@ export function BookingReschedule({
       <h2>Đổi lịch / Đổi sân</h2>
       <p>
         {recurring
-          ? 'Chọn sân và giờ mới cho cả chuỗi. Số ngày và thời lượng mỗi buổi được giữ.'
+          ? 'Chọn sân, ngày và giờ cho buổi đầu tiên. Các buổi sau dịch theo cùng số ngày, giữ khoảng cách giữa các buổi và thời lượng chơi.'
           : 'Chọn phần lịch muốn chuyển. Chỗ mới có cùng thời lượng.'}
       </p>
       {resource.status === 'loading' && (

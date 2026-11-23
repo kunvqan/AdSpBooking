@@ -742,6 +742,17 @@
   display: grid;
   gap: 4px;
 }
+.recurring-weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.recurring-weekdays legend { margin-bottom: 6px; }
+.recurring-weekdays label { display: flex; align-items: center; gap: 5px; }
 .visual-recurring-fields input, .visual-recurring-fields select {
   border: 1px solid #d1ddcb;
   border-radius: 6px;

@@ -9,7 +9,7 @@ import {
   prepareBooking,
   saveBooking,
 } from './storage'
-import { durationText, money } from './types'
+import { durationText, money, repeatText } from './types'
 import type { Booking, BookingQuote } from './types'
 
 export function BookingCheckout({
@@ -93,7 +93,7 @@ export function BookingCheckout({
             <p>
               {quote.courtCount} sân ·{' '}
               {quote.recurring
-                ? `${quote.recurring.recurringDays} ngày`
+                ? `${repeatText(quote.recurring.weekdays)} · ${new Set(quote.slots.map((slot) => slot.date)).size} buổi trong ${quote.recurring.recurringDays} ngày`
                 : `${quote.slots.length} ô`}{' '}
               · {durationText(quote.totalMinutes)}
             </p>

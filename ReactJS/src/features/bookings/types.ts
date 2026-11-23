@@ -4,6 +4,7 @@ export type BookingStatus =
   'PENDING_PAYMENT' | 'CONFIRMED' | 'EXPIRED' | 'RELEASED' | 'CANCELLED'
 export type CancellationStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 export type RescheduleSlot = {
+  weekdays?: number[]
   courtId: number
   courtName: string
   startsAt: string
@@ -19,7 +20,7 @@ export type RescheduleRecord = {
 export function rescheduleSlotText(slot: RescheduleSlot) {
   const first = bookingDate(slot.startsAt)
   const last = bookingDate(slot.endsAt)
-  const dates = first === last ? first : `${first} đến ${last}, mỗi ngày`
+  const dates = first === last ? first : `${first} đến ${last}, ${repeatText(slot.weekdays)}`
   return `${slot.courtName} · ${dates} · ${bookingTime(slot.startsAt)}–${bookingTime(slot.endsAt)}`
 }
 export const cancellationStatusNames: Record<CancellationStatus, string> = {
@@ -70,6 +71,13 @@ export type Selection = { slots: SelectedSlot[] }
 export type RecurringSelection = SelectedSlot & {
   to: string
   recurringDays: number
+  weekdays?: number[]
+}
+export const weekdayNames = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7']
+export const weekOrder = [1, 2, 3, 4, 5, 6, 0]
+export function repeatText(weekdays?: number[]) {
+  if (!weekdays || weekdays.length === 7) return 'Hằng ngày'
+  return weekOrder.filter((day) => weekdays.includes(day)).map((day) => weekdayNames[day]).join(', ')
 }
 export type BookingQuote = Selection & {
   venueId: number

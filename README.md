@@ -60,7 +60,7 @@ Sau đó mở hai terminal chạy frontend/backend như phần trên.
 | `/venues/map?q=...&bbox=...&selected=...` | Bản đồ, ghim và thông tin cụm sân | `GET /api/venues/map?q=...&bbox=...` |
 | `/venues/:id` | Cụm sân và sân con | `GET /api/venues/:id` |
 | Trong trang chi tiết | Chọn sân/ngày, xem giá | `GET /api/courts/:id/prices?date=YYYY-MM-DD` |
-| `/venues/:id/booking?date=YYYY-MM-DD` | Đặt vãng lai nhiều ô 30 phút hoặc đặt cố định một sân từ 30 đến 90 ngày liên tiếp | `GET /api/venues/:id/availability?date=YYYY-MM-DD` |
+| `/venues/:id/booking?date=YYYY-MM-DD` | Đặt vãng lai nhiều ô 30 phút hoặc đặt cố định theo các thứ đã chọn trong 30–90 ngày | `GET /api/venues/:id/availability?date=YYYY-MM-DD` |
 | `/bookings` | Lịch sử đơn của tài khoản; liên kết Guest lưu trong phiên trình duyệt | `GET /api/me/bookings?page=1` cho tài khoản |
 | `/bookings/:id` | Chi tiết, đếm ngược và bỏ giữ chỗ | `GET /api/bookings/:id`, `POST /api/bookings/:id/release` |
 
@@ -99,7 +99,7 @@ API `GET /api/venues/map` không phân trang theo danh sách sáu mục. `bbox=w
 Từ chi tiết cụm sân, chọn **Đặt lịch trực quan**. Lịch hiển thị các sân theo hàng và giờ theo cột.
 
 - **Đặt vãng lai.** Nhấn ô trống để thêm vào giỏ và nhấn lại để bỏ ô đó. Có thể chọn tối đa 200 ô ở nhiều sân trong cùng cụm, nhiều ngày hoặc nhiều khoảng giờ rời nhau. Chuyển ngày vẫn giữ các ô đã chọn.
-- **Đặt lịch cố định.** Chọn một sân, ngày bắt đầu và khung giờ một lần. Mặc định đặt 30 ngày liên tiếp tính cả ngày bắt đầu, có thể tăng đến 90 ngày. Cùng sân và khung giờ được lặp mỗi ngày. Backend giảm 10% theo giá thực tế của từng khung giờ. Nếu có xung đột, giao diện báo ngày bị trùng để khách chọn lại. Một giao dịch VNPay thành công xác nhận toàn bộ lịch trong đơn.
+- **Đặt lịch cố định.** Chọn sân, ngày và khung giờ của buổi đầu. Trong mục **Lặp lại**, chọn **Hằng ngày** hoặc **Chọn thứ trong tuần** (ví dụ thứ Hai, Tư và Sáu). Thời hạn mặc định là 30 ngày tính cả ngày đầu, tối đa 90 ngày. Hệ thống chỉ giữ chỗ và tính tiền cho các buổi khớp lịch, giảm 10% theo giá của từng khung giờ. Nếu có xung đột, giao diện báo ngày bị trùng để khách chọn lại. Một giao dịch VNPay thành công xác nhận toàn bộ lịch trong đơn.
 
 Mỗi ô dài 30 phút trong giờ hoạt động 06:00–23:00 theo giờ Việt Nam. Chọn **Tiếp theo** để kiểm tra lịch và xem giá. Form giữ chỗ yêu cầu tên và số điện thoại. Khách đăng nhập được điền sẵn tên và số điện thoại nếu hồ sơ đã có. Guest có thể giữ chỗ mà không cần cung cấp email.
 
@@ -113,7 +113,7 @@ API mới dùng cùng session/CSRF của chức năng xác thực:
 
 - `GET /api/courts/:id/availability?date=YYYY-MM-DD`: lịch một sân.
 - `GET /api/venues/:id/availability?date=YYYY-MM-DD`: lịch toàn cụm; không trả thông tin người đặt.
-- `POST /api/bookings/quote` nhận `{slots: [{courtId, date, from}, ...]}` cho đơn vãng lai hoặc `{courtId, date, from, to, recurringDays}` cho đơn cố định. Ví dụ, `recurringDays: 30` áp dụng từ `date` đến hết 29 ngày tiếp theo. Phản hồi gồm từng ô, tổng tiền và `quoteHash`, cùng tổng trước giảm đối với đơn cố định.
+- `POST /api/bookings/quote` nhận `{slots: [{courtId, date, from}, ...]}` cho đơn vãng lai hoặc `{courtId, date, from, to, recurringDays, weekdays?}` cho đơn cố định. Ví dụ, `recurringDays: 30` áp dụng từ `date` đến hết 29 ngày tiếp theo. `weekdays: [1, 3, 5]` chọn thứ Hai, Tư, Sáu (Chủ nhật là 0) và phải bao gồm thứ của ngày đầu. Bỏ qua `weekdays` để đặt hằng ngày. Phản hồi gồm từng ô, tổng tiền và `quoteHash`, cùng tổng trước giảm đối với đơn cố định.
 - `POST /api/bookings` nhận cùng dữ liệu chọn lịch, kèm `contactName`, `contactPhone`, `quoteHash` và `requestKey` (UUID). `contactEmail` là tùy chọn. Nếu bỏ trống, backend dùng email tài khoản đang đăng nhập hoặc lưu `NULL` cho Guest. Gửi lại cùng khóa và nội dung sẽ trả đơn cũ. Đổi nội dung với khóa cũ sẽ bị từ chối.
 - `GET /api/bookings/:id`: chủ tài khoản hoặc Guest có header `X-Booking-Token`.
 - `POST /api/bookings/:id/release`: `{}` cho tài khoản, `{accessToken}` cho Guest.

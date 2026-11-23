@@ -30,6 +30,7 @@ import {
   clockText,
   localInstant,
   overlaps,
+  recurringRule,
   selectionTimes,
 } from '../scheduling/booking-time.js';
 import type { CreateBookingDto, QuoteBookingDto } from '../dto/booking.dto.js';
@@ -569,6 +570,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
           from: result.blocks[0].from,
           to: result.blocks.at(-1)!.to,
           recurringDays: dto.recurringDays,
+          ...(dto.weekdays && { weekdays: dto.weekdays }),
         }
       : undefined;
     await this.checkAvailable(this.prisma, result.blocks, now, recurring);
@@ -662,11 +664,9 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
                 ? {
                     lichDatCoDinh: {
                       create: {
-                        ngayBatDau: calendarDate(first.date),
-                        ngayKetThuc: calendarDate(last.date),
+                        ...recurringRule(first.date, dto.recurringDays!, dto.weekdays),
                         gioBatDau: new Date(`1970-01-01T${recurring.from}:00Z`),
                         gioKetThuc: new Date(`1970-01-01T${recurring.to}:00Z`),
-                        cacThu: [0, 1, 2, 3, 4, 5, 6],
                       },
                     },
                   }
@@ -925,8 +925,20 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
             86400000 +
           1
         : undefined;
-    const duration =
-      (source.length / (recurringDays ?? 1)) * COURT_HOURS.blockMinutes;
+    let previousWeekdays: number[] | undefined;
+    let weekdays: number[] | undefined;
+    if (recurring && series) {
+      const original = series.cacThu;
+      if (!Array.isArray(original) || !original.every((day): day is number =>
+        typeof day === 'number' && Number.isInteger(day) && day >= 0 && day <= 6))
+        throw new ConflictException('Các thứ trong lịch hiện tại không hợp lệ.');
+      previousWeekdays = original;
+      const shift = calendarDate(dto.date).getUTCDay() - series.ngayBatDau.getUTCDay();
+      weekdays = original.map((day) => (day + shift + 7) % 7);
+    }
+    const duration = recurring && series
+      ? (series.gioKetThuc.getTime() - series.gioBatDau.getTime()) / 60000
+      : source.length * COURT_HOURS.blockMinutes;
     if (!Number.isInteger(duration) || duration % COURT_HOURS.blockMinutes)
       throw new ConflictException('Lịch hiện tại có thời lượng không hợp lệ.');
     const to = clockText(clockMinutes(dto.from) + duration);
@@ -938,6 +950,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
         from: dto.from,
         to,
         recurringDays,
+        weekdays,
       },
       now,
     );
@@ -945,6 +958,8 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException(
         'Chỉ có thể chuyển sang sân trong cùng cụm.',
       );
+    if (source.length !== target.blocks.length)
+      throw new ConflictException('Số ô của lịch mới phải bằng lịch đã đặt.');
     if (
       target.blocks.every(
         (block, index) =>
@@ -981,17 +996,20 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
       courtName: first.san.tenSan,
       startsAt: first.batDau.toISOString(),
       endsAt: last.ketThuc.toISOString(),
+      ...(previousWeekdays && { weekdays: previousWeekdays }),
     };
     const next = {
       courtId: dto.courtId,
       courtName: target.court.tenSan,
       startsAt: target.blocks[0].startsAt.toISOString(),
       endsAt: target.blocks.at(-1)!.endsAt.toISOString(),
+      ...(weekdays && { weekdays }),
     };
     return {
       sourceIds,
       target,
       recurringDays,
+      weekdays,
       to,
       previous,
       next,
@@ -1075,10 +1093,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
             ? {
                 lichDatCoDinh: {
                   update: {
-                    ngayBatDau: calendarDate(dto.date),
-                    ngayKetThuc: calendarDate(
-                      change.target.blocks.at(-1)!.date,
-                    ),
+                    ...recurringRule(dto.date, change.recurringDays, change.weekdays),
                     gioBatDau: new Date(`1970-01-01T${dto.from}:00Z`),
                     gioKetThuc: new Date(`1970-01-01T${change.to}:00Z`),
                   },
