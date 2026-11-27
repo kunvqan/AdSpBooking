@@ -6,7 +6,6 @@ import { getBooking } from '../features/bookings/api'
 import { BookingReschedule } from '../features/bookings/BookingReschedule'
 import { RescheduleHistory } from '../features/bookings/RescheduleHistory'
 import { CancellationSummary } from '../features/bookings/CancellationSummary'
-import { CancellationChat } from '../features/bookings/CancellationChat'
 import { BookingPaymentPanel } from '../features/payments/BookingPaymentPanel'
 import { usePollingResource } from '../features/bookings/usePollingResource'
 import {
@@ -227,9 +226,6 @@ export function BookingDetailPage({
                   Toàn bộ lịch trong đơn đã được hủy. Khoản đã thanh toán không
                   được hoàn.
                 </p>
-              )}
-              {data.cancellation.status === 'APPROVED' && user.role !== 'ADMIN' && (
-                <CancellationChat key={`${id}:${user.id}`} bookingId={id} userId={user.id} />
               )}
             </section>
           )}

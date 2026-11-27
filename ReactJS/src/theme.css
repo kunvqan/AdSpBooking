@@ -49,7 +49,7 @@
   .management-card p, .admin-users-table small, .auth-intro,
   .auth-hint, .auth-divider, .managed-booking-table small,
   .managed-booking-card dt, .receipt-fields dt,
-  .receipt-heading p, .booking-list-card p, .booking-chat-message small,
+  .receipt-heading p, .booking-list-card p,
   .venue-map-heading p:not(.eyebrow), .venue-map-count,
   .venue-map-notice, .venue-map-address, .venue-map-footer,
   .venue-map-popup p:not(.venue-map-popup-meta)) {
@@ -63,7 +63,7 @@
   .managed-booking-filters, .court-management-form,
   .booking-receipt, .booking-list-card, .booking-panel,
   .receipt-heading, .payment-panel, .payment-history > div,
-  .booking-cancellation, .booking-chat,
+  .booking-cancellation,
   .venue-map-layout, .venue-map-sidebar, .venue-map-result,
   .venue-map-search, .venue-map-result-links, .venue-view-switch,
   .venue-map-popup-actions a, .access-dialog, .access-dialog fieldset) {
@@ -189,18 +189,6 @@
 
 .site-theme .payment-panel {
   background: #fff;
-}
-
-.site-theme .booking-chat {
-  background: #f9fafb;
-}
-
-.site-theme .booking-chat-message {
-  background: #eaecf0;
-}
-
-.site-theme .booking-chat-message.is-own {
-  background: var(--brand-soft);
 }
 
 .site-theme.auth-page {

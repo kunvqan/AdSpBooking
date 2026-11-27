@@ -1,6 +1,6 @@
 # AdSpBooking
 
-Website đặt sân cầu lông. Khách có thể tra cứu cụm sân, xem bản đồ và bảng giá, đặt sân vãng lai hoặc cố định, giữ chỗ 10 phút và thanh toán qua VNPay Sandbox. Nhân viên và chủ sân được phân công có thể quản lý đơn theo cụm và xử lý yêu cầu hủy. Sau khi yêu cầu hủy được duyệt, người duyệt và khách có tài khoản có thể chat trong đơn.
+Website đặt sân cầu lông. Khách có thể tra cứu cụm sân, xem bản đồ và bảng giá, đặt sân vãng lai hoặc cố định, giữ chỗ 10 phút và thanh toán qua VNPay Sandbox. Guest và Customer có thể chat với cụm sân ngay trước khi tạo đơn. Nhân viên và chủ sân được phân công tiếp nhận cuộc chat, quản lý đơn theo cụm và xử lý yêu cầu hủy. Chat riêng sau khi duyệt hủy đã được gỡ; việc gửi, duyệt và từ chối yêu cầu hủy vẫn hoạt động.
 
 ## Công nghệ và cấu trúc
 
@@ -221,6 +221,17 @@ VNPAY_IPN_URL=https://YOUR_DOMAIN/api/payments/vnpay/ipn
 Cần cung cấp/cập nhật IPN URL với VNPay theo [hướng dẫn tích hợp](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html) và email thông tin Merchant. Trang SIT là `https://sandbox.vnpayment.vn/vnpaygw-sit-testing/user/login`, dùng tài khoản Merchant của bạn. Chỉ điền `VNPAY_IPN_URL` trong `.env` không tự đăng ký URL với VNPay. Khi tên miền ngrok thay đổi, cập nhật cả callback trong `.env` và cấu hình IPN của VNPay. Điền đủ thông tin, đổi `VNPAY_ENABLED=true` rồi khởi động lại backend khi thử tích hợp. Ngrok có thể hiển thị trang **Visit Site** khi trình duyệt quay về lần đầu.
 
 Tham khảo [cài ngrok trên Windows](https://ngrok.com/download/windows?tab=install). Không cần cài thêm thư viện npm cho VNPay; phần tích hợp dùng `node:crypto` và `fetch` của Node.js 22.
+
+## Chat với cụm sân trước khi đặt
+
+- Trang chi tiết cụm sân có nút **Chat với cụm sân** cho Guest và Customer. Không cần tạo đơn hoặc gửi yêu cầu hủy. Guest nhập tên; Customer dùng họ tên trong tài khoản.
+- Customer mở lại hội thoại tại `/messages` hoặc trang cụm sân; mỗi tài khoản có một hội thoại cho mỗi cụm sân. Guest được cấp mã truy cập riêng, chỉ lưu mã băm trong MySQL; trình duyệt giữ mã trong `sessionStorage`, tối đa 20 hội thoại. Guest mở lại tại `/messages` trong cùng phiên/tab. Nếu đóng phiên hoặc xóa dữ liệu trình duyệt thì không có cách khôi phục bằng tên/số điện thoại; đăng nhập không tự gắn chat Guest vào tài khoản.
+- STAFF/OWNER vào **Quản lý sân → Hộp thư cụm sân** (`/management/venues/:id/messages`). Mọi người được phân công thấy hội thoại chờ. Chỉ một người **Tiếp nhận trò chuyện** thành công; sau đó khách và đúng người phụ trách được đọc/gửi. Người khác không còn được xem nội dung. Nếu người phụ trách bị gỡ quyền/phân công, hội thoại trở lại hàng chờ cho người còn quyền tiếp nhận.
+- Tin nhắn dùng lại bảng `tin_nhan`, hội thoại trong `hoi_thoai`. Chỉ thêm model `HoiThoai` so với bản chưa có chat cụm sân. Socket.IO namespace `/support` dùng chung transport `/api/booking-chat/socket.io`; sự kiện `support:updated` yêu cầu tải bù tin qua API có kiểm tra quyền. Tải lại trang hoặc kết nối lại không mất tin đã lưu; có phân trang lịch sử và chống lưu lặp khi gửi lại cùng yêu cầu. Đường dẫn transport được giữ để lịch sân realtime tiếp tục hoạt động.
+- Có giới hạn 20 lượt bắt đầu chat/10 phút/IP, 30 lượt tiếp nhận/phút/tài khoản và 30 tin/phút/tài khoản hoặc mã chat Guest. API vẫn yêu cầu CSRF cho thao tác ghi. Mã Guest không đưa vào URL hay thông báo realtime. Cơ chế realtime hiện chạy trên một backend; nhiều backend cần adapter dùng chung.
+- Khi cập nhật từ bản cũ, dừng backend đang chạy, sao lưu database rồi chạy `npm run db:migrate` và `npm run db:generate` với MySQL/Redis đã bật, sau đó khởi động lại backend. Migration `20261127100000_reuse_chat_messages` chuyển tin nhắn cụm sân sang `tin_nhan` trước khi bỏ bảng trùng `tin_nhan_ho_tro`. Hội thoại và mã truy cập Guest được giữ nguyên; mã tin nhắn chuyển sang có thể thay đổi nên cần tải lại trang chat. Lịch sử chat hủy đơn cũ vẫn được giữ trong `tin_nhan` với `maHoiThoai = NULL`, không công khai qua API chat cụm sân và không tự gộp vào hội thoại mới.
+
+Kiểm thử: `npm run test:chat` kiểm tra chat cụm sân và xác nhận API chat hủy đơn đã được gỡ. `npm run test:api` cũng bao gồm bộ test này. Các test dùng dữ liệu tạm riêng, không gửi email hoặc thanh toán VNPay thật.
 
 ## Đăng ký, đăng nhập và phân quyền
 

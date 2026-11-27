@@ -75,6 +75,9 @@ export function ManagementPage() {
                     Xem cụm sân
                   </Link>
                   {(user?.role === 'STAFF' || user?.role === 'OWNER') && (
+                    <Link className="button button-secondary" to={`/management/venues/${venue.id}/messages`}>Hộp thư cụm sân</Link>
+                  )}
+                  {(user?.role === 'STAFF' || user?.role === 'OWNER') && (
                     <Link
                       className="button button-primary"
                       to={managementBookingsPath(venue.id)}

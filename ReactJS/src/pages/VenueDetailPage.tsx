@@ -14,6 +14,7 @@ import { useApiResource } from '../lib/useApiResource'
 import { NotFoundPage } from './NotFoundPage'
 import { venueReturnTo } from '../features/maps/map-state'
 import { googleMapsUrl } from '../features/maps/google-maps'
+import { VenueChat } from '../features/chat/VenueChat'
 import {
   VenueImages,
   VenueProfileForm,
@@ -343,6 +344,9 @@ function VenueContent({
             )}
           </section>
         </div>
+      )}
+      {canBook && (!auth.session?.user || auth.session.user.role === 'CUSTOMER') && (
+        <VenueChat key={`${venue.id}:${auth.session?.user?.id ?? 'guest'}`} venueId={venue.id} venueName={venue.name} />
       )}
       {canBook && (
         <div className="venue-booking-entry">

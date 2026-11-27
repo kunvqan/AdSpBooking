@@ -3,7 +3,6 @@ import { Link, useLocation } from 'react-router'
 import { ErrorState, LoadingState } from '../components/RequestState'
 import { useAuth } from '../features/auth/auth.context'
 import { CancellationSummary } from '../features/bookings/CancellationSummary'
-import { CancellationChat } from '../features/bookings/CancellationChat'
 import { RescheduleHistory } from '../features/bookings/RescheduleHistory'
 import {
   getManagedBooking,
@@ -146,9 +145,6 @@ export function ManagedBookingDetailPage({
           {order.cancellation && (
             <section className="management-card booking-cancellation">
               <CancellationSummary request={order.cancellation} />
-              {order.canOpenCancellationChat && userId !== undefined && (
-                <CancellationChat key={`${order.id}:${userId}`} bookingId={order.id} userId={userId} />
-              )}
               {order.cancellation.status === 'PENDING' && (
                 <>
                   <p>
