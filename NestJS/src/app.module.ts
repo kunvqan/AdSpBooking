@@ -16,6 +16,7 @@ import { UsersModule } from './users/users.module.js';
 import { BookingsModule } from './bookings/bookings.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { MediaModule } from './media/media.module.js';
+import { ChatModule } from './chat/chat.module.js';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { MediaModule } from './media/media.module.js';
     BookingsModule,
     PaymentsModule,
     MediaModule,
+    ChatModule,
   ],
   controllers: [AppController, HealthController],
   providers: [AppService],

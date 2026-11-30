@@ -15,6 +15,7 @@ import { NotFoundPage } from './NotFoundPage'
 import { venueReturnTo } from '../features/maps/map-state'
 import { googleMapsUrl } from '../features/maps/google-maps'
 import { VenueProfileForm } from '../features/venues/VenueProfileForm'
+import { VenueChat } from '../features/chat/VenueChat'
 
 function todayIn(timeZone: string) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -347,6 +348,9 @@ function VenueContent({
             )}
           </section>
         </div>
+      )}
+      {canBook && (!auth.session?.user || auth.session.user.role === 'CUSTOMER') && (
+        <VenueChat key={`${venue.id}:${auth.session?.user?.id ?? 'guest'}`} venueId={venue.id} venueName={venue.name} />
       )}
       {canBook && (
         <div className="venue-booking-entry">

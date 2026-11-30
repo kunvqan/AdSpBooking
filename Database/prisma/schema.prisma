@@ -98,6 +98,8 @@ model TaiKhoan {
   hoSoChuSan HoSoChuSan[] @relation("NguoiDangKyChuSan")
   hoSoDaDuyet HoSoChuSan[] @relation("NguoiDuyetChuSan")
   anhDaTai AnhCumSan[]
+  hoiThoaiKhach HoiThoai[] @relation("KhachHoTro")
+  hoiThoaiPhuTrach HoiThoai[] @relation("NguoiHoTro")
 
   @@index([vaiTro, biKhoa])
 
@@ -118,6 +120,7 @@ model CumSan {
 
   phanCong    TaiKhoanCumSan[]
   danhSachSan San[]
+  hoiThoai HoiThoai[]
 
   @@map("cum_san")
 }
@@ -378,19 +381,54 @@ model ThanhToan {
 }
 
 model TinNhan {
-  maTinNhan   Int      @id @default(autoincrement())
-  maDon       Int
-  maNguoiGui  Int
-  maNguoiNhan Int
-  noiDung     String   @db.Text
-  thoiGianGui DateTime @default(now()) @db.DateTime(0)
+  maTinNhan   Int           @id @default(autoincrement())
+  // Legacy cancellation messages retain their order/recipient; venue chat uses maHoiThoai.
+  maDon       Int?
+  maNguoiGui  Int?
+  maNguoiNhan Int?
+  maHoiThoai  Int?
+  phiaGui     PhiaGuiHoTro?
+  tenNguoiGui String?       @db.VarChar(100)
+  khoaYeuCau  String?       @db.Char(36)
+  noiDung     String        @db.Text
+  thoiGianGui DateTime      @default(now()) @db.DateTime(3)
 
-  donDat    DonDat   @relation(fields: [maDon], references: [maDon], onDelete: Restrict, onUpdate: Cascade)
-  nguoiGui  TaiKhoan @relation("NguoiGui", fields: [maNguoiGui], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Cascade)
-  nguoiNhan TaiKhoan @relation("NguoiNhan", fields: [maNguoiNhan], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Cascade)
+  donDat    DonDat?   @relation(fields: [maDon], references: [maDon], onDelete: Restrict, onUpdate: Cascade)
+  nguoiGui  TaiKhoan? @relation("NguoiGui", fields: [maNguoiGui], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Cascade)
+  nguoiNhan TaiKhoan? @relation("NguoiNhan", fields: [maNguoiNhan], references: [maTaiKhoan], onDelete: Restrict, onUpdate: Cascade)
+  hoiThoai  HoiThoai? @relation(fields: [maHoiThoai], references: [maHoiThoai], onDelete: Restrict, onUpdate: Cascade)
 
+  @@unique([maHoiThoai, khoaYeuCau])
+  @@index([maHoiThoai, maTinNhan])
   @@index([maDon, thoiGianGui])
   @@index([maNguoiGui])
   @@index([maNguoiNhan])
   @@map("tin_nhan")
+}
+
+model HoiThoai {
+  maHoiThoai Int @id @default(autoincrement())
+  maCumSan Int
+  maKhachHang Int?
+  maNguoiPhuTrach Int?
+  tenKhach String @db.VarChar(100)
+  maTruyCapHash String? @unique @db.Char(64)
+  ngayTao DateTime @default(now()) @db.DateTime(3)
+  ngayCapNhat DateTime @default(now()) @updatedAt @db.DateTime(3)
+
+  cumSan CumSan @relation(fields: [maCumSan], references: [maCumSan], onDelete: Restrict)
+  khachHang TaiKhoan? @relation("KhachHoTro", fields: [maKhachHang], references: [maTaiKhoan], onDelete: Restrict)
+  nguoiPhuTrach TaiKhoan? @relation("NguoiHoTro", fields: [maNguoiPhuTrach], references: [maTaiKhoan], onDelete: Restrict)
+  tinNhan TinNhan[]
+
+  @@unique([maCumSan, maKhachHang])
+  @@index([maCumSan, ngayCapNhat])
+  @@index([maKhachHang, ngayCapNhat])
+  @@index([maNguoiPhuTrach])
+  @@map("hoi_thoai")
+}
+
+enum PhiaGuiHoTro {
+  CUSTOMER
+  MANAGER
 }

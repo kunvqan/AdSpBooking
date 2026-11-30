@@ -1,0 +1,42 @@
+.venue-chat-entry {
+  margin: 28px 0;
+  padding: 28px;
+  border: 1px solid #e4e7ec;
+  border-radius: 12px;
+  background: #fff;
+}
+.venue-chat-entry-heading, .venue-chat-thread-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.venue-chat-entry-heading h2, .venue-chat-thread-heading h2 { margin: 0 0 10px; font-size: 22px; }
+.venue-chat-entry-heading p, .venue-chat-thread-heading p { color: #667085; margin: 0; line-height: 1.7; }
+.venue-chat-thread-heading small { display: block; margin-top: 7px; color: #075f47; }
+.venue-chat-start { display: grid; gap: 16px; max-width: 500px; margin-top: 24px; }
+.venue-chat-start .page-description { margin: 0; }
+.venue-chat-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); border: 1px solid #e4e7ec; border-radius: 12px; background: white; overflow: hidden; }
+.venue-chat-sidebar { padding: 20px; border-right: 1px solid #e4e7ec; }
+.venue-chat-list-item { display: grid; gap: 8px; padding: 17px 14px; margin-top: 12px; width: 100%; border: 1px solid #e4e7ec; border-radius: 8px; background: white; text-align: left; color: #101828; overflow-wrap: anywhere; }
+.venue-chat-list-item span { color: #667085; font-size: 12px; line-height: 1.6; }
+.venue-chat-list-item.is-selected { background: #edf7f2; border-color: #075f47; }
+.venue-chat-sidebar .dialog-actions { align-items: center; flex-wrap: wrap; margin-top: 18px; }
+.venue-chat-thread, .venue-chat-empty { padding: 24px; min-width: 0; }
+.venue-chat-entry .venue-chat-thread { padding: 24px 0 0; }
+.venue-chat-empty { display: grid; align-content: center; justify-items: center; min-height: 400px; text-align: center; color: #667085; }
+.venue-chat-log { height: 350px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 18px 8px; margin: 16px 0; border-block: 1px solid #e4e7ec; }
+.venue-chat-message { align-self: flex-start; max-width: 85%; padding: 13px 16px; border-radius: 12px 12px 12px 2px; background: #f2f4f7; color: #101828; overflow-wrap: anywhere; }
+.venue-chat-message.is-own { align-self: flex-end; background: #edf7f2; border-radius: 12px 12px 2px 12px; }
+.venue-chat-message p { margin: 0 0 9px; white-space: pre-wrap; line-height: 1.7; }
+.venue-chat-message small { color: #667085; font-size: 11px; }
+.venue-chat-form { display: grid; gap: 10px; }
+.venue-chat-form label { font-weight: 600; font-size: 13px; }
+.venue-chat-form textarea { width: 100%; padding: 12px; border: 1px solid #d0d5dd; border-radius: 8px; font: inherit; resize: vertical; color: #344054; }
+.venue-chat-form textarea:focus-visible { outline: 3px solid #167659; outline-offset: 3px; }
+.venue-chat-form .button { justify-self: end; }
+@media (max-width: 800px) {
+  .venue-chat-layout { grid-template-columns: 1fr; }
+  .venue-chat-sidebar { border-right: 0; border-bottom: 1px solid #e4e7ec; }
+  .venue-chat-entry-heading, .venue-chat-thread-heading { flex-wrap: wrap; }
+}

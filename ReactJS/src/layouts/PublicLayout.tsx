@@ -60,6 +60,7 @@ export function PublicLayout() {
             <NavLink to="/bookings" className="nav-link">
               Đơn đặt
             </NavLink>
+            {(!user || user.role === 'CUSTOMER') && <NavLink to="/messages" className="nav-link">Tin nhắn</NavLink>}
           </nav>
           <div className="header-auth">
             {auth.status === 'loading' ? (

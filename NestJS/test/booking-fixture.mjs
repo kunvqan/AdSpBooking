@@ -113,6 +113,9 @@ export async function bookingFixture({ origins = [], paymentConfig } = {}) {
   fixture.cleanup = async () => {
     try {
       if (venue) {
+        await prisma.tinNhan.deleteMany({ where: { hoiThoai: { maCumSan: venue.maCumSan } } });
+        await prisma.hoiThoai.deleteMany({ where: { maCumSan: venue.maCumSan } });
+        await prisma.taiKhoanCumSan.deleteMany({ where: { maCumSan: venue.maCumSan } });
         const courts = await prisma.san.findMany({
           where: { maCumSan: venue.maCumSan },
           select: { maSan: true },

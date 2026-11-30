@@ -265,11 +265,6 @@ export class ManagedBookingsService {
       ...summarize(order, now),
       cancellation: cancellationView(order.yeuCauHuy[0]),
       rescheduleHistory: rescheduleHistoryView(order.lichSuDoiDatSan),
-      canOpenCancellationChat:
-        order.yeuCauHuy[0]?.trangThai === 'APPROVED' &&
-        order.yeuCauHuy[0].maNguoiXuLy === userId &&
-        order.maTaiKhoan !== null &&
-        order.maTaiKhoan !== userId,
       canApproveCancellation:
         order.yeuCauHuy[0]?.trangThai === 'PENDING' &&
         canCancelOrder(order.trangThai, order.chiTietDatSan, now),

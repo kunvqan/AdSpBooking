@@ -21,6 +21,7 @@ import { ManagedBookingsPage } from './pages/ManagedBookingsPage'
 import { ManagedBookingDetailPage } from './pages/ManagedBookingDetailPage'
 import { VenueReportPage } from './pages/VenueReportPage'
 import { OwnerApplicationsPage } from './pages/OwnerApplicationsPage'
+import { MessagesPage } from './pages/MessagesPage'
 import { lazy, Suspense } from 'react'
 import {
   ErrorState,
@@ -32,6 +33,7 @@ import './auth.css'
 import './booking.css'
 import './managed-bookings.css'
 import './theme.css'
+import './features/chat/chat.css'
 
 const VenuesMapPage = lazy(() => import('./pages/VenuesMapPage'))
 
@@ -106,6 +108,7 @@ export default function App() {
           <Route path="venues/:id" element={<VenueDetailRoute />} />
           <Route path="venues/:id/booking" element={<VenueBookingRoute />} />
           <Route path="bookings" element={<MyBookingsPage />} />
+          <Route path="messages" element={<MessagesPage />} />
           <Route path="bookings/:id" element={<BookingDetailRoute />} />
           <Route path="payments/result" element={<PaymentResultPage />} />
           <Route path="forbidden" element={<ForbiddenPage />} />
@@ -134,6 +137,7 @@ export default function App() {
             />
           </Route>
           <Route element={<ProtectedRoute roles={['STAFF', 'OWNER']} />}>
+            <Route path="management/venues/:id/messages" element={<MessagesPage managed />} />
             <Route
               path="management/venues/:venueId/bookings"
               element={<ManagedBookingsRoute />}

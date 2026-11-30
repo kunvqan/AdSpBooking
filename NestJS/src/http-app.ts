@@ -4,7 +4,7 @@ import session from 'express-session';
 import { authConfig } from './config/auth.config.js';
 import { RedisService } from './redis/redis.service.js';
 import { csrfMiddleware } from './auth/middleware/csrf.middleware.js';
-import { BookingChatGateway } from './bookings/gateways/booking-chat.gateway.js';
+import { ChatGateway } from './chat/chat.gateway.js';
 
 // Keep the HTTP/session/validation pipeline identical in production and integration tests.
 export function configureHttpApp(app: INestApplication): void {
@@ -32,7 +32,7 @@ export function configureHttpApp(app: INestApplication): void {
     },
   });
   app.use(sessionMiddleware);
-  app.get(BookingChatGateway).configureSession(sessionMiddleware, origins);
+  app.get(ChatGateway).configureSession(sessionMiddleware, origins);
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
