@@ -1,0 +1,47 @@
+name: AdSpBooking CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.x'
+          cache: npm
+
+      - name: Cài dependencies
+        run: npm ci
+
+      - name: Tạo cấu hình riêng cho CI
+        run: |
+          cp .env.example .env
+          sed -i "s/^OTP_SECRET=.*/OTP_SECRET=$(openssl rand -hex 32)/" .env
+          sed -i "s/^SESSION_SECRET=.*/SESSION_SECRET=$(openssl rand -hex 32)/" .env
+
+      - name: Khởi động MySQL và Redis
+        run: docker compose up -d --wait --wait-timeout 180
+
+      - name: Chuẩn bị Prisma và database kiểm thử
+        run: |
+          npm run db:generate
+          npm run db:migrate
+
+      - name: Build frontend
+        run: npm run build:web
+
+      - name: Build backend và chạy kiểm thử tích hợp
+        run: npm run test:api
