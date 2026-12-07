@@ -181,7 +181,7 @@ export function VisualBooking({ venue }: { venue: VenueDetail }) {
           ‹
         </Link>
         <div>
-          <h1>ĐẶT LỊCH THEO SÂN – TRỰC QUAN</h1>
+          <h1>ĐẶT LỊCH THEO SÂN</h1>
           <p>{venue.name}</p>
         </div>
         <button

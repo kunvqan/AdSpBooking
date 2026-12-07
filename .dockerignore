@@ -1,0 +1,12 @@
+.git
+.vscode
+.aws
+AdSp_Backend
+AdSp_Frontend
+**/node_modules
+**/dist
+**/.vite
+**/uploads
+**/*.tsbuildinfo
+.env
+.env.*

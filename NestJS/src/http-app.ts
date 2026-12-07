@@ -9,6 +9,18 @@ import { ChatGateway } from './chat/chat.gateway.js';
 // Keep the HTTP/session/validation pipeline identical in production and integration tests.
 export function configureHttpApp(app: INestApplication): void {
   const config = app.get(ConfigService);
+  // Production runs behind a trusted HTTPS reverse proxy (Caddy/Nginx).
+  // This lets Express honor X-Forwarded-Proto so secure session cookies work.
+  if (process.env.NODE_ENV === 'production') {
+    const hops = Number(process.env.TRUST_PROXY_HOPS ?? '1');
+    if (!Number.isSafeInteger(hops) || hops < 1 || hops > 5) {
+      throw new Error('TRUST_PROXY_HOPS phải là số nguyên từ 1 đến 5.');
+    }
+    const expressApp = app.getHttpAdapter().getInstance() as {
+      set?: (setting: string, value: unknown) => void;
+    };
+    expressApp.set?.('trust proxy', hops);
+  }
   const origins = config
     .getOrThrow<string>('FRONTEND_ORIGINS')
     .split(',')
