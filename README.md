@@ -178,16 +178,6 @@ Backend đối chiếu các lần thanh toán đang chờ/hết hạn trong 24 g
 
 `npm run test:payments` build backend rồi chạy kiểm tra tích hợp với MySQL/Redis thật và khóa merchant giả, không gửi giao dịch tới VNPay hay email thật. Bao gồm Guest/tài khoản, CSRF/phân quyền, nhiều sân, số tiền từ server, yêu cầu đồng thời, IPN lặp/sai chữ ký/sai số tiền, Return không xác nhận đơn, khôi phục Guest, thử lại sau thất bại/hủy, hết hạn, thành công về muộn, chống ghi nhận trùng mã cổng và QueryDr. Cần thử thêm thẻ test tại [trang demo chính thức](https://sandbox.vnpayment.vn/apis/vnpay-demo/) để xác nhận việc gửi IPN của merchant đã cấu hình.
 
-Kết quả kiểm tra trên môi trường phát triển ngày 05/11/2026: VNPay Sandbox đã gửi IPN hợp lệ qua ngrok; đơn Guest và đơn của tài khoản đều chuyển `CONFIRMED`, giao dịch `SUCCEEDED / APPLIED`, backend phản hồi `RspCode=00`. Phát lại dữ liệu đã được cổng ký sau khi đơn hết hạn cũng đã được kiểm tra: giao dịch ghi nhận thành công/cần kiểm tra, đơn không được phục hồi. API QueryDr thực tế vẫn trả `99 / Unexpected error` tại thời điểm kiểm tra; chưa xác định được nguyên nhân phía cổng hoặc yêu cầu kết nối cụ thể của merchant. Luồng QueryDr đã được kiểm tra tự động với phản hồi mô phỏng có chữ ký, nhưng chưa xác minh thành công với endpoint sandbox thật. Cần đối chiếu điểm này với VNPay trước khi dựa vào QueryDr làm phương án thay thế IPN. Backend giữ nguyên trạng thái đã biết khi QueryDr lỗi, không kết luận thất bại và không xác nhận đơn từ Return URL.
-
-### Việc cần kiểm tra lại trước khi hoàn thiện dự án
-
-- [ ] **VNPay QueryDr vẫn trả mã `99` trên Sandbox.** Ngày 13/11/2026, truy vấn ba đơn đã thanh toán đều nhận HTTP `200` với mã `99` và phản hồi không có chữ ký. Ngày giao dịch khớp yêu cầu thanh toán gốc. Thử IP công khai và mã giao dịch VNPay cũng cho cùng kết quả. Cần đối chiếu log phía VNPay để xác định nguyên nhân.
-- Dùng lệnh chỉ đọc `node test/querydr.sandbox.mjs --booking=ID_DON_SANDBOX` trong thư mục `NestJS` sau khi build. Thay `ID_DON_SANDBOX` bằng mã đơn có giao dịch Sandbox thành công. Công cụ in mã yêu cầu, thời điểm và mã phản hồi để đối chiếu log, không in khóa hoặc chữ ký và không cập nhật database.
-- [ ] Kiểm tra tình huống khách đã thanh toán nhưng IPN không đến/chậm: QueryDr cần trả kết quả có chữ ký hợp lệ, đúng số tiền và đúng giao dịch trước khi xác nhận đơn. Nếu vẫn trả `99`, chuẩn bị thông tin yêu cầu đã loại bỏ khóa bí mật để nhờ VNPay đối chiếu log. Không coi kiểm thử mô phỏng là xác nhận QueryDr thật đã hoạt động.
-
-Trong thời gian chờ kiểm tra lại, tiếp tục dùng IPN đã xác thực cho luồng xác nhận chính; giữ nguyên hạn giữ chỗ khi tiếp tục bằng URL cũ. Lỗi QueryDr không tạo giao dịch mới, không tự xác nhận đơn và không kết luận khách chưa thanh toán.
-
 ### Ngrok cho callback trên máy cá nhân
 
 Cài ngrok trên Windows nếu chưa có:
