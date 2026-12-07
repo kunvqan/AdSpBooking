@@ -57,6 +57,8 @@ services:
     environment:
       MYSQL_HOST: mysql
       MYSQL_PORT: "3306"
+    volumes:
+      - ${UPLOADS_DIR:?Set UPLOADS_DIR}:/app/NestJS/uploads
     depends_on:
       mysql:
         condition: service_healthy
