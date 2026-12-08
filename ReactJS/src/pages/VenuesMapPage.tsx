@@ -84,6 +84,10 @@ export default function VenuesMapPage() {
     document.title = 'Bản đồ cụm sân | AdSpBooking'
   }, [])
   function search(value: string) {
+    if (value === query && !bounds) {
+      retry()
+      return
+    }
     const next = new URLSearchParams()
     if (value) next.set('q', value)
     setParams(next)

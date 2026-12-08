@@ -155,8 +155,24 @@ export function ChatThread({
       syncRef.current()
       onUpdated?.()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Chưa thể tiếp nhận.')
-      syncRef.current()
+      if (cause instanceof ApiError && cause.status === 409) {
+        setError('Cuộc trò chuyện đã được nhân viên khác tiếp nhận.')
+        setPage((current) =>
+          current
+            ? {
+                ...current,
+                conversation: {
+                  ...current.conversation,
+                  canClaim: false,
+                  canSend: false,
+                },
+              }
+            : current,
+        )
+      } else {
+        setError(cause instanceof Error ? cause.message : 'Chưa thể tiếp nhận.')
+        syncRef.current()
+      }
       onUpdated?.()
     } finally {
       setBusy(false)
