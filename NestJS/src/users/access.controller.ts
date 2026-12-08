@@ -184,7 +184,37 @@ export class VenueReportsController {
       }),
       this.prisma.donDat.findMany({
         where: { ...scope, ngayTao: { gte: start, lt: end } },
-        select: { ngayTao: true, trangThai: true, hanGiuCho: true },
+        orderBy: { ngayTao: 'desc' },
+        select: {
+          maDon: true,
+          loaiDon: true,
+          tenLienHe: true,
+          soDienThoaiLienHe: true,
+          emailLienHe: true,
+          tongTien: true,
+          ngayTao: true,
+          trangThai: true,
+          hanGiuCho: true,
+          chiTietDatSan: {
+            orderBy: { batDau: 'asc' },
+            select: {
+              batDau: true,
+              ketThuc: true,
+              trangThai: true,
+              san: { select: { tenSan: true } },
+            },
+          },
+          thanhToan: {
+            where: { trangThai: 'SUCCEEDED' },
+            orderBy: { thoiDiem: 'desc' },
+            take: 1,
+            select: {
+              soTien: true,
+              thoiDiem: true,
+              trangThaiXuLy: true,
+            },
+          },
+        },
       }),
       this.prisma.chiTietDatSan.findMany({
         where: {
@@ -265,6 +295,44 @@ export class VenueReportsController {
         receivedAmount: row.receivedAmount.toFixed(2),
         reviewAmount: row.reviewAmount.toFixed(2),
       })),
+      orders: orders.map((order) => {
+        const status =
+          order.trangThai === 'PENDING_PAYMENT' && order.hanGiuCho <= now
+            ? 'EXPIRED'
+            : order.trangThai;
+        const paid = order.thanhToan[0] ?? null;
+        const activeSlots = order.chiTietDatSan.filter(
+          (slot) => slot.trangThai === 'ACTIVE',
+        );
+        const displaySlots = activeSlots.length
+          ? activeSlots
+          : order.chiTietDatSan;
+        const courts = [...new Set(displaySlots.map((slot) => slot.san.tenSan))];
+        const firstSlot = displaySlots[0] ?? null;
+        const totalMinutes = displaySlots.reduce(
+          (sum, slot) =>
+            sum + (slot.ketThuc.getTime() - slot.batDau.getTime()) / 60000,
+          0,
+        );
+        return {
+          id: order.maDon,
+          type: order.loaiDon,
+          status,
+          customerName: order.tenLienHe,
+          customerPhone: order.soDienThoaiLienHe,
+          customerEmail: order.emailLienHe,
+          totalAmount: order.tongTien.toFixed(2),
+          paidAmount: paid ? paid.soTien.toFixed(2) : null,
+          paidAt: paid?.thoiDiem?.toISOString() ?? null,
+          paymentNeedsReview: paid?.trangThaiXuLy === 'NEEDS_REVIEW',
+          createdAt: order.ngayTao.toISOString(),
+          courts,
+          slotCount: displaySlots.length,
+          totalMinutes,
+          firstSlotStart: firstSlot?.batDau.toISOString() ?? null,
+          firstSlotEnd: firstSlot?.ketThuc.toISOString() ?? null,
+        };
+      }),
     };
   }
 }

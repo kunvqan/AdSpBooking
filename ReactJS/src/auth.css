@@ -108,25 +108,28 @@
   font-size: 14px;
 }
 .field-action {
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
   width: 42px;
-  height: 44px;
-  padding: 9px;
-  margin-right: 4px;
+  height: 42px;
+  padding: 0;
+  margin-right: 6px;
   border: 0;
   border-radius: 5px;
   background: transparent;
   color: #007641;
+  line-height: 1;
 }
 .field-action > svg {
-  width: 24px;
-  height: 24px;
+  display: block;
+  width: 22px;
+  height: 22px;
 }
-.clear-field {
-  font-size: 28px;
-  font-weight: 650;
+.clear-field > svg {
+  width: 18px;
+  height: 18px;
 }
 .field-action:hover {
   background: #f0f7ef;

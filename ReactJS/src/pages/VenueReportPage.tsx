@@ -1,10 +1,21 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { requestJson } from '../lib/api'
 import { useApiResource } from '../lib/useApiResource'
 import { ErrorState, LoadingState } from '../components/RequestState'
-import { money, bookingStatusNames } from '../features/bookings/types'
+import { useAuth } from '../features/auth/auth.context'
+import {
+  money,
+  bookingStatusNames,
+  type BookingStatus,
+} from '../features/bookings/types'
+
+type OrderKind = 'CASUAL' | 'RECURRING'
+const orderKindNames: Record<OrderKind, string> = {
+  CASUAL: 'Vãng lai',
+  RECURRING: 'Cố định',
+}
 
 type Totals = {
   receivedAmount: string
@@ -12,26 +23,94 @@ type Totals = {
   orderCount: number
   bookedMinutes: number
 }
+
+type ReportOrder = {
+  id: number
+  type: OrderKind
+  status: BookingStatus
+  customerName: string
+  customerPhone: string
+  customerEmail: string | null
+  totalAmount: string
+  paidAmount: string | null
+  paidAt: string | null
+  paymentNeedsReview: boolean
+  createdAt: string
+  courts: string[]
+  slotCount: number
+  totalMinutes: number
+  firstSlotStart: string | null
+  firstSlotEnd: string | null
+}
+
 type Report = {
   venue: { id: number; name: string }
   summary: Totals
   statuses: Record<string, number>
   daily: (Totals & { date: string })[]
+  orders: ReportOrder[]
+}
+
+const vnDateTime = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+const vnDate = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+})
+
+const vnTime = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+function formatDay(date: Date) {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date)
+}
+
+function shiftDays(isoDate: string, days: number) {
+  const date = new Date(`${isoDate}T00:00:00+07:00`)
+  date.setTime(date.getTime() + days * 86400000)
+  return formatDay(date)
+}
+
+function previousMonthRange(today: string) {
+  const [year, month] = today.split('-').map(Number)
+  const firstPrev = new Date(Date.UTC(year, month - 2, 1))
+  const lastPrev = new Date(Date.UTC(year, month - 1, 0))
+  return {
+    from: firstPrev.toISOString().slice(0, 10),
+    to: lastPrev.toISOString().slice(0, 10),
+  }
 }
 
 export function VenueReportPage() {
+  const auth = useAuth()
+  const user = auth.session?.user
   const { id = '' } = useParams()
   const [params, setParams] = useSearchParams()
-  const [today] = useState(() =>
-    new Intl.DateTimeFormat('sv-SE', {
-      timeZone: 'Asia/Ho_Chi_Minh',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date()),
-  )
+  const [today] = useState(() => formatDay(new Date()))
+  const [statusFilter, setStatusFilter] = useState<string>('ALL')
+  const [search, setSearch] = useState('')
+  const [onlyActiveDays, setOnlyActiveDays] = useState(true)
+
   const from = params.get('from') ?? today.slice(0, 7) + '-01',
     to = params.get('to') ?? today
+
   const load = useCallback(
     (signal: AbortSignal) =>
       requestJson<Report>(
@@ -41,17 +120,91 @@ export function VenueReportPage() {
     [id, from, to],
   )
   const { resource, retry } = useApiResource(`report:${id}:${from}:${to}`, load)
+
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     setParams({ from: String(data.get('from')), to: String(data.get('to')) })
   }
+
+  function applyRange(nextFrom: string, nextTo: string) {
+    setParams({ from: nextFrom, to: nextTo })
+  }
+
+  const orderCount =
+    resource.status === 'success' ? (resource.data.orders ?? []).length : 0
+  const filteredOrders = useMemo(() => {
+    if (resource.status !== 'success') return []
+    const list = resource.data.orders ?? []
+    const q = search.trim().toLowerCase()
+    return list.filter((order) => {
+      if (statusFilter !== 'ALL' && order.status !== statusFilter) return false
+      if (!q) return true
+      return (
+        String(order.id).includes(q) ||
+        order.customerName.toLowerCase().includes(q) ||
+        order.customerPhone.toLowerCase().includes(q) ||
+        (order.customerEmail ?? '').toLowerCase().includes(q) ||
+        order.courts.some((court) => court.toLowerCase().includes(q))
+      )
+    })
+  }, [resource, statusFilter, search])
+
+  const dailyRows = useMemo(() => {
+    if (resource.status !== 'success') return []
+    const rows = resource.data.daily
+    if (!onlyActiveDays) return rows
+    const active = rows.filter(
+      (row) =>
+        Number(row.receivedAmount) > 0 ||
+        Number(row.reviewAmount) > 0 ||
+        row.orderCount > 0 ||
+        row.bookedMinutes > 0,
+    )
+    return active.length ? active : rows
+  }, [resource, onlyActiveDays])
+
+  const prevMonth = previousMonthRange(today)
+  const canOpenOrderDetail = user?.role === 'OWNER' || user?.role === 'STAFF'
+
   return (
     <section className="container account-page">
       <Link className="back-link" to="/management">
         ← Quản lý cụm sân
       </Link>
       <h1>Báo cáo cụm sân</h1>
+
+      <div className="report-presets" aria-label="Chọn nhanh khoảng thời gian">
+        <button
+          type="button"
+          className={`report-preset ${from === today && to === today ? 'is-active' : ''}`}
+          onClick={() => applyRange(today, today)}
+        >
+          Hôm nay
+        </button>
+        <button
+          type="button"
+          className={`report-preset ${from === shiftDays(today, -6) && to === today ? 'is-active' : ''}`}
+          onClick={() => applyRange(shiftDays(today, -6), today)}
+        >
+          7 ngày qua
+        </button>
+        <button
+          type="button"
+          className={`report-preset ${from === today.slice(0, 7) + '-01' && to === today ? 'is-active' : ''}`}
+          onClick={() => applyRange(today.slice(0, 7) + '-01', today)}
+        >
+          Tháng này
+        </button>
+        <button
+          type="button"
+          className={`report-preset ${from === prevMonth.from && to === prevMonth.to ? 'is-active' : ''}`}
+          onClick={() => applyRange(prevMonth.from, prevMonth.to)}
+        >
+          Tháng trước
+        </button>
+      </div>
+
       <form
         key={`${from}:${to}`}
         className="managed-booking-filters"
@@ -82,7 +235,7 @@ export function VenueReportPage() {
       <p className="page-description">
         Giờ Việt Nam. Tiền theo ngày thanh toán thành công (kể cả đơn sau đó bị
         hủy, chưa trừ hoàn tiền); số đơn theo ngày tạo; số giờ theo lịch chơi
-        của các đơn đang xác nhận. Chưa tính tỷ lệ lấp đầy.
+        của các đơn đang xác nhận.
       </p>
       {resource.status === 'loading' && (
         <LoadingState message="Đang tải báo cáo…" />
@@ -92,65 +245,208 @@ export function VenueReportPage() {
       )}
       {resource.status === 'success' && (
         <>
-          <h2>{resource.data.venue.name}</h2>
+          <div className="report-venue-header">
+            <h2>{resource.data.venue.name}</h2>
+            <Link
+              className="button button-secondary"
+              to={`/management/venues/${resource.data.venue.id}`}
+            >
+              Xem cụm sân
+            </Link>
+          </div>
+
           <div className="management-grid">
-            <article className="management-card">
+            <article className="management-card report-stat-card">
               <h3>Tiền thanh toán thành công</h3>
-              <strong>{money(resource.data.summary.receivedAmount)}</strong>
+              <strong className="report-stat-value">
+                {money(resource.data.summary.receivedAmount)}
+              </strong>
               <p>
                 Trong đó cần đối chiếu:{' '}
                 {money(resource.data.summary.reviewAmount)}
               </p>
             </article>
-            <article className="management-card">
+            <article className="management-card report-stat-card">
               <h3>Số đơn được tạo</h3>
-              <strong>{resource.data.summary.orderCount}</strong>
+              <strong className="report-stat-value">
+                {resource.data.summary.orderCount}
+              </strong>
+              <p>
+                Đã xác nhận: {resource.data.statuses.CONFIRMED ?? 0} đơn
+              </p>
             </article>
-            <article className="management-card">
+            <article className="management-card report-stat-card">
               <h3>Giờ đặt đã xác nhận</h3>
-              <strong>
+              <strong className="report-stat-value">
                 {(resource.data.summary.bookedMinutes / 60).toLocaleString(
                   'vi-VN',
                 )}{' '}
                 giờ
               </strong>
+              <p>Tính trên các lịch chơi đang hoạt động</p>
             </article>
           </div>
-          <h2>Trạng thái các đơn được tạo</h2>
-          <div className="managed-booking-actions">
-            {Object.entries(resource.data.statuses).map(([status, count]) => (
-              <span key={status}>
-                {bookingStatusNames[
-                  status as keyof typeof bookingStatusNames
-                ] ?? status}
-                : <strong>{count}</strong>
-              </span>
-            ))}
+
+          <div className="managed-booking-section">
+            <div className="report-section-head">
+              <h2>Lịch sử chi tiết đơn đặt ({filteredOrders.length})</h2>
+              <input
+                type="search"
+                className="report-search-input"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Tìm mã đơn, tên khách, SĐT, tên sân…"
+                aria-label="Tìm đơn đặt trong báo cáo"
+              />
+            </div>
+
+            <div className="report-status-chips" role="group" aria-label="Lọc theo trạng thái đơn">
+              <button
+                type="button"
+                className={`report-chip ${statusFilter === 'ALL' ? 'is-active' : ''}`}
+                onClick={() => setStatusFilter('ALL')}
+              >
+                Tất cả <strong>{orderCount}</strong>
+              </button>
+              {Object.entries(resource.data.statuses).map(([status, count]) => (
+                <button
+                  key={status}
+                  type="button"
+                  className={`report-chip ${statusFilter === status ? 'is-active' : ''}`}
+                  onClick={() => setStatusFilter(status)}
+                >
+                  {bookingStatusNames[status as BookingStatus] ?? status}{' '}
+                  <strong>{count}</strong>
+                </button>
+              ))}
+            </div>
+
+            {filteredOrders.length ? (
+              <div className="report-table-wrap">
+                <table className="managed-booking-table">
+                  <thead>
+                    <tr>
+                      <th>Mã đơn</th>
+                      <th>Ngày tạo</th>
+                      <th>Khách hàng</th>
+                      <th>Sân &amp; lịch chơi</th>
+                      <th>Tổng tiền</th>
+                      <th>Thanh toán</th>
+                      <th>Trạng thái</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredOrders.map((order) => (
+                      <tr key={order.id}>
+                        <td>
+                          {canOpenOrderDetail ? (
+                            <Link
+                              to={`/management/venues/${resource.data.venue.id}/bookings/${order.id}`}
+                            >
+                              #{order.id}
+                            </Link>
+                          ) : (
+                            <strong>#{order.id}</strong>
+                          )}
+                          <small>{orderKindNames[order.type] ?? order.type}</small>
+                        </td>
+                        <td>{vnDateTime.format(new Date(order.createdAt))}</td>
+                        <td>
+                          <strong>{order.customerName}</strong>
+                          <small>{order.customerPhone}</small>
+                        </td>
+                        <td>
+                          <strong>{order.courts.join(', ') || '—'}</strong>
+                          {order.firstSlotStart && order.firstSlotEnd && (
+                            <small>
+                              {vnDate.format(new Date(order.firstSlotStart))} ·{' '}
+                              {vnTime.format(new Date(order.firstSlotStart))}–
+                              {vnTime.format(new Date(order.firstSlotEnd))}
+                              {order.slotCount > 1
+                                ? ` (+${order.slotCount - 1} buổi)`
+                                : ''}
+                            </small>
+                          )}
+                        </td>
+                        <td className="managed-booking-money">
+                          <strong>{money(order.totalAmount)}</strong>
+                          <small>
+                            {(order.totalMinutes / 60).toLocaleString('vi-VN')} giờ
+                          </small>
+                        </td>
+                        <td className="managed-booking-money">
+                          {order.paidAmount ? (
+                            <>
+                              <span>{money(order.paidAmount)}</span>
+                              {order.paymentNeedsReview ? (
+                                <small className="managed-payment-review">
+                                  Cần đối chiếu
+                                </small>
+                              ) : (
+                                <small>Đã thanh toán</small>
+                              )}
+                            </>
+                          ) : (
+                            <small>Chưa thanh toán</small>
+                          )}
+                        </td>
+                        <td>
+                          <span className={`status-pill status-${order.status.toLowerCase()}`}>
+                            {bookingStatusNames[order.status] ?? order.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="request-state">
+                <p>Không có đơn đặt nào khớp bộ lọc trong khoảng ngày này.</p>
+              </div>
+            )}
           </div>
-          <h2>Chi tiết theo ngày</h2>
-          <div className="report-table-wrap">
-            <table className="report-table">
-              <thead>
-                <tr>
-                  <th>Ngày</th>
-                  <th>Tiền thanh toán</th>
-                  <th>Cần đối chiếu</th>
-                  <th>Số đơn tạo</th>
-                  <th>Giờ đã đặt</th>
-                </tr>
-              </thead>
-              <tbody>
-                {resource.data.daily.map((row) => (
-                  <tr key={row.date}>
-                    <td>{row.date.split('-').reverse().join('/')}</td>
-                    <td>{money(row.receivedAmount)}</td>
-                    <td>{money(row.reviewAmount)}</td>
-                    <td>{row.orderCount}</td>
-                    <td>{(row.bookedMinutes / 60).toLocaleString('vi-VN')}</td>
+
+          <div className="managed-booking-section">
+            <div className="report-section-head">
+              <h2>Chi tiết theo ngày</h2>
+              <label className="report-toggle-check">
+                <input
+                  type="checkbox"
+                  checked={onlyActiveDays}
+                  onChange={(event) => setOnlyActiveDays(event.target.checked)}
+                />
+                Chỉ hiện ngày có phát sinh
+              </label>
+            </div>
+            <div className="report-table-wrap">
+              <table className="report-table">
+                <thead>
+                  <tr>
+                    <th>Ngày</th>
+                    <th>Tiền thanh toán</th>
+                    <th>Cần đối chiếu</th>
+                    <th>Số đơn tạo</th>
+                    <th>Giờ đã đặt</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {dailyRows.map((row) => (
+                    <tr key={row.date}>
+                      <td>{row.date.split('-').reverse().join('/')}</td>
+                      <td className="managed-booking-money">
+                        {money(row.receivedAmount)}
+                      </td>
+                      <td className="managed-booking-money">
+                        {money(row.reviewAmount)}
+                      </td>
+                      <td>{row.orderCount}</td>
+                      <td>{(row.bookedMinutes / 60).toLocaleString('vi-VN')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </>
       )}

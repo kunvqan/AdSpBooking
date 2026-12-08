@@ -20,7 +20,7 @@ export function LoginPage() {
   const location = useLocation()
   const [params] = useSearchParams()
   const next = safeNext(params.get('next'))
-  const [method, setMethod] = useState<'phone' | 'email'>('phone')
+  const [method, setMethod] = useState<'email' | 'phone'>('email')
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -63,7 +63,7 @@ export function LoginPage() {
       }
     >
       <div className="auth-tabs" role="tablist" aria-label="Cách đăng nhập">
-        {(['phone', 'email'] as const).map((item) => (
+        {(['email', 'phone'] as const).map((item) => (
           <button
             key={item}
             id={`tab-${item}`}

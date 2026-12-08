@@ -78,6 +78,8 @@ export class AccessService {
   ) {}
 
   async managedVenues(actor: AuthUser) {
+    const includeManagers =
+      actor.role === VaiTro.ADMIN || actor.role === VaiTro.OWNER;
     const venues = await this.prisma.cumSan.findMany({
       where:
         actor.role === VaiTro.ADMIN
@@ -90,19 +92,54 @@ export class AccessService {
         diaChi: true,
         congKhai: true,
         danhSachSan: { select: { trangThai: true } },
+        phanCong: {
+          select: {
+            taiKhoan: {
+              select: {
+                maTaiKhoan: true,
+                hoTen: true,
+                email: true,
+                soDienThoai: true,
+                vaiTro: true,
+                biKhoa: true,
+              },
+            },
+          },
+        },
       },
     });
     return {
-      items: venues.map((venue) => ({
-        id: venue.maCumSan,
-        name: venue.tenCumSan,
-        address: venue.diaChi,
-        published: venue.congKhai,
-        courtCount: venue.danhSachSan.length,
-        activeCourtCount: venue.danhSachSan.filter(
-          (court) => court.trangThai === 'ACTIVE',
-        ).length,
-      })),
+      items: venues.map((venue) => {
+        const managers = includeManagers
+          ? venue.phanCong
+              .map((row) => ({
+                id: row.taiKhoan.maTaiKhoan,
+                name: row.taiKhoan.hoTen,
+                email: row.taiKhoan.email,
+                phone: row.taiKhoan.soDienThoai,
+                role: row.taiKhoan.vaiTro,
+                blocked: row.taiKhoan.biKhoa,
+              }))
+              .sort((a, b) =>
+                a.role === b.role
+                  ? a.name.localeCompare(b.name, 'vi')
+                  : a.role === VaiTro.OWNER
+                    ? -1
+                    : 1,
+              )
+          : undefined;
+        return {
+          id: venue.maCumSan,
+          name: venue.tenCumSan,
+          address: venue.diaChi,
+          published: venue.congKhai,
+          courtCount: venue.danhSachSan.length,
+          activeCourtCount: venue.danhSachSan.filter(
+            (court) => court.trangThai === 'ACTIVE',
+          ).length,
+          ...(managers ? { managers } : {}),
+        };
+      }),
     };
   }
 
@@ -116,7 +153,42 @@ export class AccessService {
           'Bạn chưa được phân công vào cụm sân này.',
         );
     }
-    return this.venues.detail(id, true);
+    const detail = await this.venues.detail(id, true);
+    if (actor.role !== VaiTro.ADMIN && actor.role !== VaiTro.OWNER) {
+      return detail;
+    }
+    const assignments = await this.prisma.taiKhoanCumSan.findMany({
+      where: { maCumSan: id },
+      include: {
+        taiKhoan: {
+          select: {
+            maTaiKhoan: true,
+            hoTen: true,
+            email: true,
+            soDienThoai: true,
+            vaiTro: true,
+            biKhoa: true,
+          },
+        },
+      },
+    });
+    const managers = assignments
+      .map((row) => ({
+        id: row.taiKhoan.maTaiKhoan,
+        name: row.taiKhoan.hoTen,
+        email: row.taiKhoan.email,
+        phone: row.taiKhoan.soDienThoai,
+        role: row.taiKhoan.vaiTro,
+        blocked: row.taiKhoan.biKhoa,
+      }))
+      .sort((a, b) =>
+        a.role === b.role
+          ? a.name.localeCompare(b.name, 'vi')
+          : a.role === VaiTro.OWNER
+            ? -1
+            : 1,
+      );
+    return { ...detail, managers };
   }
 
   async users(

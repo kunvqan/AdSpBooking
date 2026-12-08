@@ -51,6 +51,7 @@ export function AuthField({
         {password ? (
           <button
             type="button"
+            tabIndex={-1}
             className="field-action"
             aria-label={`${show ? 'Ẩn' : 'Hiện'} ${label.toLowerCase()}`}
             aria-pressed={show}
@@ -73,11 +74,21 @@ export function AuthField({
           !phone && (
             <button
               type="button"
+              tabIndex={-1}
               className="field-action clear-field"
               aria-label={`Xóa ${label.toLowerCase()}`}
               onClick={() => change('')}
             >
-              ×
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
             </button>
           )
         )}
