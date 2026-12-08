@@ -61,6 +61,10 @@ export function VenuesPage() {
   }, [])
 
   function search(value: string) {
+    if (value === query && page === 1) {
+      retry()
+      return
+    }
     const next = new URLSearchParams()
     if (value) next.set('q', value)
     setParams(next)
