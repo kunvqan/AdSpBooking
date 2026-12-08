@@ -100,7 +100,7 @@ jobs:
 
           echo ">>> Build và chạy Prisma migration (nếu có)..."
           docker compose --env-file .env.aws -f deploy/compose.aws.yml --profile tools build migrate
-          docker compose --env-file .env.aws -f deploy/compose.aws.yml --profile tools run --rm migrate
+          docker compose --env-file .env.aws -f deploy/compose.aws.yml --profile tools run --rm -T migrate </dev/null
 
           echo ">>> Rebuild và cập nhật api, web..."
           docker compose --env-file .env.aws -f deploy/compose.aws.yml up -d --build --no-deps api web
