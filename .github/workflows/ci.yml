@@ -1,10 +1,11 @@
-name: AdSpBooking CI
+name: AdSpBooking CI/CD
 
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -45,3 +46,85 @@ jobs:
 
       - name: Build backend và chạy kiểm thử tích hợp
         run: npm run test:api
+
+  deploy:
+    name: Deploy to EC2
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-ec2
+      cancel-in-progress: false
+
+    steps:
+      - name: Kiểm tra GitHub Secrets
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_APP_DIR: ${{ secrets.EC2_APP_DIR }}
+        run: |
+          for var in EC2_HOST EC2_USER EC2_SSH_KEY EC2_APP_DIR; do
+            if [ -z "${!var}" ]; then
+              echo "::error::Thiếu GitHub Secret: $var"
+              exit 1
+            fi
+          done
+
+      - name: Deploy lên EC2 qua SSH
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_APP_DIR: ${{ secrets.EC2_APP_DIR }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
+
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "${EC2_USER}@${EC2_HOST}" bash -s -- "$EC2_APP_DIR" <<'EOF'
+          set -euo pipefail
+          APP_DIR="$1"
+          cd "$APP_DIR"
+
+          echo ">>> Pull code mới từ origin/main..."
+          git fetch origin main
+          git checkout main
+          git pull --ff-only origin main
+
+          echo ">>> Đảm bảo MySQL và Redis đang chạy..."
+          docker compose --env-file .env.aws -f deploy/compose.aws.yml up -d --wait mysql redis
+
+          echo ">>> Build và chạy Prisma migration (nếu có)..."
+          docker compose --env-file .env.aws -f deploy/compose.aws.yml --profile tools build migrate
+          docker compose --env-file .env.aws -f deploy/compose.aws.yml --profile tools run --rm migrate
+
+          echo ">>> Rebuild và cập nhật api, web..."
+          docker compose --env-file .env.aws -f deploy/compose.aws.yml up -d --build --no-deps api web
+
+          echo ">>> Đảm bảo Caddy đang chạy..."
+          docker compose --env-file .env.aws -f deploy/compose.aws.yml up -d --no-deps caddy
+
+          echo ">>> Dọn dẹp image cũ không dùng..."
+          docker image prune -f
+
+          echo ">>> Kiểm tra trạng thái container..."
+          docker compose --env-file .env.aws -f deploy/compose.aws.yml ps
+
+          echo ">>> Kiểm tra healthcheck API..."
+          for i in $(seq 1 15); do
+            if docker compose --env-file .env.aws -f deploy/compose.aws.yml exec -T api node -e "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"; then
+              echo "Deploy thành công: API healthy!"
+              exit 0
+            fi
+            echo "Đang chờ API khởi động ($i/15)..."
+            sleep 4
+          done
+
+          echo "API không phản hồi healthcheck sau 60s!"
+          docker compose --env-file .env.aws -f deploy/compose.aws.yml logs --tail=50 api
+          exit 1
+          EOF
