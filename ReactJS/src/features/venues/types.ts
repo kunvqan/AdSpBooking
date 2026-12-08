@@ -1,3 +1,12 @@
+export type VenueManager = {
+  id: number
+  name: string
+  email: string
+  phone: string | null
+  role: 'OWNER' | 'STAFF' | 'ADMIN' | 'CUSTOMER'
+  blocked: boolean
+}
+
 export type VenueSummary = {
   id: number
   name: string
@@ -6,6 +15,7 @@ export type VenueSummary = {
   activeCourtCount: number
   coverImageUrl?: string | null
   published?: boolean
+  managers?: VenueManager[]
 }
 
 export type VenueList = {
@@ -51,6 +61,7 @@ export type VenueDetail = {
   phone: string | null
   published: boolean
   images: { id: number; url: string }[]
+  managers?: VenueManager[]
 }
 
 export type CourtPrices = {

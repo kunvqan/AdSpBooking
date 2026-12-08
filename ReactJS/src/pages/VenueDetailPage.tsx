@@ -95,9 +95,11 @@ function VenueContent({
     <div className="container detail-content">
       <Link className="back-link" to={backTo}>
         <Icon name="back" />
-        {backTo.startsWith('/venues/map')
-          ? 'Bản đồ cụm sân'
-          : 'Danh sách cụm sân'}
+        {backTo === '/management'
+          ? 'Quản lý cụm sân'
+          : backTo.startsWith('/venues/map')
+            ? 'Bản đồ cụm sân'
+            : 'Danh sách cụm sân'}
       </Link>
       <section className="venue-overview" aria-labelledby="venue-title">
         <div className="venue-overview-copy">
@@ -157,6 +159,66 @@ function VenueContent({
           )}
         </div>
       </section>
+      {canEditProfile && venue.managers && (
+        <section className="application-card venue-managers-panel">
+          <div className="report-section-head">
+            <h2>Nhân sự phụ trách cụm sân</h2>
+            {auth.session?.user?.role === 'ADMIN' && (
+              <Link className="button button-secondary" to="/admin/users">
+                Quản lý phân quyền →
+              </Link>
+            )}
+          </div>
+          {venue.managers.length ? (
+            <div className="venue-managers-grid">
+              {(['OWNER', 'STAFF'] as const).map((roleKey) => {
+                const people = venue.managers!.filter(
+                  (person) => person.role === roleKey,
+                )
+                return (
+                  <div className="venue-managers-group" key={roleKey}>
+                    <h3>
+                      {roleKey === 'OWNER'
+                        ? `Chủ sân (${people.length})`
+                        : `Nhân viên sân (${people.length})`}
+                    </h3>
+                    {people.length ? (
+                      <ul className="venue-managers-list">
+                        {people.map((person) => (
+                          <li key={person.id}>
+                            <div className="venue-manager-item">
+                              <strong>{person.name}</strong>
+                              <span
+                                className={`role-chip ${person.blocked ? 'role-blocked' : `role-${roleKey.toLowerCase()}`}`}
+                              >
+                                {person.blocked
+                                  ? 'Đã khóa'
+                                  : roleKey === 'OWNER'
+                                    ? 'Chủ sân'
+                                    : 'Nhân viên'}
+                              </span>
+                            </div>
+                            <small>
+                              {person.email}
+                              {person.phone ? ` · ${person.phone}` : ''}
+                            </small>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="muted">Chưa phân công.</p>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <p className="muted">
+              Chưa có chủ sân hoặc nhân viên nào được phân công vào cụm sân này.
+            </p>
+          )}
+        </section>
+      )}
       {canEditProfile && (
         <section className="application-card">
           <h2>Thông tin và hiển thị cụm sân</h2>

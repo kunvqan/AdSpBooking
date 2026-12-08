@@ -77,6 +77,50 @@ export function ManagementPage() {
                   {venue.courtCount} sân · {venue.activeCourtCount} sân đang
                   hoạt động
                 </p>
+                {venue.managers && (
+                  <div className="venue-managers-preview">
+                    {(['OWNER', 'STAFF'] as const).map((roleKey) => {
+                      const people = venue.managers!.filter(
+                        (person) => person.role === roleKey,
+                      )
+                      const first = people[0]
+                      const extra = people.length - 1
+                      const tooltip = people
+                        .map(
+                          (person) =>
+                            `${person.name} (${person.email})${person.blocked ? ' · Đã khóa' : ''}`,
+                        )
+                        .join('\n')
+                      return (
+                        <div
+                          className="venue-managers-row"
+                          key={roleKey}
+                          title={tooltip || undefined}
+                        >
+                          <span className={`role-chip role-${roleKey.toLowerCase()}`}>
+                            {roleKey === 'OWNER' ? 'Chủ sân' : 'Nhân viên'}
+                          </span>
+                          {first ? (
+                            <span className="venue-managers-summary">
+                              <span className="venue-managers-names">
+                                {first.name}
+                              </span>
+                              {extra > 0 && (
+                                <span className="role-count-badge">
+                                  +{extra}
+                                </span>
+                              )}
+                            </span>
+                          ) : (
+                            <span className="venue-managers-empty">
+                              Chưa phân công
+                            </span>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
                 <div className="managed-booking-actions">
                   {(user?.role === 'OWNER' || user?.role === 'ADMIN') && (
                     <Link
