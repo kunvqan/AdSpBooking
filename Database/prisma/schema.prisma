@@ -74,6 +74,7 @@ model TaiKhoan {
 
   soDienThoai String? @unique @db.VarChar(20)
   email       String  @unique @db.VarChar(254)
+  anhDaiDien  String? @db.VarChar(500)
 
   matKhauHash String? @db.VarChar(255)
   googleId    String? @unique @db.VarChar(255)
