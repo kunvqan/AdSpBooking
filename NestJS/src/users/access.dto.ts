@@ -49,6 +49,21 @@ export class UpdateProfileDto {
     message: 'Số điện thoại Việt Nam không hợp lệ.',
   })
   phone?: string | null;
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && !value.trim()
+      ? null
+      : typeof value === 'string'
+        ? value.trim()
+        : value,
+  )
+  @ValidateIf(
+    (_object, value: unknown) => value !== undefined && value !== null,
+  )
+  @IsString()
+  @Matches(/^\/api\/media\/images\/[a-f0-9-]{36}\.(jpg|png|webp)$/, {
+    message: 'Đường dẫn ảnh đại diện không hợp lệ.',
+  })
+  avatarUrl?: string | null;
 }
 export class AdminUpdateProfileDto extends UpdateProfileDto {
   @IsInt() @Min(1) @Max(2147483646) version!: number;

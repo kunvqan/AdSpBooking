@@ -40,6 +40,9 @@ export class ProfileController {
         data: {
           hoTen: dto.name,
           soDienThoai: dto.phone,
+          ...(dto.avatarUrl !== undefined
+            ? { anhDaiDien: dto.avatarUrl }
+            : {}),
           phienBanQuanLy: { increment: 1 },
         },
       });
@@ -65,6 +68,11 @@ export class ProfileController {
       throw new UnauthorizedException(
         'Phiên đăng nhập đã thay đổi. Vui lòng đăng nhập lại.',
       );
-    return { name: session.user.name, phone: session.user.phone, session };
+    return {
+      name: session.user.name,
+      phone: session.user.phone,
+      avatarUrl: session.user.avatarUrl,
+      session,
+    };
   }
 }
