@@ -11,11 +11,72 @@ permissions:
   contents: read
 
 jobs:
-  build-and-test:
-    name: Build and test
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
 
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.x'
+          cache: npm
+
+      - name: Cài dependencies
+        run: npm ci
+
+      - name: Sinh Prisma Client
+        run: |
+          cp .env.example .env
+          npm run db:generate
+
+      - name: Kiểm tra lint
+        run: npm run lint
+
+  build-web:
+    name: Build frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.x'
+          cache: npm
+
+      - name: Cài dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build:web
+
+  build-api:
+    name: Build backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.x'
+          cache: npm
+
+      - name: Cài dependencies
+        run: npm ci
+
+      - name: Build backend
+        run: |
+          cp .env.example .env
+          npm run db:generate
+          npm run build:api
+
+  test-and-coverage:
+    name: Test and coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
 
@@ -40,23 +101,74 @@ jobs:
         run: |
           npm run db:generate
           npm run db:migrate
+          npm run db:status
 
-      - name: Build frontend
-        run: npm run build:web
+      - name: Chạy kiểm thử tích hợp và đo coverage
+        run: npm run test:cov
 
-      - name: Build backend và chạy kiểm thử tích hợp
-        run: npm run test:api
+      - name: Lưu báo cáo coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage-report
+          path: |
+            NestJS/coverage/lcov.info
+            NestJS/coverage/summary.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  docker-build:
+    name: Build Docker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build Docker image API
+        run: docker build -f deploy/Dockerfile.api --target runtime -t adspbooking-api:ci .
+
+      - name: Build Docker image Web
+        run: docker build -f deploy/Dockerfile.web --target runtime --build-arg VITE_API_URL=/api -t adspbooking-web:ci .
+
+  sonarqube:
+    name: Static analysis
+    needs: [test-and-coverage]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Tải báo cáo coverage
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-coverage-report
+          path: NestJS/coverage
+
+      - name: Quét phân tích tĩnh bằng SonarQube Cloud
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: -Dsonar.qualitygate.wait=true
 
   deploy:
     name: Deploy to EC2
-    needs: build-and-test
+    needs:
+      - lint
+      - build-web
+      - build-api
+      - test-and-coverage
+      - docker-build
+      - sonarqube
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     concurrency:
       group: deploy-ec2
       cancel-in-progress: false
-
     steps:
       - name: Kiểm tra GitHub Secrets
         env:
@@ -127,4 +239,63 @@ jobs:
           echo "API không phản hồi healthcheck sau 60s!"
           docker compose --env-file .env.aws -f deploy/compose.aws.yml logs --tail=50 api
           exit 1
+          EOF
+
+  smoke-test:
+    name: Smoke test
+    needs: [deploy]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Kiểm tra dịch vụ công khai sau triển khai
+        env:
+          STAGING_URL: https://adspbooking.duckdns.org
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          node - <<'EOF'
+          const base = process.env.STAGING_URL.replace(/\/+$/, '');
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+          let healthOk = false;
+          let lastHealth = '';
+          for (let attempt = 1; attempt <= 10; attempt++) {
+            try {
+              const res = await fetch(`${base}/api/health`);
+              const text = await res.text();
+              lastHealth = `HTTP ${res.status}: ${text}`;
+              if (res.ok) {
+                const body = JSON.parse(text);
+                if (body.status === 'ok' && body.mysql === 'up' && body.redis === 'up') {
+                  healthOk = true;
+                  console.log(`Healthcheck OK (${base}/api/health): ${text}`);
+                  break;
+                }
+              }
+            } catch (err) {
+              lastHealth = String(err);
+            }
+            console.log(`Đang chờ dịch vụ sẵn sàng (${attempt}/10): ${lastHealth}`);
+            await sleep(5000);
+          }
+
+          if (!healthOk) {
+            console.error(`Healthcheck thất bại: ${lastHealth}`);
+            process.exit(1);
+          }
+
+          const venuesApi = await fetch(`${base}/api/venues`);
+          if (!venuesApi.ok) {
+            console.error(`Kiểm tra ${base}/api/venues thất bại: HTTP ${venuesApi.status}`);
+            process.exit(1);
+          }
+          console.log(`API OK (${base}/api/venues): HTTP ${venuesApi.status}`);
+
+          const webRes = await fetch(`${base}/venues`);
+          if (!webRes.ok) {
+            console.error(`Kiểm tra ${base}/venues thất bại: HTTP ${webRes.status}`);
+            process.exit(1);
+          }
+          console.log(`Web OK (${base}/venues): HTTP ${webRes.status}`);
+          console.log(`Smoke test hoàn tất lúc ${new Date().toISOString()} (${process.env.COMMIT_SHA})`);
           EOF

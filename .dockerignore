@@ -5,6 +5,7 @@ AdSp_Backend
 AdSp_Frontend
 **/node_modules
 **/dist
+**/coverage
 **/.vite
 **/uploads
 **/*.tsbuildinfo

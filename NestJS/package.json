@@ -21,7 +21,7 @@
     "db:seed": "prisma db seed --config prisma7.config.ts",
     "test": "npm run build && node --test --test-concurrency=1 \"test/*.integration.mjs\" test/vnpay.gateway.mjs test/payment-panel.mjs",
     "test:watch": "vitest",
-    "test:cov": "vitest run --coverage",
+    "test:cov": "npm run build && node test/run-coverage.mjs",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "test:bookings": "npm run build && node --test --test-concurrency=1 test/bookings.integration.mjs test/managed-bookings.integration.mjs test/booking-reschedule.integration.mjs test/court-management.integration.mjs",
