@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useAuth } from '../features/auth/auth.context'
+import { usePreferences } from '../lib/preferences.context'
 import { ErrorState, LoadingState } from '../components/RequestState'
 import { getBooking } from '../features/bookings/api'
 import { BookingReschedule } from '../features/bookings/BookingReschedule'
@@ -15,10 +16,8 @@ import {
 } from '../features/bookings/storage'
 import {
   bookingDate,
-  bookingStatusNames,
   bookingTime,
   money,
-  durationText,
 } from '../features/bookings/types'
 
 export function BookingDetailPage({
@@ -31,7 +30,8 @@ export function BookingDetailPage({
   autoCheckPayment?: boolean
 }) {
   const location = useLocation(),
-    auth = useAuth()
+    auth = useAuth(),
+    { t, bookingStatusLabel, durationLabel } = usePreferences()
   const token = accessToken ?? bookingToken(id, location.hash)
   const user = auth.session?.user
   const load = useCallback(
@@ -73,8 +73,8 @@ export function BookingDetailPage({
   const status =
     data?.status === 'PENDING_PAYMENT' && !remaining ? 'EXPIRED' : data?.status
   useEffect(() => {
-    document.title = `Đơn đặt #${id} | AdSpBooking`
-  }, [id])
+    document.title = `${t('Đơn đặt', 'Booking')} #${id} | AdSpBooking`
+  }, [id, t])
   async function release() {
     setBusy(true)
     setActionError('')
@@ -87,7 +87,9 @@ export function BookingDetailPage({
       retry()
     } catch (cause) {
       setActionError(
-        cause instanceof Error ? cause.message : 'Chưa thể bỏ giữ chỗ.',
+        cause instanceof Error
+          ? cause.message
+          : t('Chưa thể bỏ giữ chỗ.', 'Unable to release hold.'),
       )
       retry()
     } finally {
@@ -101,7 +103,9 @@ export function BookingDetailPage({
       new FormData(event.currentTarget).get('reason') ?? '',
     ).trim()
     if (!reason) {
-      setActionError('Vui lòng nhập lý do hủy.')
+      setActionError(
+        t('Vui lòng nhập lý do hủy.', 'Please enter a cancellation reason.'),
+      )
       return
     }
     setBusy(true)
@@ -112,7 +116,12 @@ export function BookingDetailPage({
       setShowCancellation(false)
     } catch (cause) {
       setActionError(
-        cause instanceof Error ? cause.message : 'Chưa gửi được yêu cầu hủy.',
+        cause instanceof Error
+          ? cause.message
+          : t(
+              'Chưa gửi được yêu cầu hủy.',
+              'Unable to submit cancellation request.',
+            ),
       )
     } finally {
       retry()
@@ -122,20 +131,27 @@ export function BookingDetailPage({
   return (
     <section className="container booking-detail-page">
       <Link className="back-link" to="/bookings">
-        ← Đơn đặt của tôi
+        ← {t('Đơn đặt của tôi', 'My Bookings')}
       </Link>
-      <p className="eyebrow">CHI TIẾT ĐƠN ĐẶT</p>
-      <h1>Đơn đặt #{id}</h1>
-      {!data && !error && <LoadingState message="Đang tải đơn đặt…" />}
+      <p className="eyebrow">{t('CHI TIẾT ĐƠN ĐẶT', 'BOOKING DETAILS')}</p>
+      <h1>
+        {t('Đơn đặt', 'Booking')} #{id}
+      </h1>
+      {!data && !error && (
+        <LoadingState message={t('Đang tải đơn đặt…', 'Loading booking…')} />
+      )}
       {error && (
         <>
           <ErrorState message={error.message} retry={retry} />
           {!auth.session?.user && (
             <p>
               <Link to={`/login?next=${encodeURIComponent(`/bookings/${id}`)}`}>
-                Đăng nhập
+                {t('Đăng nhập', 'Sign in')}
               </Link>{' '}
-              để xem đơn đặt bằng tài khoản, hoặc mở liên kết tra cứu đã lưu.
+              {t(
+                'để xem đơn đặt bằng tài khoản, hoặc mở liên kết tra cứu đã lưu.',
+                'to view account bookings, or open your saved guest lookup link.',
+              )}
             </p>
           )}
         </>
@@ -145,7 +161,7 @@ export function BookingDetailPage({
           <div className="receipt-heading">
             <div>
               <span className={`booking-status status-${status.toLowerCase()}`}>
-                {bookingStatusNames[status]}
+                {bookingStatusLabel(status)}
               </span>
               <h2>{data.venue.name}</h2>
               <p>{data.venue.address}</p>
@@ -154,23 +170,30 @@ export function BookingDetailPage({
           </div>
           <dl className="receipt-fields">
             <div>
-              <dt>Số sân</dt>
-              <dd>{data.courtCount} sân</dd>
+              <dt>{t('Số sân', 'Courts')}</dt>
+              <dd>
+                {data.courtCount} {t('sân', 'courts')}
+              </dd>
             </div>
             <div>
-              <dt>Tổng thời lượng</dt>
-              <dd>{durationText(data.totalMinutes)}</dd>
+              <dt>{t('Tổng thời lượng', 'Total duration')}</dt>
+              <dd>{durationLabel(data.totalMinutes)}</dd>
             </div>
             <div>
-              <dt>Khung giờ</dt>
-              <dd>Xem chi tiết từng sân và ngày bên dưới · Giờ Việt Nam</dd>
+              <dt>{t('Khung giờ', 'Time slots')}</dt>
+              <dd>
+                {t(
+                  'Xem chi tiết từng sân và ngày bên dưới · Giờ Việt Nam',
+                  'See court and date breakdown below · Vietnam Time',
+                )}
+              </dd>
             </div>
             <div>
-              <dt>Người liên hệ</dt>
+              <dt>{t('Người liên hệ', 'Contact name')}</dt>
               <dd>{data.contact.name}</dd>
             </div>
             <div>
-              <dt>Số điện thoại</dt>
+              <dt>{t('Số điện thoại', 'Phone number')}</dt>
               <dd>{data.contact.phone}</dd>
             </div>
             {data.contact.email && (
@@ -184,27 +207,41 @@ export function BookingDetailPage({
             <div
               className="hold-countdown"
               role="timer"
-              aria-label="Thời gian giữ chỗ còn lại"
+              aria-label={t('Thời gian giữ chỗ còn lại', 'Remaining hold time')}
             >
-              <span>Thời gian giữ chỗ còn lại</span>
+              <span>{t('Thời gian giữ chỗ còn lại', 'Remaining hold time')}</span>
               <strong>
                 {Math.floor(remaining / 60)}:
                 {String(remaining % 60).padStart(2, '0')}
               </strong>
-              <p>Đơn đang chờ thanh toán, chưa phải đơn đặt sân đã xác nhận.</p>
+              <p>
+                {t(
+                  'Đơn đang chờ thanh toán, chưa phải đơn đặt sân đã xác nhận.',
+                  'This booking is pending payment and is not yet confirmed.',
+                )}
+              </p>
             </div>
           )}
           {status === 'EXPIRED' && (
             <p className="booking-warning">
-              Giữ chỗ đã hết hạn.{' '}
+              {t('Giữ chỗ đã hết hạn.', 'Hold has expired.')}{' '}
               {data.payments.length
-                ? 'Nếu đã thao tác thanh toán, hãy kiểm tra kết quả hoặc liên hệ chủ sân trước khi thanh toán một đơn khác.'
-                : 'Bạn có thể kiểm tra lịch và tạo lượt đặt mới.'}
+                ? t(
+                    'Nếu đã thao tác thanh toán, hãy kiểm tra kết quả hoặc liên hệ chủ sân trước khi thanh toán một đơn khác.',
+                    'If you already paid, check the payment status or contact the venue owner before paying for another booking.',
+                  )
+                : t(
+                    'Bạn có thể kiểm tra lịch và tạo lượt đặt mới.',
+                    'You can check availability and create a new booking.',
+                  )}
             </p>
           )}
           {status === 'RELEASED' && (
             <p className="booking-help">
-              Bạn đã bỏ giữ chỗ. Khung giờ có thể được người khác đặt.
+              {t(
+                'Bạn đã bỏ giữ chỗ. Khung giờ có thể được người khác đặt.',
+                'You released this hold. The time slots are now available for others.',
+              )}
             </p>
           )}
           <BookingPaymentPanel
@@ -219,24 +256,31 @@ export function BookingDetailPage({
             <section className="management-card booking-cancellation">
               <CancellationSummary request={data.cancellation} />
               {data.cancellation.status === 'PENDING' && (
-                <p>Lịch của bạn vẫn được giữ trong lúc chờ duyệt.</p>
+                <p>
+                  {t(
+                    'Lịch của bạn vẫn được giữ trong lúc chờ duyệt.',
+                    'Your booking remains active while waiting for approval.',
+                  )}
+                </p>
               )}
               {data.cancellation.status === 'APPROVED' && (
                 <p>
-                  Toàn bộ lịch trong đơn đã được hủy. Khoản đã thanh toán không
-                  được hoàn.
+                  {t(
+                    'Toàn bộ lịch trong đơn đã được hủy. Khoản đã thanh toán không được hoàn.',
+                    'All slots in this booking have been cancelled. Paid amounts are non-refundable.',
+                  )}
                 </p>
               )}
             </section>
           )}
           <details className="booking-price-breakdown" open>
-            <summary>Chi tiết tiền đã chốt</summary>
+            <summary>{t('Chi tiết tiền đã chốt', 'Confirmed Price Breakdown')}</summary>
             {data.blocks.map((b) => (
               <p key={`${b.courtId}:${b.startsAt}`}>
                 <span>
                   {b.courtName} · {bookingDate(b.startsAt)} ·{' '}
                   {bookingTime(b.startsAt)}–{bookingTime(b.endsAt)} ·{' '}
-                  {money(b.hourlyRate)}/giờ
+                  {money(b.hourlyRate)}/{t('giờ', 'hr')}
                 </span>
                 <strong>{money(b.amount)}</strong>
               </p>
@@ -244,13 +288,15 @@ export function BookingDetailPage({
           </details>
           {data.isGuest && token && (
             <div className="guest-receipt-link">
-              <h3>Lưu liên kết tra cứu đơn</h3>
+              <h3>{t('Lưu liên kết tra cứu đơn', 'Save Booking Lookup Link')}</h3>
               <p>
-                Hãy lưu liên kết này để mở lại đơn khi cần. Chỉ chia sẻ với
-                người bạn muốn cho phép truy cập đơn.
+                {t(
+                  'Hãy lưu liên kết này để mở lại đơn khi cần. Chỉ chia sẻ với người bạn muốn cho phép truy cập đơn.',
+                  'Save this link to revisit your booking later. Only share it with people you trust.',
+                )}
               </p>
               <input
-                aria-label="Liên kết tra cứu đơn"
+                aria-label={t('Liên kết tra cứu đơn', 'Booking lookup link')}
                 readOnly
                 value={`${window.location.origin}${bookingLink(id, token)}`}
                 onFocus={(event) => event.target.select()}
@@ -266,12 +312,17 @@ export function BookingDetailPage({
                     .then(() => setCopied(true))
                     .catch(() =>
                       setActionError(
-                        'Bạn có thể chọn và sao chép liên kết trong ô phía trên.',
+                        t(
+                          'Bạn có thể chọn và sao chép liên kết trong ô phía trên.',
+                          'You can select and copy the link from the box above.',
+                        ),
                       ),
                     )
                 }}
               >
-                {copied ? 'Đã sao chép' : 'Sao chép liên kết'}
+                {copied
+                  ? t('Đã sao chép', 'Copied')
+                  : t('Sao chép liên kết', 'Copy link')}
               </button>
             </div>
           )}
@@ -282,7 +333,7 @@ export function BookingDetailPage({
           )}
           {rescheduleDone && (
             <p className="booking-help" role="status">
-              Đã cập nhật lịch đặt sân.
+              {t('Đã cập nhật lịch đặt sân.', 'Booking schedule updated.')}
             </p>
           )}
           <div className="booking-actions">
@@ -290,15 +341,16 @@ export function BookingDetailPage({
               className="button button-secondary"
               to={`/venues/${data.venue.id}/booking`}
             >
-              Xem lịch sân
+              {t('Xem lịch sân', 'View venue schedule')}
             </Link>
             {status === 'PENDING_PAYMENT' && !confirm && (
               <button
+                type="button"
                 className="button button-secondary"
                 onClick={() => setConfirm(true)}
                 disabled={Boolean(error) || !data.canRelease}
               >
-                Bỏ giữ chỗ
+                {t('Bỏ giữ chỗ', 'Release hold')}
               </button>
             )}
             {user &&
@@ -316,7 +368,7 @@ export function BookingDetailPage({
                     setShowReschedule(true)
                   }}
                 >
-                  Đổi lịch / Đổi sân
+                  {t('Đổi lịch / Đổi sân', 'Reschedule / Change Court')}
                 </button>
               )}
             {auth.session?.user &&
@@ -331,7 +383,7 @@ export function BookingDetailPage({
                   disabled={Boolean(error)}
                   onClick={() => setShowCancellation(true)}
                 >
-                  Yêu cầu hủy đơn
+                  {t('Yêu cầu hủy đơn', 'Request Cancellation')}
                 </button>
               )}
           </div>
@@ -356,13 +408,19 @@ export function BookingDetailPage({
                   void requestCancellation(event)
                 }}
               >
-                <h2>Yêu cầu hủy toàn bộ đơn</h2>
+                <h2>
+                  {t('Yêu cầu hủy toàn bộ đơn', 'Request Full Cancellation')}
+                </h2>
                 <p>
-                  Nếu được duyệt, toàn bộ khung giờ sẽ được giải phóng. Khoản đã
-                  thanh toán không được hoàn.
+                  {t(
+                    'Nếu được duyệt, toàn bộ khung giờ sẽ được giải phóng. Khoản đã thanh toán không được hoàn.',
+                    'If approved, all slots will be released. Paid amounts are non-refundable.',
+                  )}
                 </p>
                 <div className="form-field">
-                  <label htmlFor="cancellation-reason">Lý do hủy</label>
+                  <label htmlFor="cancellation-reason">
+                    {t('Lý do hủy', 'Cancellation reason')}
+                  </label>
                   <textarea
                     id="cancellation-reason"
                     name="reason"
@@ -382,36 +440,47 @@ export function BookingDetailPage({
                       setActionError('')
                     }}
                   >
-                    Quay lại
+                    {t('Quay lại', 'Back')}
                   </button>
                   <button
                     type="submit"
                     className="button button-primary"
                     disabled={busy || Boolean(error)}
                   >
-                    {busy ? 'Đang gửi…' : 'Gửi yêu cầu'}
+                    {busy
+                      ? t('Đang gửi…', 'Submitting…')
+                      : t('Gửi yêu cầu', 'Submit request')}
                   </button>
                 </div>
               </form>
             )}
           {confirm && status === 'PENDING_PAYMENT' && data.canRelease && (
             <div className="release-confirm">
-              <p>Bạn muốn bỏ giữ chỗ của đơn này?</p>
+              <p>
+                {t(
+                  'Bạn muốn bỏ giữ chỗ của đơn này?',
+                  'Release the hold for this booking?',
+                )}
+              </p>
               <button
+                type="button"
                 className="button button-secondary"
                 disabled={busy}
                 onClick={() => setConfirm(false)}
               >
-                Tiếp tục giữ chỗ
+                {t('Tiếp tục giữ chỗ', 'Keep hold')}
               </button>
               <button
+                type="button"
                 className="button button-primary"
                 disabled={busy || Boolean(error)}
                 onClick={() => {
                   void release()
                 }}
               >
-                {busy ? 'Đang xử lý…' : 'Xác nhận bỏ giữ chỗ'}
+                {busy
+                  ? t('Đang xử lý…', 'Processing…')
+                  : t('Xác nhận bỏ giữ chỗ', 'Confirm release')}
               </button>
             </div>
           )}

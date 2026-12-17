@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useAuth } from '../features/auth/auth.context'
+import { usePreferences } from '../lib/preferences.context'
 import { requestJson } from '../lib/api'
 import { ChatThread } from '../features/chat/ChatThread'
 import { chatSocket } from '../features/chat/realtime'
@@ -27,6 +28,7 @@ function MessagesView({
   venueId?: string
 }) {
   const auth = useAuth()
+  const { t } = usePreferences()
   const user = auth.session?.user
   const [items, setItems] = useState<Conversation[]>([])
   const [selected, setSelected] = useState<number | null>(null)
@@ -44,13 +46,13 @@ function MessagesView({
     /^[1-9]\d*$/.test(venueId) &&
     Number(venueId) <= 2147483647
   useEffect(() => {
-    document.title = `${managed ? 'Hộp thư cụm sân' : 'Tin nhắn'} | AdSpBooking`
+    document.title = `${managed ? t('Hộp thư cụm sân', 'Venue Inbox') : t('Tin nhắn', 'Messages')} | AdSpBooking`
     if (auth.status !== 'ready') return
     if (managed && !validVenue) return
     const saved: Conversation[] = guestChats().map((row) => ({
       id: row.id,
       venue: { id: row.venueId, name: row.venueName },
-      customerName: 'Khách vãng lai',
+      customerName: t('Khách vãng lai', 'Guest'),
       isGuest: true,
       managerName: null,
       status: 'WAITING',
@@ -77,14 +79,16 @@ function MessagesView({
       .catch((cause) => {
         if (!controller.signal.aborted)
           setError(
-            cause instanceof Error ? cause.message : 'Chưa tải được hộp thư.',
+            cause instanceof Error
+              ? cause.message
+              : t('Chưa tải được hộp thư.', 'Unable to load inbox.'),
           )
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [auth.status, user, managed, venueId, validVenue, page, revision])
+  }, [auth.status, user, managed, venueId, validVenue, page, revision, t])
 
   useEffect(() => {
     if (!managed || !validVenue || auth.status !== 'ready') return
@@ -111,34 +115,48 @@ function MessagesView({
   return (
     <section className="container account-page">
       <Link className="back-link" to={managed ? '/management' : '/venues'}>
-        ← {managed ? 'Quản lý cụm sân' : 'Khám phá sân'}
+        ← {managed ? t('Quản lý cụm sân', 'Managed Venues') : t('Khám phá sân', 'Explore Venues')}
       </Link>
-      <p className="eyebrow">TRÒ CHUYỆN TRỰC TUYẾN</p>
-      <h1>{managed ? 'Hộp thư cụm sân' : 'Tin nhắn của bạn'}</h1>
+      <p className="eyebrow">{t('TRÒ CHUYỆN TRỰC TUYẾN', 'LIVE CHAT')}</p>
+      <h1>{managed ? t('Hộp thư cụm sân', 'Venue Inbox') : t('Tin nhắn của bạn', 'Your Messages')}</h1>
       <p className="page-description">
         {managed
-          ? 'Tiếp nhận cuộc chat đang chờ hoặc tiếp tục hỗ trợ khách bạn phụ trách.'
+          ? t(
+              'Tiếp nhận cuộc chat đang chờ hoặc tiếp tục hỗ trợ khách bạn phụ trách.',
+              'Claim waiting conversations or continue assisting customers assigned to you.',
+            )
           : user
-            ? 'Các cuộc trò chuyện của bạn với cụm sân.'
-            : 'Các cuộc chat Guest đã lưu trong phiên trình duyệt này.'}
+            ? t(
+                'Các cuộc trò chuyện của bạn với cụm sân.',
+                'Your conversations with badminton venues.',
+              )
+            : t(
+                'Các cuộc chat Guest đã lưu trong phiên trình duyệt này.',
+                'Guest chats saved in this browser session.',
+              )}
       </p>
       <div className="venue-chat-layout">
-        <aside className="venue-chat-sidebar" aria-label="Danh sách trò chuyện">
+        <aside
+          className="venue-chat-sidebar"
+          aria-label={t('Danh sách trò chuyện', 'Conversation list')}
+        >
           <button
+            type="button"
             className="button button-secondary"
             onClick={refresh}
             disabled={loading}
           >
-            Làm mới hộp thư
+            {t('Làm mới hộp thư', 'Refresh inbox')}
           </button>
           {loading && (!managed || validVenue) && (
-            <p role="status">Đang tải hộp thư…</p>
+            <p role="status">{t('Đang tải hộp thư…', 'Loading inbox…')}</p>
           )}
           {!loading && !items.length && !error && (
-            <p>Chưa có cuộc trò chuyện.</p>
+            <p>{t('Chưa có cuộc trò chuyện.', 'No conversations yet.')}</p>
           )}
           {items.map((row) => (
             <button
+              type="button"
               key={row.id}
               className={`venue-chat-list-item${selected === row.id ? ' is-selected' : ''}`}
               aria-pressed={selected === row.id}
@@ -146,33 +164,35 @@ function MessagesView({
             >
               <strong>{managed ? row.customerName : row.venue.name}</strong>
               <span>
-                {managed && row.isGuest ? 'Guest · ' : ''}
+                {managed && row.isGuest ? `${t('Khách', 'Guest')} · ` : ''}
                 {!user
-                  ? 'Mở cuộc trò chuyện'
+                  ? t('Mở cuộc trò chuyện', 'Open conversation')
                   : row.status === 'WAITING'
-                    ? 'Chờ tiếp nhận'
-                    : `Phụ trách: ${row.managerName}`}
+                    ? t('Chờ tiếp nhận', 'Waiting to be claimed')
+                    : `${t('Phụ trách', 'Assigned')}: ${row.managerName}`}
               </span>
             </button>
           ))}
           {totalPages > 1 && (
             <div className="dialog-actions">
               <button
+                type="button"
                 className="button button-secondary"
                 disabled={page <= 1}
                 onClick={() => setPage((value) => value - 1)}
               >
-                Trước
+                {t('Trước', 'Prev')}
               </button>
               <span>
                 {page}/{totalPages}
               </span>
               <button
+                type="button"
                 className="button button-secondary"
                 disabled={page >= totalPages}
                 onClick={() => setPage((value) => value + 1)}
               >
-                Sau
+                {t('Sau', 'Next')}
               </button>
             </div>
           )}
@@ -183,17 +203,23 @@ function MessagesView({
           )}
           {managed && !validVenue && (
             <p className="auth-error" role="alert">
-              Mã cụm sân không hợp lệ.
+              {t('Mã cụm sân không hợp lệ.', 'Invalid venue ID.')}
             </p>
           )}
         </aside>
         {selected === null ? (
           <div className="venue-chat-empty">
-            <h2>Chọn một cuộc trò chuyện</h2>
+            <h2>{t('Chọn một cuộc trò chuyện', 'Select a conversation')}</h2>
             <p>
               {managed
-                ? 'Những cuộc chat mới sẽ xuất hiện trong hộp thư.'
-                : 'Bạn có thể bắt đầu chat ngay tại trang chi tiết cụm sân.'}
+                ? t(
+                    'Những cuộc chat mới sẽ xuất hiện trong hộp thư.',
+                    'New incoming chats will appear in your inbox.',
+                  )
+                : t(
+                    'Bạn có thể bắt đầu chat ngay tại trang chi tiết cụm sân.',
+                    'You can start a chat directly from any venue detail page.',
+                  )}
             </p>
           </div>
         ) : (

@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../features/auth/auth.context'
+import { usePreferences } from '../lib/preferences.context'
 import { ErrorState, LoadingState } from '../components/RequestState'
 import { getMyBookings } from '../features/bookings/api'
 import { usePollingResource } from '../features/bookings/usePollingResource'
@@ -13,15 +14,14 @@ import {
 } from '../features/bookings/storage'
 import {
   bookingDate,
-  bookingStatusNames,
   bookingTime,
   money,
-  durationText,
 } from '../features/bookings/types'
 import type { Booking } from '../features/bookings/types'
 
 function AccountBookings() {
   const auth = useAuth(),
+    { t, bookingStatusLabel, durationLabel } = usePreferences(),
     [page, setPage] = useState(1)
   const load = useCallback(
     (signal: AbortSignal) => getMyBookings(page, signal),
@@ -34,16 +34,23 @@ function AccountBookings() {
   )
   return (
     <>
-      {!data && !error && <LoadingState message="Đang tải đơn đặt…" />}
+      {!data && !error && (
+        <LoadingState message={t('Đang tải đơn đặt…', 'Loading bookings…')} />
+      )}
       {error && <ErrorState message={error.message} retry={retry} />}
       {data && (
         <>
           {!data.items.length ? (
             <div className="request-state">
-              <h2>Chưa có đơn đặt</h2>
-              <p>Chọn sân và giờ phù hợp để bắt đầu.</p>
+              <h2>{t('Chưa có đơn đặt', 'No bookings yet')}</h2>
+              <p>
+                {t(
+                  'Chọn sân và giờ phù hợp để bắt đầu.',
+                  'Pick a venue and time slot to get started.',
+                )}
+              </p>
               <Link to="/venues" className="button button-primary">
-                Khám phá sân
+                {t('Khám phá sân', 'Explore Venues')}
               </Link>
             </div>
           ) : (
@@ -58,14 +65,14 @@ function AccountBookings() {
                     <span
                       className={`booking-status status-${order.status.toLowerCase()}`}
                     >
-                      {bookingStatusNames[order.status]}
+                      {bookingStatusLabel(order.status)}
                     </span>
                     <h2>
                       #{order.id} · {order.venue.name}
                     </h2>
                     <p>
-                      {order.courtCount} sân ·{' '}
-                      {durationText(order.totalMinutes)} · Từ{' '}
+                      {order.courtCount} {t('sân', 'courts')} ·{' '}
+                      {durationLabel(order.totalMinutes)} · {t('Từ', 'From')}{' '}
                       {bookingDate(order.startsAt)}
                     </p>
                     {order.payments.some(
@@ -76,13 +83,13 @@ function AccountBookings() {
                           (payment) =>
                             payment.processingStatus === 'NEEDS_REVIEW',
                         )
-                          ? 'Thanh toán cần kiểm tra'
-                          : 'Đã thanh toán'}
+                          ? t('Thanh toán cần kiểm tra', 'Payment needs review')
+                          : t('Đã thanh toán', 'Paid')}
                       </p>
                     )}
                   </div>
                   <strong>{money(order.total)}</strong>
-                  <span>Xem đơn →</span>
+                  <span>{t('Xem đơn →', 'View booking →')}</span>
                 </Link>
               ))}
             </div>
@@ -90,21 +97,23 @@ function AccountBookings() {
           {data.totalPages > 1 && (
             <div className="pagination">
               <button
+                type="button"
                 className="button button-secondary"
                 disabled={page <= 1}
                 onClick={() => setPage(page - 1)}
               >
-                Trang trước
+                {t('Trang trước', 'Previous')}
               </button>
               <span>
-                Trang {page} / {data.totalPages}
+                {t('Trang', 'Page')} {page} / {data.totalPages}
               </span>
               <button
+                type="button"
                 className="button button-secondary"
                 disabled={page >= data.totalPages}
                 onClick={() => setPage(page + 1)}
               >
-                Trang sau
+                {t('Trang sau', 'Next')}
               </button>
             </div>
           )}
@@ -116,6 +125,7 @@ function AccountBookings() {
 
 export function MyBookingsPage() {
   const auth = useAuth(),
+    { t } = usePreferences(),
     navigate = useNavigate()
   const [pending, setPending] = useState(pendingBooking),
     [busy, setBusy] = useState(false),
@@ -135,7 +145,9 @@ export function MyBookingsPage() {
       navigate(bookingLink(order.id, order.guestAccessToken))
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : 'Chưa kiểm tra được yêu cầu.',
+        cause instanceof Error
+          ? cause.message
+          : t('Chưa kiểm tra được yêu cầu.', 'Could not check the request.'),
       )
     } finally {
       setBusy(false)
@@ -143,14 +155,19 @@ export function MyBookingsPage() {
   }
   return (
     <section className="container booking-detail-page">
-      <p className="eyebrow">LỊCH CHƠI CỦA BẠN</p>
-      <h1>Đơn đặt của tôi</h1>
+      <p className="eyebrow">{t('LỊCH CHƠI CỦA BẠN', 'YOUR SCHEDULE')}</p>
+      <h1>{t('Đơn đặt của tôi', 'My Bookings')}</h1>
       {auth.status === 'loading' && (
-        <LoadingState message="Đang kiểm tra đăng nhập…" />
+        <LoadingState
+          message={t('Đang kiểm tra đăng nhập…', 'Checking sign-in status…')}
+        />
       )}
       {auth.status === 'error' && (
         <ErrorState
-          message="Chưa kiểm tra được phiên truy cập."
+          message={t(
+            'Chưa kiểm tra được phiên truy cập.',
+            'Unable to verify your session.',
+          )}
           retry={() => {
             void auth.refresh().catch(() => {})
           }}
@@ -159,19 +176,25 @@ export function MyBookingsPage() {
       {pending?.actor === actor && (
         <div className="pending-booking">
           <p>
-            Có một yêu cầu giữ chỗ chưa nhận được kết quả. Kiểm tra lại để tránh
-            tạo lượt đặt mới.
+            {t(
+              'Có một yêu cầu giữ chỗ chưa nhận được kết quả. Kiểm tra lại để tránh tạo lượt đặt mới.',
+              'There is a pending hold request without a response. Check it first to avoid creating a duplicate booking.',
+            )}
           </p>
           <button
+            type="button"
             className="button button-secondary"
             disabled={busy}
             onClick={() => {
               void recover()
             }}
           >
-            {busy ? 'Đang kiểm tra…' : 'Kiểm tra yêu cầu giữ chỗ'}
+            {busy
+              ? t('Đang kiểm tra…', 'Checking…')
+              : t('Kiểm tra yêu cầu giữ chỗ', 'Check hold request')}
           </button>
           <button
+            type="button"
             className="button button-secondary"
             disabled={busy}
             onClick={() => {
@@ -179,7 +202,7 @@ export function MyBookingsPage() {
               setPending(null)
             }}
           >
-            Bỏ bản nháp
+            {t('Bỏ bản nháp', 'Discard draft')}
           </button>
           {error && (
             <p className="auth-error" role="alert">
@@ -199,16 +222,22 @@ export function MyBookingsPage() {
 }
 
 function GuestBookings() {
+  const { t } = usePreferences()
   const [saved] = useState(savedBookings)
   return (
     <>
       <p className="page-description">
-        <Link to="/login?next=%2Fbookings">Đăng nhập</Link> để xem đơn đã đặt
-        bằng tài khoản.
+        <Link to="/login?next=%2Fbookings">{t('Đăng nhập', 'Sign in')}</Link>{' '}
+        {t(
+          'để xem đơn đã đặt bằng tài khoản.',
+          'to view bookings made with your account.',
+        )}
       </p>
       {saved.length > 0 ? (
         <div className="guest-booking-list">
-          <h2>Đơn đặt không đăng nhập đã lưu</h2>
+          <h2>
+            {t('Đơn đặt không đăng nhập đã lưu', 'Saved guest bookings')}
+          </h2>
           {saved.map((order) => (
             <Link
               className="booking-list-card"
@@ -217,22 +246,27 @@ function GuestBookings() {
             >
               <div>
                 <h3>
-                  Đơn #{order.id} · {order.venueName}
+                  {t('Đơn', 'Booking')} #{order.id} · {order.venueName}
                 </h3>
                 <p>
                   {bookingDate(order.startsAt)} · {bookingTime(order.startsAt)}
                 </p>
               </div>
-              <span>Xem đơn →</span>
+              <span>{t('Xem đơn →', 'View booking →')}</span>
             </Link>
           ))}
         </div>
       ) : (
         <div className="request-state">
-          <h2>Chưa có đơn nào được lưu</h2>
-          <p>Nếu đã đặt sân, hãy mở liên kết tra cứu đơn bạn đã lưu.</p>
+          <h2>{t('Chưa có đơn nào được lưu', 'No saved bookings yet')}</h2>
+          <p>
+            {t(
+              'Nếu đã đặt sân, hãy mở liên kết tra cứu đơn bạn đã lưu.',
+              'If you already booked a court, open the booking lookup link you saved.',
+            )}
+          </p>
           <Link to="/venues" className="button button-primary">
-            Khám phá sân
+            {t('Khám phá sân', 'Explore Venues')}
           </Link>
         </div>
       )}

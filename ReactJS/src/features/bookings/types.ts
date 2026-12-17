@@ -17,10 +17,13 @@ export type RescheduleRecord = {
   changedAt: string
 }
 
-export function rescheduleSlotText(slot: RescheduleSlot) {
+export function rescheduleSlotText(slot: RescheduleSlot, lang: 'vi' | 'en' = 'vi') {
   const first = bookingDate(slot.startsAt)
   const last = bookingDate(slot.endsAt)
-  const dates = first === last ? first : `${first} đến ${last}, ${repeatText(slot.weekdays)}`
+  const dates =
+    first === last
+      ? first
+      : `${first} ${lang === 'en' ? 'to' : 'đến'} ${last}, ${repeatText(slot.weekdays, lang)}`
   return `${slot.courtName} · ${dates} · ${bookingTime(slot.startsAt)}–${bookingTime(slot.endsAt)}`
 }
 export const cancellationStatusNames: Record<CancellationStatus, string> = {
@@ -74,10 +77,12 @@ export type RecurringSelection = SelectedSlot & {
   weekdays?: number[]
 }
 export const weekdayNames = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7']
+export const weekdayNamesEn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 export const weekOrder = [1, 2, 3, 4, 5, 6, 0]
-export function repeatText(weekdays?: number[]) {
-  if (!weekdays || weekdays.length === 7) return 'Hằng ngày'
-  return weekOrder.filter((day) => weekdays.includes(day)).map((day) => weekdayNames[day]).join(', ')
+export function repeatText(weekdays?: number[], lang: 'vi' | 'en' = 'vi') {
+  if (!weekdays || weekdays.length === 7) return lang === 'en' ? 'Daily' : 'Hằng ngày'
+  const names = lang === 'en' ? weekdayNamesEn : weekdayNames
+  return weekOrder.filter((day) => weekdays.includes(day)).map((day) => names[day]).join(', ')
 }
 export type BookingQuote = Selection & {
   venueId: number

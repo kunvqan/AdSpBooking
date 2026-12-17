@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { InputHTMLAttributes } from 'react'
+import { usePreferences } from '../../lib/preferences.context'
 
 type Props = Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -22,6 +23,7 @@ export function AuthField({
   ...rest
 }: Props) {
   const [show, setShow] = useState(false)
+  const { t } = usePreferences()
   const password = type === 'password'
   return (
     <div className="auth-field">
@@ -53,7 +55,7 @@ export function AuthField({
             type="button"
             tabIndex={-1}
             className="field-action"
-            aria-label={`${show ? 'Ẩn' : 'Hiện'} ${label.toLowerCase()}`}
+            aria-label={`${show ? t('Ẩn', 'Hide') : t('Hiện', 'Show')} ${label.toLowerCase()}`}
             aria-pressed={show}
             onClick={() => setShow(!show)}
           >
@@ -76,7 +78,7 @@ export function AuthField({
               type="button"
               tabIndex={-1}
               className="field-action clear-field"
-              aria-label={`Xóa ${label.toLowerCase()}`}
+              aria-label={`${t('Xóa', 'Clear')} ${label.toLowerCase()}`}
               onClick={() => change('')}
             >
               <svg

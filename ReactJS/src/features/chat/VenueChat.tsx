@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/auth.context'
+import { usePreferences } from '../../lib/preferences.context'
 import { requestJson } from '../../lib/api'
 import { ChatThread } from './ChatThread'
 import { guestChats, saveGuestChat } from './storage'
@@ -14,6 +15,7 @@ export function VenueChat({
   venueName: string
 }) {
   const auth = useAuth()
+  const { t } = usePreferences()
   const user = auth.session?.user
   const [open, setOpen] = useState(false)
   const [conversation, setConversation] = useState<{
@@ -43,14 +45,16 @@ export function VenueChat({
       .catch((cause) => {
         if (!controller.signal.aborted)
           setError(
-            cause instanceof Error ? cause.message : 'Chưa mở được chat.',
+            cause instanceof Error
+              ? cause.message
+              : t('Chưa mở được chat.', 'Unable to open chat.'),
           )
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [open, user, venueId])
+  }, [open, user, venueId, t])
 
   async function start() {
     setLoading(true)
@@ -74,13 +78,16 @@ export function VenueChat({
         })
       )
         setError(
-          'Trình duyệt không lưu được mã chat. Hãy giữ trang này mở để tiếp tục trò chuyện.',
+          t(
+            'Trình duyệt không lưu được mã chat. Hãy giữ trang này mở để tiếp tục trò chuyện.',
+            'Your browser could not save the chat token. Keep this page open to continue chatting.',
+          ),
         )
     } catch (cause) {
       setError(
         cause instanceof Error
           ? cause.message
-          : 'Chưa bắt đầu được trò chuyện.',
+          : t('Chưa bắt đầu được trò chuyện.', 'Unable to start conversation.'),
       )
     } finally {
       setLoading(false)
@@ -91,10 +98,16 @@ export function VenueChat({
     <section className="venue-chat-entry">
       <div className="venue-chat-entry-heading">
         <div>
-          <h2>Chat với cụm sân</h2>
-          <p>Hỏi về sân, lịch chơi và thông tin đặt sân.</p>
+          <h2>{t('Chat với cụm sân', 'Chat with Venue')}</h2>
+          <p>
+            {t(
+              'Hỏi về sân, lịch chơi và thông tin đặt sân.',
+              'Ask about courts, availability, and booking details.',
+            )}
+          </p>
         </div>
         <button
+          type="button"
           className="button button-primary"
           aria-expanded={open}
           disabled={auth.status !== 'ready'}
@@ -103,12 +116,16 @@ export function VenueChat({
             setLoading(!open)
           }}
         >
-          {open ? 'Thu gọn chat' : 'Chat với cụm sân'}
+          {open
+            ? t('Thu gọn chat', 'Hide chat')
+            : t('Chat với cụm sân', 'Chat with venue')}
         </button>
       </div>
       {open && (
         <>
-          {loading && <p role="status">Đang mở trò chuyện…</p>}
+          {loading && (
+            <p role="status">{t('Đang mở trò chuyện…', 'Opening chat…')}</p>
+          )}
           {!loading && !conversation && (
             <form
               className="venue-chat-start"
@@ -119,11 +136,14 @@ export function VenueChat({
             >
               {user ? (
                 <p>
-                  Bắt đầu trò chuyện với tên <strong>{user.name}</strong>.
+                  {t('Bắt đầu trò chuyện với tên', 'Start chatting as')}{' '}
+                  <strong>{user.name}</strong>.
                 </p>
               ) : (
                 <div className="form-field">
-                  <label htmlFor={`chat-name-${venueId}`}>Tên của bạn</label>
+                  <label htmlFor={`chat-name-${venueId}`}>
+                    {t('Tên của bạn', 'Your name')}
+                  </label>
                   <input
                     id={`chat-name-${venueId}`}
                     value={name}
@@ -133,16 +153,19 @@ export function VenueChat({
                     autoComplete="name"
                   />
                   <p className="page-description">
-                    Cuộc chat Guest được mở lại trong cùng phiên trình duyệt.
-                    Không chia sẻ mã truy cập của bạn.
+                    {t(
+                      'Cuộc chat Guest được mở lại trong cùng phiên trình duyệt. Không chia sẻ mã truy cập của bạn.',
+                      'Guest chats can be reopened within the same browser session. Do not share your access token.',
+                    )}
                   </p>
                 </div>
               )}
               <button
+                type="submit"
                 className="button button-primary"
                 disabled={loading || (!user && !name.trim())}
               >
-                Bắt đầu trò chuyện
+                {t('Bắt đầu trò chuyện', 'Start conversation')}
               </button>
             </form>
           )}
@@ -159,7 +182,7 @@ export function VenueChat({
             </p>
           )}
           <Link className="back-link" to="/messages">
-            Mở danh sách trò chuyện →
+            {t('Mở danh sách trò chuyện →', 'Open all conversations →')}
           </Link>
         </>
       )}

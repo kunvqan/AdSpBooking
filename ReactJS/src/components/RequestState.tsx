@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react'
+import { usePreferences } from '../lib/preferences.context'
 
 export class PageErrorBoundary extends Component<
   { children: ReactNode; fallback: ReactNode },
@@ -31,12 +32,13 @@ export function ErrorState({
   message: string
   retry: () => void
 }) {
+  const { t } = usePreferences()
   return (
     <div className="request-state error-state" role="alert">
-      <h2>Chưa thể tải dữ liệu</h2>
+      <h2>{t('Chưa thể tải dữ liệu', 'Unable to load data')}</h2>
       <p>{message}</p>
       <button className="button button-secondary" type="button" onClick={retry}>
-        Thử lại
+        {t('Thử lại', 'Try again')}
       </button>
     </div>
   )

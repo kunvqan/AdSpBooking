@@ -1,6 +1,7 @@
 import { useCallback, useEffect, type FormEvent } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { useAuth } from '../features/auth/auth.context'
+import { usePreferences } from '../lib/preferences.context'
 import { ErrorState, LoadingState } from '../components/RequestState'
 import {
   getManagedBookings,
@@ -13,12 +14,16 @@ import {
   cancellationStatusNames,
   bookingTime,
   money,
+  type BookingStatus,
+  type CancellationStatus,
 } from '../features/bookings/types'
 import { ApiError } from '../lib/api'
 import { useApiResource } from '../lib/useApiResource'
 
 export function ManagedBookingsPage({ venueId }: { venueId: string }) {
   const userId = useAuth().session?.user?.id
+  const { t, lang, bookingStatusLabel, cancellationStatusLabel } =
+    usePreferences()
   const { search } = useLocation()
   const [params, setParams] = useSearchParams()
   const path = managementBookingsPath(venueId)
@@ -37,8 +42,8 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
   const hasFilters = Boolean(date || courtId || status || cancellation)
 
   useEffect(() => {
-    document.title = 'Quản lý đơn đặt | AdSpBooking'
-  }, [])
+    document.title = `${t('Quản lý đơn đặt', 'Manage Bookings')} | AdSpBooking`
+  }, [t])
 
   function setPage(page: number) {
     const next = new URLSearchParams(params)
@@ -61,12 +66,12 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
   return (
     <section className="container account-page managed-bookings">
       <Link className="back-link" to="/management">
-        ← Cụm sân được phân công
+        ← {t('Cụm sân được phân công', 'Assigned Venues')}
       </Link>
-      <p className="eyebrow">KHU VỰC QUẢN LÝ</p>
-      <h1>Đơn đặt sân</h1>
+      <p className="eyebrow">{t('KHU VỰC QUẢN LÝ', 'MANAGEMENT AREA')}</p>
+      <h1>{t('Đơn đặt sân', 'Court Bookings')}</h1>
       {resource.status === 'loading' && (
-        <LoadingState message="Đang tải đơn đặt…" />
+        <LoadingState message={t('Đang tải đơn đặt…', 'Loading bookings…')} />
       )}
       {resource.status === 'error' && (
         <>
@@ -75,7 +80,7 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
             resource.error.status === 400 &&
             search && (
               <Link to={path} className="button button-secondary">
-                Xóa bộ lọc
+                {t('Xóa bộ lọc', 'Clear filters')}
               </Link>
             )}
         </>
@@ -87,16 +92,19 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
           return (
             <>
               <p className="page-description">
-                {venue.name} · {total} đơn đặt · Giờ Việt Nam
+                {venue.name} · {total} {t('đơn đặt', 'bookings')} ·{' '}
+                {t('Giờ Việt Nam', 'Vietnam Time')}
               </p>
               <form
                 key={search}
                 onSubmit={applyFilters}
                 className="managed-booking-filters"
-                aria-label="Bộ lọc đơn đặt"
+                aria-label={t('Bộ lọc đơn đặt', 'Booking filters')}
               >
                 <div className="form-field">
-                  <label htmlFor="managed-date">Ngày chơi</label>
+                  <label htmlFor="managed-date">
+                    {t('Ngày chơi', 'Play date')}
+                  </label>
                   <input
                     id="managed-date"
                     name="date"
@@ -106,13 +114,13 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
                   />
                 </div>
                 <div className="form-field">
-                  <label htmlFor="managed-court">Sân</label>
+                  <label htmlFor="managed-court">{t('Sân', 'Court')}</label>
                   <select
                     id="managed-court"
                     name="courtId"
                     defaultValue={courtId}
                   >
-                    <option value="">Tất cả sân</option>
+                    <option value="">{t('Tất cả sân', 'All courts')}</option>
                     {courts.map((court) => (
                       <option key={court.id} value={court.id}>
                         {court.name}
@@ -121,45 +129,47 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
                   </select>
                 </div>
                 <div className="form-field">
-                  <label htmlFor="managed-status">Trạng thái đơn</label>
+                  <label htmlFor="managed-status">
+                    {t('Trạng thái đơn', 'Booking status')}
+                  </label>
                   <select
                     id="managed-status"
                     name="status"
                     defaultValue={status}
                   >
-                    <option value="">Tất cả trạng thái</option>
-                    {Object.entries(bookingStatusNames).map(
-                      ([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ),
-                    )}
+                    <option value="">
+                      {t('Tất cả trạng thái', 'All statuses')}
+                    </option>
+                    {Object.keys(bookingStatusNames).map((value) => (
+                      <option key={value} value={value}>
+                        {bookingStatusLabel(value as BookingStatus)}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="form-field">
-                  <label htmlFor="managed-cancellation">Yêu cầu hủy</label>
+                  <label htmlFor="managed-cancellation">
+                    {t('Yêu cầu hủy', 'Cancellation')}
+                  </label>
                   <select
                     id="managed-cancellation"
                     name="cancellation"
                     defaultValue={cancellation}
                   >
-                    <option value="">Tất cả đơn</option>
-                    {Object.entries(cancellationStatusNames).map(
-                      ([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ),
-                    )}
+                    <option value="">{t('Tất cả đơn', 'All bookings')}</option>
+                    {Object.keys(cancellationStatusNames).map((value) => (
+                      <option key={value} value={value}>
+                        {cancellationStatusLabel(value as CancellationStatus)}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <button type="submit" className="button button-primary">
-                  Lọc đơn
+                  {t('Lọc đơn', 'Filter')}
                 </button>
                 {hasFilters && (
                   <Link to={path} className="button button-secondary">
-                    Xóa bộ lọc
+                    {t('Xóa bộ lọc', 'Clear filters')}
                   </Link>
                 )}
               </form>
@@ -167,17 +177,17 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
                 <div className="table-scroll">
                   <table
                     className="managed-booking-table"
-                    aria-label="Danh sách đơn đặt"
+                    aria-label={t('Danh sách đơn đặt', 'Bookings list')}
                   >
                     <thead>
                       <tr>
-                        <th scope="col">Mã đơn</th>
-                        <th scope="col">Người liên hệ</th>
-                        <th scope="col">Sân</th>
-                        <th scope="col">Ngày giờ chơi</th>
-                        <th scope="col">Tổng tiền</th>
-                        <th scope="col">Trạng thái đơn</th>
-                        <th scope="col">Thanh toán</th>
+                        <th scope="col">{t('Mã đơn', 'Order ID')}</th>
+                        <th scope="col">{t('Người liên hệ', 'Contact')}</th>
+                        <th scope="col">{t('Sân', 'Court')}</th>
+                        <th scope="col">{t('Ngày giờ chơi', 'Schedule')}</th>
+                        <th scope="col">{t('Tổng tiền', 'Total')}</th>
+                        <th scope="col">{t('Trạng thái đơn', 'Status')}</th>
+                        <th scope="col">{t('Thanh toán', 'Payment')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -186,7 +196,7 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
                           <th scope="row">
                             <Link
                               to={`${path}/${order.id}${search}`}
-                              aria-label={`Xem đơn #${order.id}`}
+                              aria-label={`${t('Xem đơn', 'View booking')} #${order.id}`}
                             >
                               #{order.id}
                             </Link>
@@ -194,7 +204,9 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
                           <td>
                             {order.contactName}
                             <small>
-                              {order.isGuest ? 'Không đăng nhập' : 'Có tài khoản'}
+                              {order.isGuest
+                                ? t('Không đăng nhập', 'Guest')
+                                : t('Có tài khoản', 'Account')}
                             </small>
                           </td>
                           <td>
@@ -208,7 +220,7 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
                                   {bookingTime(order.firstSlot.startsAt)} –{' '}
                                   {bookingTime(order.firstSlot.endsAt)}
                                   {order.slotCount > 1 &&
-                                    ` · +${order.slotCount - 1} khung`}
+                                    ` · +${order.slotCount - 1} ${t('khung', 'slots')}`}
                                 </small>
                               </>
                             )}
@@ -220,15 +232,13 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
                             <span
                               className={`booking-status status-${order.status.toLowerCase()}`}
                             >
-                              {bookingStatusNames[order.status]}
+                              {bookingStatusLabel(order.status)}
                             </span>
                             {order.cancellationStatus && (
                               <small>
-                                {
-                                  cancellationStatusNames[
-                                    order.cancellationStatus
-                                  ]
-                                }
+                                {cancellationStatusLabel(
+                                  order.cancellationStatus,
+                                )}
                               </small>
                             )}
                           </td>
@@ -239,7 +249,7 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
                                 : undefined
                             }
                           >
-                            {paymentName(order.paymentStatus)}
+                            {paymentName(order.paymentStatus, lang)}
                           </td>
                         </tr>
                       ))}
@@ -250,10 +260,13 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
                 <div className="request-state">
                   <h2>
                     {total
-                      ? 'Trang này không có đơn'
+                      ? t('Trang này không có đơn', 'No bookings on this page')
                       : hasFilters
-                        ? 'Không có đơn phù hợp'
-                        : 'Cụm sân chưa có đơn đặt'}
+                        ? t('Không có đơn phù hợp', 'No matching bookings')
+                        : t(
+                            'Cụm sân chưa có đơn đặt',
+                            'This venue has no bookings yet',
+                          )}
                   </h2>
                   {total > 0 && (
                     <button
@@ -261,23 +274,26 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
                       className="button button-secondary"
                       onClick={() => setPage(1)}
                     >
-                      Về trang đầu
+                      {t('Về trang đầu', 'Back to first page')}
                     </button>
                   )}
                 </div>
               )}
               {items.length > 0 && totalPages > 1 && (
-                <nav className="pagination" aria-label="Phân trang đơn đặt">
+                <nav
+                  className="pagination"
+                  aria-label={t('Phân trang đơn đặt', 'Booking pagination')}
+                >
                   <button
                     type="button"
                     className="button button-secondary"
                     disabled={page <= 1}
                     onClick={() => setPage(page - 1)}
                   >
-                    Trang trước
+                    {t('Trang trước', 'Previous')}
                   </button>
                   <span>
-                    Trang {page} / {totalPages}
+                    {t('Trang', 'Page')} {page} / {totalPages}
                   </span>
                   <button
                     type="button"
@@ -285,7 +301,7 @@ export function ManagedBookingsPage({ venueId }: { venueId: string }) {
                     disabled={page >= totalPages}
                     onClick={() => setPage(page + 1)}
                   >
-                    Trang sau
+                    {t('Trang sau', 'Next')}
                   </button>
                 </nav>
               )}

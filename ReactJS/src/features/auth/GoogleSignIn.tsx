@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { GoogleLogin } from '@react-oauth/google'
 import { useNavigate } from 'react-router'
 import { requestJson } from '../../lib/api'
+import { usePreferences } from '../../lib/preferences.context'
 import { useAuth } from './auth.context'
 import { isGoogleConfigured } from './google.config'
 import { saveChallenge } from './types'
@@ -9,6 +10,7 @@ import type { AuthResult } from './types'
 
 export function GoogleSignIn({ next }: { next: string }) {
   const auth = useAuth()
+  const { t } = usePreferences()
   const googleEnabled = isGoogleConfigured && auth.session?.googleEnabled === true
   const navigate = useNavigate()
   const [nonce, setNonce] = useState('')
@@ -30,11 +32,13 @@ export function GoogleSignIn({ next }: { next: string }) {
       },
       () => {
         if (!controller.signal.aborted)
-          setError('Chưa thể tải đăng nhập Google.')
+          setError(
+            t('Chưa thể tải đăng nhập Google.', 'Could not load Google sign-in.'),
+          )
       },
     )
     return () => controller.abort()
-  }, [auth.status, googleEnabled, load])
+  }, [auth.status, googleEnabled, load, t])
   async function login(credential?: string) {
     if (!credential || !nonce) return
     setBusy(true)
@@ -54,7 +58,9 @@ export function GoogleSignIn({ next }: { next: string }) {
       }
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : 'Không thể đăng nhập Google.',
+        cause instanceof Error
+          ? cause.message
+          : t('Không thể đăng nhập Google.', 'Unable to sign in with Google.'),
       )
       setNonce('')
       void load()
@@ -68,10 +74,10 @@ export function GoogleSignIn({ next }: { next: string }) {
   return (
     <div className="google-signin">
       <div className="auth-divider">
-        <span>hoặc</span>
+        <span>{t('hoặc', 'or')}</span>
       </div>
       {busy ? (
-        <p role="status">Đang xác thực Google…</p>
+        <p role="status">{t('Đang xác thực Google…', 'Verifying with Google…')}</p>
       ) : nonce && auth.status === 'ready' ? (
         <GoogleLogin
           key={nonce}
@@ -80,7 +86,12 @@ export function GoogleSignIn({ next }: { next: string }) {
             void login(result.credential)
           }}
           onError={() => {
-            setError('Đăng nhập Google đã bị hủy hoặc không thành công.')
+            setError(
+              t(
+                'Đăng nhập Google đã bị hủy hoặc không thành công.',
+                'Google sign-in was cancelled or failed.',
+              ),
+            )
             void load()
               .then(setNonce)
               .catch(() => {})
@@ -100,10 +111,17 @@ export function GoogleSignIn({ next }: { next: string }) {
             setError('')
             void load()
               .then(setNonce)
-              .catch(() => setError('Chưa thể tải đăng nhập Google.'))
+              .catch(() =>
+                setError(
+                  t(
+                    'Chưa thể tải đăng nhập Google.',
+                    'Could not load Google sign-in.',
+                  ),
+                ),
+              )
           }}
         >
-          Tải đăng nhập Google
+          {t('Tải đăng nhập Google', 'Load Google Sign-In')}
         </button>
       )}
       {error && (

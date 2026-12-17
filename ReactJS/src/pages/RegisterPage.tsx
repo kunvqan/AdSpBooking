@@ -5,11 +5,13 @@ import { AuthLayout } from '../layouts/AuthLayout'
 import { AuthField } from '../features/auth/AuthField'
 import { GoogleSignIn } from '../features/auth/GoogleSignIn'
 import { useAuth } from '../features/auth/auth.context'
+import { usePreferences } from '../lib/preferences.context'
 import { safeNext, saveChallenge } from '../features/auth/types'
 import type { OtpChallenge } from '../features/auth/types'
 
 export function RegisterPage() {
   const auth = useAuth()
+  const { t } = usePreferences()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const next = safeNext(params.get('next'))
@@ -38,15 +40,30 @@ export function RegisterPage() {
         fields.phone.replace(/[\s().-]/g, ''),
       )
     )
-      invalid.phone = 'Vui lòng nhập số điện thoại Việt Nam hợp lệ.'
+      invalid.phone = t(
+        'Vui lòng nhập số điện thoại Việt Nam hợp lệ.',
+        'Please enter a valid Vietnamese phone number.',
+      )
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email.trim()))
-      invalid.email = 'Vui lòng nhập email hợp lệ.'
+      invalid.email = t(
+        'Vui lòng nhập email hợp lệ.',
+        'Please enter a valid email address.',
+      )
     if (fields.name.trim().length < 2)
-      invalid.name = 'Họ tên cần ít nhất 2 ký tự.'
+      invalid.name = t(
+        'Họ tên cần ít nhất 2 ký tự.',
+        'Full name must be at least 2 characters.',
+      )
     if (fields.password.length < 8 || fields.password.length > 128)
-      invalid.password = 'Mật khẩu cần từ 8 đến 128 ký tự.'
+      invalid.password = t(
+        'Mật khẩu cần từ 8 đến 128 ký tự.',
+        'Password must be between 8 and 128 characters.',
+      )
     if (fields.confirmPassword !== fields.password || !fields.confirmPassword)
-      invalid.confirmPassword = 'Nhập lại mật khẩu chưa khớp.'
+      invalid.confirmPassword = t(
+        'Nhập lại mật khẩu chưa khớp.',
+        'Password confirmation does not match.',
+      )
     setErrors(invalid)
     setError('')
     if (Object.keys(invalid).length) return
@@ -56,7 +73,11 @@ export function RegisterPage() {
       saveChallenge(challenge)
       navigate(`/verify-email?next=${encodeURIComponent(next)}`)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Không thể đăng ký.')
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : t('Không thể đăng ký.', 'Unable to sign up.'),
+      )
     } finally {
       setBusy(false)
     }
@@ -65,11 +86,12 @@ export function RegisterPage() {
     return <Navigate to="/account" replace />
   return (
     <AuthLayout
-      title="Đăng ký"
+      title={t('Đăng ký', 'Sign Up')}
       footer={
         <>
           <p>
-            Bạn đã có tài khoản? <Link to="/login">Đăng nhập</Link>
+            {t('Bạn đã có tài khoản?', 'Already have an account?')}{' '}
+            <Link to="/login">{t('Đăng nhập', 'Sign in')}</Link>
           </p>
           <GoogleSignIn next={next} />
         </>
@@ -78,7 +100,7 @@ export function RegisterPage() {
       <form className="auth-form" onSubmit={submit} noValidate>
         <AuthField
           id="register-phone"
-          label="Số điện thoại của bạn?"
+          label={t('Số điện thoại của bạn?', 'Your phone number')}
           type="tel"
           phone
           value={fields.phone}
@@ -87,11 +109,11 @@ export function RegisterPage() {
           required
           autoComplete="tel-national"
           maxLength={20}
-          placeholder="Nhập số điện thoại"
+          placeholder={t('Nhập số điện thoại', 'Enter phone number')}
         />
         <AuthField
           id="register-email"
-          label="Email của bạn?"
+          label={t('Email của bạn?', 'Your email')}
           type="email"
           value={fields.email}
           change={(v) => change('email', v)}
@@ -99,22 +121,22 @@ export function RegisterPage() {
           required
           autoComplete="email"
           maxLength={254}
-          placeholder="Nhập email của bạn"
+          placeholder={t('Nhập email của bạn', 'Enter your email')}
         />
         <AuthField
           id="register-name"
-          label="Tên đầy đủ (*)"
+          label={t('Tên đầy đủ (*)', 'Full name (*)')}
           value={fields.name}
           change={(v) => change('name', v)}
           error={errors.name}
           required
           autoComplete="name"
           maxLength={100}
-          placeholder="Nhập họ và tên"
+          placeholder={t('Nhập họ và tên', 'Enter full name')}
         />
         <AuthField
           id="register-password"
-          label="Mật khẩu (*)"
+          label={t('Mật khẩu (*)', 'Password (*)')}
           type="password"
           value={fields.password}
           change={(v) => change('password', v)}
@@ -122,12 +144,17 @@ export function RegisterPage() {
           required
           autoComplete="new-password"
           maxLength={128}
-          placeholder="Nhập mật khẩu (*)"
+          placeholder={t('Nhập mật khẩu (*)', 'Enter password (*)')}
         />
-        <p className="auth-hint">Mật khẩu từ 8 đến 128 ký tự.</p>
+        <p className="auth-hint">
+          {t(
+            'Mật khẩu từ 8 đến 128 ký tự.',
+            'Password must be 8 to 128 characters.',
+          )}
+        </p>
         <AuthField
           id="register-confirm"
-          label="Nhập lại mật khẩu"
+          label={t('Nhập lại mật khẩu', 'Confirm password')}
           type="password"
           value={fields.confirmPassword}
           change={(v) => change('confirmPassword', v)}
@@ -135,7 +162,7 @@ export function RegisterPage() {
           required
           autoComplete="new-password"
           maxLength={128}
-          placeholder="Nhập lại mật khẩu"
+          placeholder={t('Nhập lại mật khẩu', 'Re-enter password')}
         />
         {error && (
           <p className="auth-error" role="alert">
@@ -147,10 +174,15 @@ export function RegisterPage() {
           className="auth-submit"
           disabled={busy || auth.status !== 'ready'}
         >
-          {busy ? 'ĐANG GỬI OTP…' : 'ĐĂNG KÝ'}
+          {busy
+            ? t('ĐANG GỬI OTP…', 'SENDING OTP…')
+            : t('ĐĂNG KÝ', 'SIGN UP')}
         </button>
         <p className="auth-hint auth-center">
-          Tài khoản được tạo sau khi bạn xác thực OTP qua email.
+          {t(
+            'Tài khoản được tạo sau khi bạn xác thực OTP qua email.',
+            'Your account will be created after email OTP verification.',
+          )}
         </p>
       </form>
     </AuthLayout>

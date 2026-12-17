@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useAuth } from '../auth/auth.context'
+import { usePreferences } from '../../lib/preferences.context'
 import { ApiError, requestJson } from '../../lib/api'
 import { chatSocket } from './realtime'
 import type { ChatMessage, MessagePage } from './types'
@@ -20,6 +21,7 @@ export function ChatThread({
   onUpdated?: () => void
 }) {
   const auth = useAuth()
+  const { t, lang } = usePreferences()
   const inputId = useId()
   const [page, setPage] = useState<MessagePage | null>(null)
   const [items, setItems] = useState<ChatMessage[]>([])
@@ -79,7 +81,9 @@ export function ChatThread({
           socket.disconnect()
         }
         setError(
-          cause instanceof Error ? cause.message : 'Chưa tải được tin nhắn.',
+          cause instanceof Error
+            ? cause.message
+            : t('Chưa tải được tin nhắn.', 'Unable to load messages.'),
         )
       } finally {
         running = false
@@ -116,7 +120,7 @@ export function ChatThread({
       socket.disconnect()
       window.removeEventListener('focus', refresh)
     }
-  }, [id, token, path, onUpdated])
+  }, [id, token, path, onUpdated, t])
 
   useEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight
@@ -141,7 +145,11 @@ export function ChatThread({
       setItems((current) => merge(current, result.items))
       setHasOlder(result.hasMore)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Chưa tải được tin cũ.')
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : t('Chưa tải được tin cũ.', 'Unable to load older messages.'),
+      )
     } finally {
       setOlderBusy(false)
     }
@@ -156,7 +164,12 @@ export function ChatThread({
       onUpdated?.()
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
-        setError('Cuộc trò chuyện đã được nhân viên khác tiếp nhận.')
+        setError(
+          t(
+            'Cuộc trò chuyện đã được nhân viên khác tiếp nhận.',
+            'This conversation has already been claimed by another staff member.',
+          ),
+        )
         setPage((current) =>
           current
             ? {
@@ -170,7 +183,11 @@ export function ChatThread({
             : current,
         )
       } else {
-        setError(cause instanceof Error ? cause.message : 'Chưa thể tiếp nhận.')
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : t('Chưa thể tiếp nhận.', 'Unable to claim conversation.'),
+        )
         syncRef.current()
       }
       onUpdated?.()
@@ -198,7 +215,9 @@ export function ChatThread({
       onUpdated?.()
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : 'Chưa gửi được tin nhắn.',
+        cause instanceof Error
+          ? cause.message
+          : t('Chưa gửi được tin nhắn.', 'Unable to send message.'),
       )
     } finally {
       setBusy(false)
@@ -207,7 +226,10 @@ export function ChatThread({
 
   const conversation = page?.conversation
   return (
-    <section className="venue-chat-thread" aria-label="Nội dung trò chuyện">
+    <section
+      className="venue-chat-thread"
+      aria-label={t('Nội dung trò chuyện', 'Conversation messages')}
+    >
       {conversation && (
         <header className="venue-chat-thread-heading">
           <div>
@@ -218,44 +240,58 @@ export function ChatThread({
             </h2>
             <p>
               {conversation.managerName
-                ? `Người phụ trách: ${conversation.managerName}`
-                : 'Đang chờ nhân viên hoặc chủ sân tiếp nhận.'}
+                ? `${t('Người phụ trách:', 'Assigned to:')} ${conversation.managerName}`
+                : t(
+                    'Đang chờ nhân viên hoặc chủ sân tiếp nhận.',
+                    'Waiting for venue staff or owner to join.',
+                  )}
             </p>
             <small role="status">
-              {connected ? 'Đã kết nối' : 'Đang kết nối lại…'}
+              {connected
+                ? t('Đã kết nối', 'Connected')
+                : t('Đang kết nối lại…', 'Reconnecting…')}
             </small>
           </div>
           {conversation.canClaim && (
             <button
+              type="button"
               className="button button-primary"
               disabled={busy}
               onClick={() => void claim()}
             >
-              Tiếp nhận trò chuyện
+              {t('Tiếp nhận trò chuyện', 'Claim conversation')}
             </button>
           )}
         </header>
       )}
-      {!page && !error && <p role="status">Đang tải cuộc trò chuyện…</p>}
+      {!page && !error && (
+        <p role="status">
+          {t('Đang tải cuộc trò chuyện…', 'Loading conversation…')}
+        </p>
+      )}
       {hasOlder && (
         <button
+          type="button"
           className="button button-secondary"
           disabled={olderBusy}
           onClick={() => void loadOlder()}
         >
-          Tải tin nhắn cũ hơn
+          {t('Tải tin nhắn cũ hơn', 'Load older messages')}
         </button>
       )}
       {!unavailable && (
         <div
           className="venue-chat-log"
           role="log"
-          aria-label="Tin nhắn cụm sân"
+          aria-label={t('Tin nhắn cụm sân', 'Venue chat messages')}
           ref={list}
         >
           {page && !items.length && (
             <p className="page-description">
-              Bạn có thể gửi câu hỏi ngay tại đây.
+              {t(
+                'Bạn có thể gửi câu hỏi ngay tại đây.',
+                'Feel free to send a question right here.',
+              )}
             </p>
           )}
           {items.map((message) => (
@@ -266,9 +302,12 @@ export function ChatThread({
               <p>{message.text}</p>
               <small>
                 {message.senderName} ·{' '}
-                {new Date(message.sentAt).toLocaleString('vi-VN', {
-                  timeZone: 'Asia/Ho_Chi_Minh',
-                })}
+                {new Date(message.sentAt).toLocaleString(
+                  lang === 'en' ? 'en-US' : 'vi-VN',
+                  {
+                    timeZone: 'Asia/Ho_Chi_Minh',
+                  },
+                )}
               </small>
             </article>
           ))}
@@ -282,7 +321,7 @@ export function ChatThread({
             void send()
           }}
         >
-          <label htmlFor={inputId}>Tin nhắn</label>
+          <label htmlFor={inputId}>{t('Tin nhắn', 'Message')}</label>
           <textarea
             id={inputId}
             rows={3}
@@ -293,10 +332,11 @@ export function ChatThread({
             required
           />
           <button
+            type="submit"
             className="button button-primary"
             disabled={busy || !draft.trim()}
           >
-            {busy ? 'Đang gửi…' : 'Gửi tin nhắn'}
+            {busy ? t('Đang gửi…', 'Sending…') : t('Gửi tin nhắn', 'Send message')}
           </button>
         </form>
       )}
@@ -307,10 +347,11 @@ export function ChatThread({
       )}
       {!unavailable && error && (
         <button
+          type="button"
           className="button button-secondary"
           onClick={() => syncRef.current()}
         >
-          Thử lại
+          {t('Thử lại', 'Try again')}
         </button>
       )}
     </section>

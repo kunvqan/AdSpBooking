@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { ErrorState, LoadingState } from '../../components/RequestState'
+import { usePreferences } from '../../lib/preferences.context'
 import { useApiResource } from '../../lib/useApiResource'
 import { money } from '../bookings/types'
 import { getCourtPrices } from './api'
@@ -18,6 +19,7 @@ export function CourtPricePreview({
   date: string
   revision?: number
 }) {
+  const { t } = usePreferences()
   const load = useCallback(
     (signal: AbortSignal) => getCourtPrices(courtId, date, signal),
     [courtId, date],
@@ -29,7 +31,7 @@ export function CourtPricePreview({
   return (
     <div className="prices-result" aria-live="polite">
       {resource.status === 'loading' && (
-        <LoadingState message="Đang tải bảng giá…" />
+        <LoadingState message={t('Đang tải bảng giá…', 'Loading price table…')} />
       )}
       {resource.status === 'error' && (
         <ErrorState message={resource.error.message} retry={retry} />
@@ -40,10 +42,16 @@ export function CourtPricePreview({
 }
 
 export function PriceTable({ prices }: { prices: CourtPrices }) {
+  const { t } = usePreferences()
   if (prices.periods.length === 0)
     return (
       <div className="request-state">
-        <p>Chưa có bảng giá cho ngày đã chọn.</p>
+        <p>
+          {t(
+            'Chưa có bảng giá cho ngày đã chọn.',
+            'No pricing configured for the selected date.',
+          )}
+        </p>
       </div>
     )
 
@@ -52,19 +60,24 @@ export function PriceTable({ prices }: { prices: CourtPrices }) {
       <div
         className="table-scroll"
         role="region"
-        aria-label="Bảng giá sân"
+        aria-label={t('Bảng giá sân', 'Court pricing table')}
         tabIndex={0}
       >
         <table className="price-table">
           <caption className="sr-only">
-            Giá thuê sân theo khoảng giờ vào ngày {prices.date}
+            {t(
+              `Giá thuê sân theo khoảng giờ vào ngày ${prices.date}`,
+              `Hourly court pricing for ${prices.date}`,
+            )}
           </caption>
           <thead>
             <tr>
-              <th scope="col">Khoảng giờ</th>
-              <th scope="col">Giá / giờ</th>
-              <th scope="col">Giá / {prices.blockMinutes} phút</th>
-              <th scope="col">Áp dụng</th>
+              <th scope="col">{t('Khoảng giờ', 'Time range')}</th>
+              <th scope="col">{t('Giá / giờ', 'Price / hour')}</th>
+              <th scope="col">
+                {t(`Giá / ${prices.blockMinutes} phút`, `Price / ${prices.blockMinutes} min`)}
+              </th>
+              <th scope="col">{t('Áp dụng', 'Applied rule')}</th>
             </tr>
           </thead>
           <tbody>
@@ -83,10 +96,10 @@ export function PriceTable({ prices }: { prices: CourtPrices }) {
                 <td>
                   <span className={`price-source source-${period.source}`}>
                     {period.source === 'date'
-                      ? 'Giá ngày cụ thể'
+                      ? t('Giá ngày cụ thể', 'Special date rate')
                       : period.source === 'missing'
-                        ? 'Chưa có bảng giá'
-                        : 'Giá theo thứ'}
+                        ? t('Chưa có bảng giá', 'No rate set')
+                        : t('Giá theo thứ', 'Weekday rate')}
                   </span>
                 </td>
               </tr>
@@ -95,8 +108,10 @@ export function PriceTable({ prices }: { prices: CourtPrices }) {
         </table>
       </div>
       <p className="table-note">
-        Giá mỗi {prices.blockMinutes} phút là giá cho một block, không phải tổng
-        tiền của cả khoảng giờ trong dòng.
+        {t(
+          `Giá mỗi ${prices.blockMinutes} phút là giá cho một block, không phải tổng tiền của cả khoảng giờ trong dòng.`,
+          `Price per ${prices.blockMinutes} minutes is for a single slot block, not the total of the entire time range shown in the row.`,
+        )}
       </p>
     </>
   )

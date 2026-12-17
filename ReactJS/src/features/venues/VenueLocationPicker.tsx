@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Map as MapInstance, Marker as MapMarker } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { requestJson } from '../../lib/api'
+import { usePreferences } from '../../lib/preferences.context'
 import {
   LOCATION_TILE_URL,
   LOCATION_TILE_ATTRIBUTION,
@@ -19,6 +20,8 @@ type Props = {
 }
 
 export function VenueLocationPicker(props: Props) {
+  const { t } = usePreferences()
+  const tRef = useRef(t)
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapInstance | null>(null)
   const marker = useRef<MapMarker | null>(null)
@@ -39,6 +42,7 @@ export function VenueLocationPicker(props: Props) {
   const [mapAttempt, setMapAttempt] = useState(0)
   useEffect(() => {
     current.current = props
+    tRef.current = t
   })
 
   function begin() {
@@ -65,7 +69,12 @@ export function VenueLocationPicker(props: Props) {
     finish(id)
     current.current.change(position, address)
     setResults([])
-    setMessage('Đã chọn vị trí. Kiểm tra lại địa chỉ đầy đủ trước khi lưu.')
+    setMessage(
+      tRef.current(
+        'Đã chọn vị trí. Kiểm tra lại địa chỉ đầy đủ trước khi lưu.',
+        'Location selected. Please verify the full address before saving.',
+      ),
+    )
   }
   function pick(position: VenuePosition) {
     if (current.current.disabled) return
@@ -84,11 +93,17 @@ export function VenueLocationPicker(props: Props) {
             // Keep the exact pin; reverse results can refer to a nearby OSM object.
             current.current.change(position, item.address)
             setMessage(
-              'Đã điền địa chỉ gần ghim. Hãy kiểm tra số nhà/hẻm trước khi lưu.',
+              tRef.current(
+                'Đã điền địa chỉ gần ghim. Hãy kiểm tra số nhà/hẻm trước khi lưu.',
+                'Filled nearby address for this pin. Please check street number/alley before saving.',
+              ),
             )
           } else
             setMessage(
-              'Chưa tìm thấy địa chỉ ở ghim này. Nhập địa chỉ, rồi dùng nút đặt ghim ở giữa bản đồ để giữ địa chỉ đã nhập.',
+              tRef.current(
+                'Chưa tìm thấy địa chỉ ở ghim này. Nhập địa chỉ, rồi dùng nút đặt ghim ở giữa bản đồ để giữ địa chỉ đã nhập.',
+                'No address found at this pin. Type your address and use "Drop pin at map center" to keep it.',
+              ),
             )
         })
         .catch((error: unknown) => {
@@ -96,7 +111,10 @@ export function VenueLocationPicker(props: Props) {
             setMessage(
               error instanceof Error
                 ? error.message
-                : 'Chưa tra được địa chỉ. Ghim vẫn được giữ.',
+                : tRef.current(
+                    'Chưa tra được địa chỉ. Ghim vẫn được giữ.',
+                    'Could not look up address. Your pin is still preserved.',
+                  ),
             )
         })
         .finally(() => finish(id))
@@ -106,7 +124,12 @@ export function VenueLocationPicker(props: Props) {
     if (current.current.disabled || busy) return
     const query = current.current.address.trim()
     if (query.length < 3) {
-      setMessage('Nhập ít nhất 3 ký tự địa chỉ trước khi tìm.')
+      setMessage(
+        t(
+          'Nhập ít nhất 3 ký tự địa chỉ trước khi tìm.',
+          'Enter at least 3 characters of the address to search.',
+        ),
+      )
       return
     }
     const { id, controller } = begin()
@@ -121,12 +144,20 @@ export function VenueLocationPicker(props: Props) {
       setResults(data.items)
       if (!data.items.length)
         setMessage(
-          'Không tìm thấy địa chỉ. Thử thêm phường, tỉnh/thành hoặc chọn ghim trên bản đồ.',
+          tRef.current(
+            'Không tìm thấy địa chỉ. Thử thêm phường, tỉnh/thành hoặc chọn ghim trên bản đồ.',
+            'No address found. Try adding ward, province/city, or drop a pin on the map.',
+          ),
         )
     } catch (error) {
       if (!controller.signal.aborted && request.current.id === id)
         setMessage(
-          error instanceof Error ? error.message : 'Chưa tìm được địa chỉ.',
+          error instanceof Error
+            ? error.message
+            : tRef.current(
+                'Chưa tìm được địa chỉ.',
+                'Unable to search address.',
+              ),
         )
     } finally {
       finish(id)
@@ -142,7 +173,10 @@ export function VenueLocationPicker(props: Props) {
       if (!disposed && !interactive.current) {
         setMapLoading(false)
         setMapError(
-          'Bản đồ tải quá lâu. Kiểm tra kết nối mạng rồi bấm Thử tải lại bản đồ; dữ liệu đang nhập vẫn được giữ.',
+          tRef.current(
+            'Bản đồ tải quá lâu. Kiểm tra kết nối mạng rồi bấm Thử tải lại bản đồ; dữ liệu đang nhập vẫn được giữ.',
+            'Map took too long to load. Check your connection and retry; your form input will be kept.',
+          ),
         )
       }
     }, 12000)
@@ -176,8 +210,11 @@ export function VenueLocationPicker(props: Props) {
               iconSize: [24, 30],
               iconAnchor: [12, 30],
             }),
-            title: 'Vị trí cụm sân — kéo để điều chỉnh',
-            alt: 'Ghim vị trí cụm sân',
+            title: tRef.current(
+              'Vị trí cụm sân — kéo để điều chỉnh',
+              'Venue location — drag to adjust',
+            ),
+            alt: tRef.current('Ghim vị trí cụm sân', 'Venue location pin'),
           },
         )
         pin.dragging?.disable()
@@ -228,7 +265,10 @@ export function VenueLocationPicker(props: Props) {
           clearTimeout(loadingTimeout)
           setMapLoading(false)
           setMapError(
-            'Chưa tải được một phần ảnh bản đồ. Kiểm tra kết nối mạng rồi bấm Thử tải lại bản đồ; thông tin đang nhập vẫn được giữ.',
+            tRef.current(
+              'Chưa tải được một phần ảnh bản đồ. Kiểm tra kết nối mạng rồi bấm Thử tải lại bản đồ; thông tin đang nhập vẫn được giữ.',
+              'Some map tiles failed to load. Check your connection and retry; your form data is kept.',
+            ),
           )
         })
         tiles.addTo(instance)
@@ -246,7 +286,10 @@ export function VenueLocationPicker(props: Props) {
             error,
           )
           setMapError(
-            'Chưa mở được bản đồ. Bấm Thử tải lại bản đồ hoặc dùng Tìm địa chỉ để chọn vị trí.',
+            tRef.current(
+              'Chưa mở được bản đồ. Bấm Thử tải lại bản đồ hoặc dùng Tìm địa chỉ để chọn vị trí.',
+              'Could not initialize map. Retry loading or use Address Search to pick a location.',
+            ),
           )
         }
       })
@@ -283,11 +326,13 @@ export function VenueLocationPicker(props: Props) {
   return (
     <section
       className="venue-location-section"
-      aria-label="Chọn vị trí cụm sân"
+      aria-label={t('Chọn vị trí cụm sân', 'Pick venue location')}
     >
       <p className="auth-hint">
-        Nhập địa chỉ ở trên rồi bấm Tìm địa chỉ. Chọn kết quả hoặc click/kéo
-        ghim để xác định vị trí; không cần nhập kinh độ, vĩ độ.
+        {t(
+          'Nhập địa chỉ ở trên rồi bấm Tìm địa chỉ. Chọn kết quả hoặc click/kéo ghim để xác định vị trí; không cần nhập kinh độ, vĩ độ.',
+          'Enter the address above and click Search Address. Choose a result or click/drag the map pin — no need to type coordinates manually.',
+        )}
       </p>
       <button
         type="button"
@@ -295,7 +340,7 @@ export function VenueLocationPicker(props: Props) {
         disabled={props.disabled || busy}
         onClick={() => void search()}
       >
-        Tìm địa chỉ
+        {t('Tìm địa chỉ', 'Search Address')}
       </button>
       {visibleResults.length > 0 && (
         <ul className="venue-location-results">
@@ -321,9 +366,11 @@ export function VenueLocationPicker(props: Props) {
       <div
         ref={container}
         className="venue-location-picker"
-        aria-label="Bản đồ chọn vị trí cụm sân"
+        aria-label={t('Bản đồ chọn vị trí cụm sân', 'Venue location map picker')}
       />
-      {mapLoading && <p role="status">Đang tải bản đồ…</p>}
+      {mapLoading && (
+        <p role="status">{t('Đang tải bản đồ…', 'Loading map…')}</p>
+      )}
       {mapError && <p role="status">{mapError}</p>}
       {mapError && (
         <button
@@ -337,7 +384,7 @@ export function VenueLocationPicker(props: Props) {
             setMapAttempt((value) => value + 1)
           }}
         >
-          Thử tải lại bản đồ
+          {t('Thử tải lại bản đồ', 'Retry loading map')}
         </button>
       )}
       <div className="managed-booking-actions">
@@ -348,7 +395,12 @@ export function VenueLocationPicker(props: Props) {
           onClick={() => {
             const center = map.current?.getCenter()
             if (!center) {
-              setMessage('Chưa mở được bản đồ. Hãy chọn một kết quả tìm kiếm.')
+              setMessage(
+                t(
+                  'Chưa mở được bản đồ. Hãy chọn một kết quả tìm kiếm.',
+                  'Map is not ready yet. Please select a search result.',
+                ),
+              )
               return
             }
             choose({
@@ -357,7 +409,10 @@ export function VenueLocationPicker(props: Props) {
             })
           }}
         >
-          Đặt ghim ở giữa bản đồ, giữ địa chỉ đã nhập
+          {t(
+            'Đặt ghim ở giữa bản đồ, giữ địa chỉ đã nhập',
+            'Drop pin at map center, keep typed address',
+          )}
         </button>
         {props.position && (
           <button
@@ -366,23 +421,31 @@ export function VenueLocationPicker(props: Props) {
             disabled={props.disabled || busy}
             onClick={() => {
               current.current.change(null)
-              setMessage('Đã bỏ vị trí ghim.')
+              setMessage(t('Đã bỏ vị trí ghim.', 'Map pin removed.'))
             }}
           >
-            Bỏ ghim
+            {t('Bỏ ghim', 'Remove pin')}
           </button>
         )}
       </div>
       <p className="auth-hint">
         {props.position
-          ? 'Đã có vị trí ghim; cụm sẽ xuất hiện trên bản đồ khi công khai.'
-          : 'Chưa có vị trí ghim. Nếu chỉ lưu địa chỉ, cụm sẽ chưa xuất hiện trên bản đồ tổng quan.'}
+          ? t(
+              'Đã có vị trí ghim; cụm sẽ xuất hiện trên bản đồ khi công khai.',
+              'Pin location set; this venue will appear on the public map once published.',
+            )
+          : t(
+              'Chưa có vị trí ghim. Nếu chỉ lưu địa chỉ, cụm sẽ chưa xuất hiện trên bản đồ tổng quan.',
+              'No map pin set. Saving only text address will not show this venue on the map.',
+            )}
       </p>
-      {busy && <p role="status">Đang tra địa chỉ…</p>}
+      {busy && <p role="status">{t('Đang tra địa chỉ…', 'Looking up address…')}</p>}
       {message && <p role="status">{message}</p>}
       <p className="auth-hint">
-        Khi tìm/chọn ghim, địa chỉ hoặc vị trí cơ sở được gửi tới Nominatim. Dữ
-        liệu ©{' '}
+        {t(
+          'Khi tìm/chọn ghim, địa chỉ hoặc vị trí cơ sở được gửi tới Nominatim. Dữ liệu © ',
+          'When searching/pinning, the address or coordinates are sent to Nominatim. Data © ',
+        )}
         <a
           href="https://www.openstreetmap.org/copyright"
           target="_blank"
@@ -396,7 +459,7 @@ export function VenueLocationPicker(props: Props) {
           target="_blank"
           rel="noopener noreferrer"
         >
-          Chính sách sử dụng
+          {t('Chính sách sử dụng', 'Usage Policy')}
         </a>
         .
       </p>

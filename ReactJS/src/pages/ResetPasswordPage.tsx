@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import { AuthLayout } from '../layouts/AuthLayout'
 import { AuthField } from '../features/auth/AuthField'
 import { useAuth } from '../features/auth/auth.context'
+import { usePreferences } from '../lib/preferences.context'
 import type { AuthResult } from '../features/auth/types'
 
 function resetTicket(): { resetToken: string; expiresAt: number } | null {
@@ -22,6 +23,7 @@ function resetTicket(): { resetToken: string; expiresAt: number } | null {
 }
 export function ResetPasswordPage() {
   const auth = useAuth()
+  const { t } = usePreferences()
   const navigate = useNavigate()
   const [ticket] = useState(resetTicket)
   const [password, setPassword] = useState('')
@@ -32,7 +34,9 @@ export function ResetPasswordPage() {
     event.preventDefault()
     if (!ticket) return
     if (password !== confirmation) {
-      setError('Nhập lại mật khẩu chưa khớp.')
+      setError(
+        t('Nhập lại mật khẩu chưa khớp.', 'Password confirmation does not match.'),
+      )
       return
     }
     setBusy(true)
@@ -51,7 +55,9 @@ export function ResetPasswordPage() {
       navigate('/login', { replace: true, state: { notice: result.message } })
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : 'Không thể đặt lại mật khẩu.',
+        cause instanceof Error
+          ? cause.message
+          : t('Không thể đặt lại mật khẩu.', 'Unable to reset password.'),
       )
     } finally {
       setBusy(false)
@@ -59,31 +65,36 @@ export function ResetPasswordPage() {
   }
   return (
     <AuthLayout
-      title="Đặt lại mật khẩu"
+      title={t('Đặt lại mật khẩu', 'Reset Password')}
       footer={
         <p>
-          <Link to="/login">Quay lại đăng nhập</Link>
+          <Link to="/login">{t('Quay lại đăng nhập', 'Back to sign in')}</Link>
         </p>
       }
     >
       {!ticket ? (
         <div className="auth-form">
           <p className="auth-intro">
-            Yêu cầu đã hết hạn hoặc chưa xác thực OTP.
+            {t(
+              'Yêu cầu đã hết hạn hoặc chưa xác thực OTP.',
+              'The request has expired or OTP has not been verified.',
+            )}
           </p>
           <Link className="auth-submit" to="/forgot-password">
-            Yêu cầu mã mới
+            {t('Yêu cầu mã mới', 'Request a new code')}
           </Link>
         </div>
       ) : (
         <form className="auth-form" onSubmit={submit}>
           <p className="auth-intro">
-            Đặt mật khẩu mới từ 8 đến 128 ký tự. Các phiên đăng nhập cũ sẽ bị
-            thu hồi.
+            {t(
+              'Đặt mật khẩu mới từ 8 đến 128 ký tự. Các phiên đăng nhập cũ sẽ bị thu hồi.',
+              'Choose a new password (8–128 characters). Existing sessions will be signed out.',
+            )}
           </p>
           <AuthField
             id="reset-password"
-            label="Mật khẩu mới (*)"
+            label={t('Mật khẩu mới (*)', 'New password (*)')}
             type="password"
             value={password}
             change={setPassword}
@@ -91,11 +102,11 @@ export function ResetPasswordPage() {
             minLength={8}
             maxLength={128}
             autoComplete="new-password"
-            placeholder="Nhập mật khẩu mới"
+            placeholder={t('Nhập mật khẩu mới', 'Enter new password')}
           />
           <AuthField
             id="reset-confirm"
-            label="Nhập lại mật khẩu"
+            label={t('Nhập lại mật khẩu', 'Confirm password')}
             type="password"
             value={confirmation}
             change={setConfirmation}
@@ -103,7 +114,7 @@ export function ResetPasswordPage() {
             minLength={8}
             maxLength={128}
             autoComplete="new-password"
-            placeholder="Nhập lại mật khẩu mới"
+            placeholder={t('Nhập lại mật khẩu mới', 'Re-enter new password')}
           />
           {error && (
             <p className="auth-error" role="alert">
@@ -111,10 +122,13 @@ export function ResetPasswordPage() {
             </p>
           )}
           <button
+            type="submit"
             className="auth-submit"
             disabled={busy || auth.status !== 'ready'}
           >
-            {busy ? 'ĐANG CẬP NHẬT…' : 'ĐỔI MẬT KHẨU'}
+            {busy
+              ? t('ĐANG CẬP NHẬT…', 'UPDATING…')
+              : t('ĐỔI MẬT KHẨU', 'CHANGE PASSWORD')}
           </button>
         </form>
       )}
