@@ -349,7 +349,7 @@ export function VenuesPage() {
                       {t('Trang trước', 'Previous')}
                     </Link>
                   ) : (
-                    <button className="button button-secondary" disabled>
+                    <button type="button" className="button button-secondary" disabled>
                       {t('Trang trước', 'Previous')}
                     </button>
                   )}
@@ -367,7 +367,7 @@ export function VenuesPage() {
                       <Icon name="arrow" />
                     </Link>
                   ) : (
-                    <button className="button button-secondary" disabled>
+                    <button type="button" className="button button-secondary" disabled>
                       {t('Trang sau', 'Next')}
                     </button>
                   )}

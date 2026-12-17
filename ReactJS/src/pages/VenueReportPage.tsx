@@ -235,7 +235,7 @@ export function VenueReportPage() {
             required
           />
         </div>
-        <button className="button button-primary">
+        <button type="submit" className="button button-primary">
           {t('Xem báo cáo', 'View Report')}
         </button>
       </form>

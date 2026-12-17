@@ -3,34 +3,26 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { COURT_HOURS, resolvePrices } from './pricing.js';
 import type { MapBounds } from './map-bounds.js';
 
+const CITY_ALIASES: [RegExp, string][] = [
+  [
+    /^(?:TP\.?\s*HCM|TPHCM|(?:Thành phố|TP\.?)\s*Hồ Chí Minh|Hồ Chí Minh)$/i,
+    'TP. Hồ Chí Minh',
+  ],
+  [/^(?:(?:Thành phố|TP\.?)\s*Hà Nội|Hà Nội)$/i, 'TP. Hà Nội'],
+  [/^(?:(?:Thành phố|TP\.?)\s*Đà Nẵng|Đà Nẵng)$/i, 'TP. Đà Nẵng'],
+  [/^(?:(?:Thành phố|TP\.?)\s*Cần Thơ|Cần Thơ)$/i, 'TP. Cần Thơ'],
+  [/^(?:(?:Thành phố|TP\.?)\s*Hải Phòng|Hải Phòng)$/i, 'TP. Hải Phòng'],
+  [/^(?:(?:Thành phố|TP\.?)\s*Huế|Huế)$/i, 'TP. Huế'],
+];
+
 function normalizeProvince(raw: string): string {
   const cleaned = raw.trim();
-  if (
-    /^(?:TP\.?\s*HCM|TPHCM|(?:Thành phố|TP\.?)\s*Hồ Chí Minh|Hồ Chí Minh)$/i.test(
-      cleaned,
-    )
-  ) {
-    return 'TP. Hồ Chí Minh';
-  }
-  if (/^(?:(?:Thành phố|TP\.?)\s*Hà Nội|Hà Nội)$/i.test(cleaned)) {
-    return 'TP. Hà Nội';
-  }
-  if (/^(?:(?:Thành phố|TP\.?)\s*Đà Nẵng|Đà Nẵng)$/i.test(cleaned)) {
-    return 'TP. Đà Nẵng';
-  }
-  if (/^(?:(?:Thành phố|TP\.?)\s*Cần Thơ|Cần Thơ)$/i.test(cleaned)) {
-    return 'TP. Cần Thơ';
-  }
-  if (/^(?:(?:Thành phố|TP\.?)\s*Hải Phòng|Hải Phòng)$/i.test(cleaned)) {
-    return 'TP. Hải Phòng';
-  }
-  if (/^(?:(?:Thành phố|TP\.?)\s*Huế|Huế)$/i.test(cleaned)) {
-    return 'TP. Huế';
-  }
+  const matched = CITY_ALIASES.find(([pattern]) => pattern.test(cleaned));
+  if (matched) return matched[1];
   return cleaned.replace(/^Thành phố\s+/i, 'TP. ').replace(/^TP\s+/i, 'TP. ');
 }
 
-function parseAddressLocation(address: string): {
+export function parseAddressLocation(address: string): {
   province: string;
   ward: string;
 } {
