@@ -242,6 +242,94 @@ test('venue map uses real coordinates, bounded public results and production HTT
         assert.equal(list.body.items.length, 6);
       },
     );
+
+    await t.test(
+      'venues list filters by province and ward and exposes normalized location options',
+      async () => {
+        const { parseAddressLocation } = await import(
+          '../dist/venues/venues.service.js'
+        );
+        assert.deepEqual(
+          parseAddressLocation(
+            '18 Hoàng Diệu 2, P. Linh Trung, TP. Thủ Đức, TP. HCM',
+          ),
+          { province: 'TP. Hồ Chí Minh', ward: 'Phường Linh Trung' },
+        );
+        assert.deepEqual(
+          parseAddressLocation('52 Thành Thái, P. 12, Q. 10, TP. HCM'),
+          { province: 'TP. Hồ Chí Minh', ward: 'Phường 12 (Q. 10)' },
+        );
+        assert.deepEqual(
+          parseAddressLocation('10 Trần Phú, X. Hòa Phước, Huyện Hòa Vang, Đà Nẵng'),
+          { province: 'TP. Đà Nẵng', ward: 'Xã Hòa Phước' },
+        );
+        assert.deepEqual(
+          parseAddressLocation('12 Lê Lợi, TT. Trảng Bom, Tỉnh Đồng Nai'),
+          { province: 'Tỉnh Đồng Nai', ward: 'Thị trấn Trảng Bom' },
+        );
+        assert.deepEqual(parseAddressLocation('100 Cầu Giấy, Hà Nội'), {
+          province: 'TP. Hà Nội',
+          ward: '',
+        });
+        assert.deepEqual(parseAddressLocation('Khu A, Bình Dương'), {
+          province: 'Bình Dương',
+          ward: '',
+        });
+
+        const tag = f.tag + '-loc-';
+        const v1 = await f.prisma.cumSan.create({
+          data: {
+            tenCumSan: tag + 'hcm-1',
+            diaChi: 'Số 10, P. 12, Q. 10, TP. HCM',
+            kinhDo: 106.664,
+            viDo: 10.771,
+          },
+        });
+        const v2 = await f.prisma.cumSan.create({
+          data: {
+            tenCumSan: tag + 'hn-1',
+            diaChi: 'Số 20, Phường Dịch Vọng, Thành phố Hà Nội',
+            kinhDo: 105.79,
+            viDo: 21.03,
+          },
+        });
+        extra.push(v1.maCumSan, v2.maCumSan);
+
+        const byProvince = await guest.get(
+          '/venues?' +
+            new URLSearchParams({ q: tag, province: 'TP. Hà Nội' }),
+        );
+        assert.equal(byProvince.status, 200);
+        assert.equal(byProvince.body.total, 1);
+        assert.equal(byProvince.body.items[0].id, v2.maCumSan);
+        assert(
+          byProvince.body.locations.some((loc) => loc.province === 'TP. Hà Nội'),
+        );
+
+        const byWard = await guest.get(
+          '/venues?' +
+            new URLSearchParams({
+              q: tag,
+              province: 'TP. Hồ Chí Minh',
+              ward: 'Phường 12 (Q. 10)',
+            }),
+        );
+        assert.equal(byWard.status, 200);
+        assert.equal(byWard.body.total, 1);
+        assert.equal(byWard.body.items[0].id, v1.maCumSan);
+
+        const noMatch = await guest.get(
+          '/venues?' +
+            new URLSearchParams({
+              q: tag,
+              province: 'TP. Hồ Chí Minh',
+              ward: 'Phường Không Tồn Tại',
+            }),
+        );
+        assert.equal(noMatch.status, 200);
+        assert.equal(noMatch.body.total, 0);
+      },
+    );
   } finally {
     if (extra.length)
       await f.prisma.cumSan.deleteMany({ where: { maCumSan: { in: extra } } });

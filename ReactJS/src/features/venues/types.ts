@@ -18,12 +18,19 @@ export type VenueSummary = {
   managers?: VenueManager[]
 }
 
+export type VenueLocationOption = {
+  province: string
+  count: number
+  wards: { name: string; count: number }[]
+}
+
 export type VenueList = {
   items: VenueSummary[]
   total: number
   page: number
   pageSize: number
   totalPages: number
+  locations?: VenueLocationOption[]
 }
 
 export type VenueMapItem = VenueSummary & {

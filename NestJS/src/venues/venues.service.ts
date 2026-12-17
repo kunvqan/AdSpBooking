@@ -3,6 +3,90 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { COURT_HOURS, resolvePrices } from './pricing.js';
 import type { MapBounds } from './map-bounds.js';
 
+const CITY_ALIASES: [RegExp, string][] = [
+  [
+    /^(?:TP\.?\s*HCM|TPHCM|(?:Thành phố|TP\.?)\s*Hồ Chí Minh|Hồ Chí Minh)$/i,
+    'TP. Hồ Chí Minh',
+  ],
+  [/^(?:(?:Thành phố|TP\.?)\s*Hà Nội|Hà Nội)$/i, 'TP. Hà Nội'],
+  [/^(?:(?:Thành phố|TP\.?)\s*Đà Nẵng|Đà Nẵng)$/i, 'TP. Đà Nẵng'],
+  [/^(?:(?:Thành phố|TP\.?)\s*Cần Thơ|Cần Thơ)$/i, 'TP. Cần Thơ'],
+  [/^(?:(?:Thành phố|TP\.?)\s*Hải Phòng|Hải Phòng)$/i, 'TP. Hải Phòng'],
+  [/^(?:(?:Thành phố|TP\.?)\s*Huế|Huế)$/i, 'TP. Huế'],
+];
+
+function normalizeProvince(raw: string): string {
+  const cleaned = raw.trim();
+  const matched = CITY_ALIASES.find(([pattern]) => pattern.test(cleaned));
+  if (matched) return matched[1];
+  return cleaned.replace(/^Thành phố\s+/i, 'TP. ').replace(/^TP\s+/i, 'TP. ');
+}
+
+export function parseAddressLocation(address: string): {
+  province: string;
+  ward: string;
+} {
+  const parts = address
+    .split(',')
+    .map((part) => part.trim())
+    .filter(
+      (part) =>
+        Boolean(part) &&
+        !/^\d{4,6}$/.test(part) &&
+        !/^(?:việt nam|vietnam)$/i.test(part),
+    );
+
+  let province = '';
+  let district = '';
+  let ward = '';
+
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const part = parts[i];
+    if (
+      !province &&
+      !/^(?:TP\.?|Thành phố)\s*Thủ Đức$/i.test(part) &&
+      (/^(?:Tỉnh|TP\.?|Thành phố)\s+/i.test(part) ||
+        /^(?:TP\.?\s*HCM|TPHCM|Hồ Chí Minh|Hà Nội|Đà Nẵng|Cần Thơ|Hải Phòng|Huế)$/i.test(
+          part,
+        ))
+    ) {
+      province = normalizeProvince(part);
+      continue;
+    }
+    if (
+      !district &&
+      (/^(?:Q\.|Quận|H\.|Huyện|TX\.|Thị xã)\s+/i.test(part) ||
+        /^(?:TP\.?|Thành phố)\s*Thủ Đức$/i.test(part))
+    ) {
+      district = part
+        .replace(/^Quận\s+/i, 'Q. ')
+        .replace(/^Thành phố\s+/i, 'TP. ');
+      continue;
+    }
+    if (!ward && /^(?:P\.|Phường|X\.|Xã|TT\.|Thị trấn)\s+/i.test(part)) {
+      ward = part
+        .replace(/^P\.\s*/i, 'Phường ')
+        .replace(/^X\.\s*/i, 'Xã ')
+        .replace(/^TT\.\s*/i, 'Thị trấn ');
+    }
+  }
+
+  if (!province && parts.length > 0) {
+    const last = parts[parts.length - 1];
+    if (
+      !/^(?:P\.|Phường|X\.|Xã|TT\.|Thị trấn|Q\.|Quận|H\.|Huyện)\s+/i.test(last)
+    ) {
+      province = normalizeProvince(last);
+    }
+  }
+
+  if (ward && /^Phường\s+\d+$/i.test(ward) && district) {
+    ward = `${ward} (${district})`;
+  }
+
+  return { province, ward };
+}
+
 @Injectable()
 export class VenuesService {
   constructor(private readonly prisma: PrismaService) {}
@@ -66,7 +150,13 @@ export class VenuesService {
     };
   }
 
-  async list(query: string, page: number, pageSize: number) {
+  async list(
+    query: string,
+    page: number,
+    pageSize: number,
+    province = '',
+    ward = '',
+  ) {
     const where = {
       congKhai: true,
       ...(query
@@ -78,22 +168,69 @@ export class VenuesService {
           }
         : {}),
     };
-    const [total, venues] = await this.prisma.$transaction([
-      this.prisma.cumSan.count({ where }),
+    const [allAddresses, candidates] = await this.prisma.$transaction([
+      this.prisma.cumSan.findMany({
+        where: { congKhai: true },
+        select: { diaChi: true },
+      }),
       this.prisma.cumSan.findMany({
         where,
         orderBy: { maCumSan: 'asc' },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
         select: {
           maCumSan: true,
           tenCumSan: true,
           diaChi: true,
-          anh: { orderBy: { maAnh: 'asc' }, take: 1, select: { duongDan: true } },
+          anh: {
+            orderBy: { maAnh: 'asc' },
+            take: 1,
+            select: { duongDan: true },
+          },
           danhSachSan: { select: { trangThai: true } },
         },
       }),
     ]);
+
+    const provinceMap = new Map<
+      string,
+      { count: number; wards: Map<string, number> }
+    >();
+    for (const row of allAddresses) {
+      const parsed = parseAddressLocation(row.diaChi);
+      if (!parsed.province) continue;
+      let entry = provinceMap.get(parsed.province);
+      if (!entry) {
+        entry = { count: 0, wards: new Map() };
+        provinceMap.set(parsed.province, entry);
+      }
+      entry.count++;
+      if (parsed.ward) {
+        entry.wards.set(parsed.ward, (entry.wards.get(parsed.ward) ?? 0) + 1);
+      }
+    }
+    const locations = [...provinceMap.entries()]
+      .map(([name, info]) => ({
+        province: name,
+        count: info.count,
+        wards: [...info.wards.entries()]
+          .map(([wardName, count]) => ({ name: wardName, count }))
+          .sort((a, b) => a.name.localeCompare(b.name, 'vi', { numeric: true })),
+      }))
+      .sort((a, b) => a.province.localeCompare(b.province, 'vi'));
+
+    const filtered =
+      province || ward
+        ? candidates.filter((venue) => {
+            const parsed = parseAddressLocation(venue.diaChi);
+            if (province && parsed.province !== province) return false;
+            if (ward && parsed.ward !== ward) return false;
+            return true;
+          })
+        : candidates;
+
+    const total = filtered.length;
+    const start = (page - 1) * pageSize;
+    const venues = filtered.slice(start, start + pageSize);
+
     return {
       items: venues.map((venue) => ({
         id: venue.maCumSan,
@@ -109,6 +246,7 @@ export class VenuesService {
       page,
       pageSize,
       totalPages: Math.ceil(total / pageSize),
+      locations,
     };
   }
 

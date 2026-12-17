@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import { Link } from 'react-router'
 import type { ReactNode } from 'react'
 import { useAuth } from '../features/auth/auth.context'
+import { usePreferences } from '../lib/preferences.context'
+import { PreferenceControls } from './PublicLayout'
 
 export function AuthLayout({
   title,
@@ -13,26 +15,30 @@ export function AuthLayout({
   footer?: ReactNode
 }) {
   const auth = useAuth()
+  const { t } = usePreferences()
   useEffect(() => {
     document.title = `${title} | AdSpBooking`
   }, [title])
   return (
     <main className="auth-page site-theme">
-      <Link to="/venues" className="auth-home">
-        ← AdSpBooking
-      </Link>
+      <div className="auth-top-bar">
+        <Link to="/venues" className="auth-home">
+          ← AdSpBooking
+        </Link>
+        <PreferenceControls />
+      </div>
       <div className="auth-container">
         <h1>{title}</h1>
         {auth.status === 'error' && (
           <div className="auth-connection-error" role="alert">
-            Không thể kết nối máy chủ.{' '}
+            {t('Không thể kết nối máy chủ.', 'Unable to connect to server.')}{' '}
             <button
               type="button"
               onClick={() => {
                 void auth.refresh().catch(() => {})
               }}
             >
-              Thử lại
+              {t('Thử lại', 'Retry')}
             </button>
           </div>
         )}

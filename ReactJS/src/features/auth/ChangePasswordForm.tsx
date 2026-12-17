@@ -2,9 +2,11 @@ import { useState, type SubmitEvent } from 'react'
 import { AuthField } from './AuthField'
 import { useAuth } from './auth.context'
 import type { SessionInfo } from './types'
+import { usePreferences } from '../../lib/preferences.context'
 
 export function ChangePasswordForm() {
   const auth = useAuth()
+  const { t } = usePreferences()
   const [open, setOpen] = useState(false)
   const [currentPassword, setCurrentPassword] = useState('')
   const [password, setPassword] = useState('')
@@ -54,12 +56,14 @@ export function ChangePasswordForm() {
       {open ? (
         <form className="account-password-form" onSubmit={submit}>
           <p>
-            Mật khẩu mới cần từ 8 đến 128 ký tự. Các phiên đăng nhập khác sẽ
-            hết hiệu lực sau khi lưu.
+            {t(
+              'Mật khẩu mới cần từ 8 đến 128 ký tự. Các phiên đăng nhập khác sẽ hết hiệu lực sau khi lưu.',
+              'New password must be 8–128 characters. Other signed-in sessions will be signed out after saving.',
+            )}
           </p>
           <AuthField
             id="account-current-password"
-            label="Mật khẩu hiện tại"
+            label={t('Mật khẩu hiện tại', 'Current password')}
             type="password"
             autoComplete="current-password"
             required
@@ -70,7 +74,7 @@ export function ChangePasswordForm() {
           />
           <AuthField
             id="account-new-password"
-            label="Mật khẩu mới"
+            label={t('Mật khẩu mới', 'New password')}
             type="password"
             autoComplete="new-password"
             required
@@ -82,7 +86,7 @@ export function ChangePasswordForm() {
           />
           <AuthField
             id="account-confirm-password"
-            label="Nhập lại mật khẩu mới"
+            label={t('Nhập lại mật khẩu mới', 'Confirm new password')}
             type="password"
             autoComplete="new-password"
             required
@@ -103,7 +107,9 @@ export function ChangePasswordForm() {
               className="button button-primary"
               disabled={busy}
             >
-              {busy ? 'Đang lưu…' : 'Lưu mật khẩu mới'}
+              {busy
+                ? t('Đang lưu…', 'Saving…')
+                : t('Lưu mật khẩu mới', 'Save New Password')}
             </button>
             <button
               type="button"
@@ -111,7 +117,7 @@ export function ChangePasswordForm() {
               onClick={close}
               disabled={busy}
             >
-              Hủy
+              {t('Hủy', 'Cancel')}
             </button>
           </div>
         </form>
@@ -125,11 +131,11 @@ export function ChangePasswordForm() {
               setOpen(true)
             }}
           >
-            Đổi mật khẩu
+            {t('Đổi mật khẩu', 'Change Password')}
           </button>
           {saved && (
             <p className="auth-success" role="status">
-              Đã đổi mật khẩu.
+              {t('Đã đổi mật khẩu.', 'Password updated.')}
             </p>
           )}
         </>

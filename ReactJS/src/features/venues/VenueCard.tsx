@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { imageUrl } from './api'
 import type { VenueSummary } from './types'
+import { usePreferences } from '../../lib/preferences.context'
 
 export function CourtArtwork({ variant = 0 }: { variant?: number }) {
   return (
@@ -37,6 +38,7 @@ export function VenueCard({
   venue: VenueSummary
   returnTo: string
 }) {
+  const { t } = usePreferences()
   const [failedImage, setFailedImage] = useState<string | null>(null)
   const cover = venue.coverImageUrl ? imageUrl(venue.coverImageUrl) : null
   return (
@@ -62,7 +64,7 @@ export function VenueCard({
         )}
         <span className="sport-tag">
           <Icon name="court" />
-          Cầu lông
+          {t('Cầu lông', 'Badminton')}
         </span>
       </Link>
       <div className="venue-card-body">
@@ -82,20 +84,20 @@ export function VenueCard({
         </p>
         <div className="venue-card-meta">
           <span>
-            <strong>{venue.courtCount}</strong> sân
+            <strong>{venue.courtCount}</strong> {t('sân', 'courts')}
           </span>
           <span className="active-count">
             <span className="status-dot" />
-            {venue.activeCourtCount} sân đang hoạt động
+            {venue.activeCourtCount} {t('sân đang hoạt động', 'active')}
           </span>
         </div>
         <Link
           className="card-link"
           to={`/venues/${venue.id}`}
           state={{ from: returnTo }}
-          aria-label={`Xem chi tiết ${venue.name}`}
+          aria-label={t(`Xem chi tiết ${venue.name}`, `View details for ${venue.name}`)}
         >
-          Xem chi tiết
+          {t('Xem chi tiết', 'View details')}
           <Icon name="arrow" />
         </Link>
       </div>

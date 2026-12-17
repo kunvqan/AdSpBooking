@@ -36,11 +36,15 @@ export class VenuesController {
     @Query('q') query: unknown,
     @Query('page') page: unknown,
     @Query('pageSize') pageSize: unknown,
+    @Query('province') province: unknown,
+    @Query('ward') ward: unknown,
   ) {
     return this.venues.list(
       searchText(query),
       positiveInteger(page, 'Trang', 1, 1_000_000),
       positiveInteger(pageSize, 'Số kết quả', 6, 24),
+      searchText(province),
+      searchText(ward),
     );
   }
 
