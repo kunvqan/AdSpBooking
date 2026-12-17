@@ -5,6 +5,7 @@ import { requestJson } from '../lib/api'
 import { useApiResource } from '../lib/useApiResource'
 import { ErrorState, LoadingState } from '../components/RequestState'
 import { useAuth } from '../features/auth/auth.context'
+import { usePreferences } from '../lib/preferences.context'
 import {
   money,
   bookingStatusNames,
@@ -100,6 +101,7 @@ function previousMonthRange(today: string) {
 
 export function VenueReportPage() {
   const auth = useAuth()
+  const { t } = usePreferences()
   const user = auth.session?.user
   const { id = '' } = useParams()
   const [params, setParams] = useSearchParams()
@@ -170,38 +172,41 @@ export function VenueReportPage() {
   return (
     <section className="container account-page">
       <Link className="back-link" to="/management">
-        ← Quản lý cụm sân
+        ← {t('Quản lý cụm sân', 'Managed Venues')}
       </Link>
-      <h1>Báo cáo cụm sân</h1>
+      <h1>{t('Báo cáo cụm sân', 'Venue Reports')}</h1>
 
-      <div className="report-presets" aria-label="Chọn nhanh khoảng thời gian">
+      <div
+        className="report-presets"
+        aria-label={t('Chọn nhanh khoảng thời gian', 'Quick date range')}
+      >
         <button
           type="button"
           className={`report-preset ${from === today && to === today ? 'is-active' : ''}`}
           onClick={() => applyRange(today, today)}
         >
-          Hôm nay
+          {t('Hôm nay', 'Today')}
         </button>
         <button
           type="button"
           className={`report-preset ${from === shiftDays(today, -6) && to === today ? 'is-active' : ''}`}
           onClick={() => applyRange(shiftDays(today, -6), today)}
         >
-          7 ngày qua
+          {t('7 ngày qua', 'Last 7 Days')}
         </button>
         <button
           type="button"
           className={`report-preset ${from === today.slice(0, 7) + '-01' && to === today ? 'is-active' : ''}`}
           onClick={() => applyRange(today.slice(0, 7) + '-01', today)}
         >
-          Tháng này
+          {t('Tháng này', 'This Month')}
         </button>
         <button
           type="button"
           className={`report-preset ${from === prevMonth.from && to === prevMonth.to ? 'is-active' : ''}`}
           onClick={() => applyRange(prevMonth.from, prevMonth.to)}
         >
-          Tháng trước
+          {t('Tháng trước', 'Last Month')}
         </button>
       </div>
 
@@ -211,7 +216,7 @@ export function VenueReportPage() {
         onSubmit={submit}
       >
         <div className="form-field">
-          <label htmlFor="report-from">Từ ngày</label>
+          <label htmlFor="report-from">{t('Từ ngày', 'From')}</label>
           <input
             id="report-from"
             name="from"
@@ -221,7 +226,7 @@ export function VenueReportPage() {
           />
         </div>
         <div className="form-field">
-          <label htmlFor="report-to">Đến ngày</label>
+          <label htmlFor="report-to">{t('Đến ngày', 'To')}</label>
           <input
             id="report-to"
             name="to"
@@ -230,7 +235,9 @@ export function VenueReportPage() {
             required
           />
         </div>
-        <button className="button button-primary">Xem báo cáo</button>
+        <button className="button button-primary">
+          {t('Xem báo cáo', 'View Report')}
+        </button>
       </form>
       <p className="page-description">
         Giờ Việt Nam. Tiền theo ngày thanh toán thành công (kể cả đơn sau đó bị

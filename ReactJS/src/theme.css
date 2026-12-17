@@ -251,3 +251,306 @@
 .site-theme .not-found-number {
   color: #c6dfd4;
 }
+
+/* =========================================================
+   Dark Mode (toggled via html[data-theme='dark'])
+   ========================================================= */
+html[data-theme='dark'],
+html[data-theme='dark'] body {
+  background: #0b1220;
+  color: #e2e8f0;
+}
+
+html[data-theme='dark'] .site-theme {
+  --brand: #10b981;
+  --brand-hover: #059669;
+  --brand-soft: #0f2922;
+  --ink: #f1f5f9;
+  --muted: #94a3b8;
+  --line: #243247;
+  --page: #0b1220;
+  color: var(--ink);
+  background: var(--page);
+}
+
+html[data-theme='dark'] .site-theme :is(.site-header, .discovery-hero) {
+  background: #0f172a;
+  border-color: var(--line);
+}
+
+html[data-theme='dark'] .site-theme .brand {
+  color: #f8fafc;
+}
+
+html[data-theme='dark'] .site-theme .brand-mark > span {
+  border-color: #0f172a;
+}
+
+html[data-theme='dark'] .site-theme :is(.nav-link, .header-auth-link, .back-link) {
+  color: #cbd5e1;
+}
+
+html[data-theme='dark'] .site-theme .hero-art .artwork-orbit {
+  background: #132235;
+  border-color: var(--line);
+}
+
+html[data-theme='dark'] .site-theme :is(.venue-card, .venue-overview, .courts-panel,
+  .pricing-panel, .account-card, .management-card, .application-card,
+  .auth-card, .search-form, .venue-home-filters, .managed-booking-filters, .court-management-form,
+  .booking-receipt, .booking-list-card, .booking-panel, .payment-panel,
+  .venue-booking-entry, .venue-map-sidebar, .venue-map-result,
+  .venue-map-search, .venue-view-switch, .access-dialog, .table-scroll,
+  .report-table-wrap, .managed-booking-table, .report-table, .price-table,
+  .admin-users-table, .chat-panel, .chat-card, .chat-list-item,
+  .chat-composer, .chat-thread) {
+  background: #131d2e;
+  border-color: var(--line);
+  color: #e2e8f0;
+}
+
+html[data-theme='dark'] .site-theme :is(.venue-card:hover, .booking-list-card:hover,
+  .chat-list-item:hover) {
+  border-color: #10b981;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme='dark'] .site-theme :is(.court-artwork, .court-artwork.artwork-1) {
+  background: #0f2520;
+  color: #34d399;
+}
+
+html[data-theme='dark'] .site-theme .hero-art .court-artwork {
+  background: transparent;
+}
+
+html[data-theme='dark'] .site-theme :is(.court-choice, .court-choice-copy strong,
+  .venue-card-meta strong, .account-details dd, .price-table td,
+  .price-table tbody th, .receipt-fields dd, .price-table td:nth-child(2),
+  .form-field label, .auth-field > label, .auth-input-wrap > input,
+  .search-form input, .venue-map-select, .venue-map-popup,
+  .managed-booking-table td, .report-table td, .admin-users-table td,
+  .venue-managers-names, .report-stat-card .report-stat-value,
+  .report-toggle-check) {
+  color: #e2e8f0;
+}
+
+html[data-theme='dark'] .site-theme .court-choice {
+  background: #162336;
+  border-color: var(--line);
+}
+
+html[data-theme='dark'] .site-theme .sport-tag {
+  background: rgba(15, 23, 42, 0.88);
+  color: #6ee7b7;
+  border-color: #243247;
+}
+
+html[data-theme='dark'] .site-theme :is(.button-secondary, .google-retry,
+  .report-preset, .report-chip, .pref-btn, .avatar-trigger) {
+  background: #162336;
+  border-color: #2b3c56;
+  color: #e2e8f0;
+}
+
+html[data-theme='dark'] .site-theme :is(.button-secondary:hover, .field-action:hover,
+  .report-preset:hover, .report-chip:hover, .pref-btn:hover,
+  .avatar-trigger:hover, .avatar-trigger.is-open) {
+  background: #1c2d45;
+  border-color: #10b981;
+  color: #6ee7b7;
+}
+
+html[data-theme='dark'] .site-theme .report-preset.is-active {
+  background: #10b981;
+  border-color: #10b981;
+  color: #052e1e;
+}
+
+html[data-theme='dark'] .site-theme .report-chip.is-active {
+  background: #0f2922;
+  border-color: #10b981;
+  color: #6ee7b7;
+}
+
+html[data-theme='dark'] .site-theme :is(.button:disabled, .auth-submit:disabled) {
+  background: #1e293b;
+  color: #64748b;
+  border-color: #243247;
+}
+
+html[data-theme='dark'] .site-theme :is(.form-field input, .form-field select,
+  .admin-search input, .access-dialog select, .application-review textarea,
+  .auth-input-wrap, .report-search-input, .chat-composer input,
+  .chat-composer textarea, .venue-area-field > select, .venue-home-filter-field > select) {
+  background: #0f172a;
+  color: #f1f5f9;
+  border-color: #2b3c56;
+}
+
+html[data-theme='dark'] .site-theme :is(.venue-area-field > label, .venue-home-filter-field > label) {
+  color: #cbd5e1;
+}
+
+html[data-theme='dark'] .site-theme :is(.form-field input, .form-field select):disabled {
+  background: #162032;
+  color: #64748b;
+}
+
+html[data-theme='dark'] .site-theme :is(.price-table thead, .admin-users-table th,
+  .managed-booking-table thead, .report-table th) {
+  background: #0f172a;
+  color: #94a3b8;
+}
+
+html[data-theme='dark'] .site-theme :is(.request-state:not(.error-state),
+  .inline-notice:not(.maintenance-notice), .venue-managers-preview,
+  .venue-managers-list li) {
+  background: #101a2a;
+  border-color: var(--line);
+  color: #cbd5e1;
+}
+
+html[data-theme='dark'] .site-theme .role-count-badge {
+  background: #1e334a;
+  color: #6ee7b7;
+}
+
+html[data-theme='dark'] .site-theme .avatar-dropdown {
+  background: #131d2e;
+  border-color: #2b3c56;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+}
+
+html[data-theme='dark'] .site-theme .avatar-dropdown-header {
+  background: #0f172a;
+  border-bottom-color: var(--line);
+}
+
+html[data-theme='dark'] .site-theme .avatar-dropdown-user strong {
+  color: #f8fafc;
+}
+
+html[data-theme='dark'] .site-theme .avatar-dropdown-user span {
+  color: #94a3b8;
+}
+
+html[data-theme='dark'] .site-theme .avatar-dropdown-user small {
+  color: #34d399;
+}
+
+html[data-theme='dark'] .site-theme .avatar-dropdown-group {
+  border-bottom-color: var(--line);
+}
+
+html[data-theme='dark'] .site-theme .avatar-dropdown-item {
+  color: #e2e8f0;
+}
+
+html[data-theme='dark'] .site-theme .avatar-dropdown-item:hover {
+  background: #1b2a40;
+  color: #6ee7b7;
+}
+
+html[data-theme='dark'] .site-theme .avatar-dropdown-danger {
+  color: #f87171;
+}
+
+html[data-theme='dark'] .site-theme .avatar-dropdown-danger:hover {
+  background: #3b1820;
+  color: #fca5a5;
+}
+
+html[data-theme='dark'] .site-theme.auth-page {
+  background: linear-gradient(#0f172a 0 220px, #0b1220 220px);
+}
+
+html[data-theme='dark'] .site-theme .auth-tabs > button {
+  background: #0f172a;
+  color: #94a3b8;
+}
+
+html[data-theme='dark'] .site-theme .auth-tabs > button[aria-selected='true'] {
+  background: #131d2e;
+  color: #34d399;
+}
+
+html[data-theme='dark'] .site-theme .auth-footer {
+  color: #94a3b8;
+}
+
+html[data-theme='dark'] .site-theme .phone-prefix {
+  color: #cbd5e1;
+}
+
+html[data-theme='dark'] .site-theme .verified-tag {
+  background: #0f2922;
+  color: #6ee7b7;
+}
+
+html[data-theme='dark'] .site-theme .status-confirmed {
+  background: #0f2e24;
+  color: #6ee7b7;
+}
+
+html[data-theme='dark'] .site-theme .status-pending_payment {
+  background: #36280d;
+  color: #fcd34d;
+}
+
+html[data-theme='dark'] .site-theme .status-cancelled {
+  background: #3b1820;
+  color: #fca5a5;
+}
+
+html[data-theme='dark'] .site-theme .status-expired,
+html[data-theme='dark'] .site-theme .status-released {
+  background: #1e293b;
+  color: #94a3b8;
+}
+
+/* Dark mode for the visual booking page (outside .site-theme) */
+html[data-theme='dark'] .app-shell:not(.site-theme) .site-header {
+  background: #0f172a;
+  border-color: #243247;
+}
+
+html[data-theme='dark'] .app-shell:not(.site-theme) .brand {
+  color: #f8fafc;
+}
+
+html[data-theme='dark'] .app-shell:not(.site-theme) .nav-link {
+  color: #cbd5e1;
+}
+
+html[data-theme='dark'] .app-shell:not(.site-theme) :is(.pref-btn, .avatar-trigger) {
+  background: #162336;
+  border-color: #2b3c56;
+  color: #e2e8f0;
+}
+
+html[data-theme='dark'] .app-shell:not(.site-theme) .avatar-dropdown {
+  background: #131d2e;
+  border-color: #2b3c56;
+}
+
+html[data-theme='dark'] .app-shell:not(.site-theme) .avatar-dropdown-header {
+  background: #0f172a;
+  border-bottom-color: #243247;
+}
+
+html[data-theme='dark'] .app-shell:not(.site-theme) .avatar-dropdown-user strong,
+html[data-theme='dark'] .app-shell:not(.site-theme) .avatar-dropdown-item {
+  color: #e2e8f0;
+}
+
+html[data-theme='dark'] .app-shell:not(.site-theme) .site-footer {
+  color: #94a3b8;
+  border-color: #243247;
+}
+
+@media (max-width: 640px) {
+  .avatar-trigger-name {
+    max-width: 96px;
+  }
+}

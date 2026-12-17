@@ -1,15 +1,16 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../features/auth/auth.context'
-import { roleNames } from '../features/auth/types'
 import { managementBookingsPath } from '../features/bookings/management'
 import { requestJson } from '../lib/api'
 import { useApiResource } from '../lib/useApiResource'
 import { ErrorState, LoadingState } from '../components/RequestState'
 import type { VenueSummary } from '../features/venues/types'
+import { usePreferences } from '../lib/preferences.context'
 
 export function ManagementPage() {
   const auth = useAuth()
+  const { t, roleLabel } = usePreferences()
   const user = auth.session?.user
   const [removing, setRemoving] = useState<number | null>(null)
   const [notice, setNotice] = useState('')
@@ -35,27 +36,35 @@ export function ManagementPage() {
   }
   return (
     <section className="container account-page">
-      <p className="eyebrow">KHU VỰC QUẢN LÝ</p>
-      <h1>Cụm sân được phân công</h1>
+      <p className="eyebrow">{t('KHU VỰC QUẢN LÝ', 'MANAGEMENT')}</p>
+      <h1>{t('Cụm sân được phân công', 'Managed Venues')}</h1>
       {user?.role === 'ADMIN' && (
         <Link className="button button-primary" to="/admin/owner-applications">
-          Duyệt đăng ký chủ sân
+          {t('Duyệt đăng ký chủ sân', 'Review Owner Applications')}
         </Link>
       )}
       {user?.role === 'OWNER' && (
         <Link className="button button-secondary" to="/owner-registration">
-          Đăng ký thêm cụm sân
+          {t('Đăng ký thêm cụm sân', 'Register Another Venue')}
         </Link>
       )}
       <p className="page-description">
-        {user && roleNames[user.role]} ·{' '}
+        {user && roleLabel(user.role)} ·{' '}
         {user?.role === 'ADMIN'
-          ? 'Bạn có quyền xem toàn bộ cụm sân.'
-          : 'Chỉ các cụm sân được quản trị viên phân công xuất hiện ở đây.'}
+          ? t(
+              'Bạn có quyền xem toàn bộ cụm sân.',
+              'You can oversee all venues across the platform.',
+            )
+          : t(
+              'Chỉ các cụm sân được quản trị viên phân công xuất hiện ở đây.',
+              'Only venues assigned to your account appear here.',
+            )}
       </p>
       {notice && <p role="status">{notice}</p>}
       {resource.status === 'loading' && (
-        <LoadingState message="Đang tải phạm vi quản lý…" />
+        <LoadingState
+          message={t('Đang tải phạm vi quản lý…', 'Loading managed venues…')}
+        />
       )}
       {resource.status === 'error' && (
         <ErrorState message={resource.error.message} retry={retry} />
@@ -65,17 +74,20 @@ export function ManagementPage() {
           <div className="management-grid">
             {resource.data.items.map((venue) => (
               <article className="management-card" key={venue.id}>
-                <span className="sport-tag-static">Cầu lông</span>
+                <span className="sport-tag-static">
+                  {t('Cầu lông', 'Badminton')}
+                </span>
                 <h2>{venue.name}</h2>
                 <p>{venue.address}</p>
                 <p>
                   {venue.published === false
-                    ? 'Đang ẩn với khách'
-                    : 'Đang công khai'}
+                    ? t('Đang ẩn với khách', 'Hidden from players')
+                    : t('Đang công khai', 'Published')}
                 </p>
                 <p>
-                  {venue.courtCount} sân · {venue.activeCourtCount} sân đang
-                  hoạt động
+                  {venue.courtCount} {t('sân', 'courts')} ·{' '}
+                  {venue.activeCourtCount}{' '}
+                  {t('sân đang hoạt động', 'active courts')}
                 </p>
                 {venue.managers && (
                   <div className="venue-managers-preview">
@@ -88,7 +100,7 @@ export function ManagementPage() {
                       const tooltip = people
                         .map(
                           (person) =>
-                            `${person.name} (${person.email})${person.blocked ? ' · Đã khóa' : ''}`,
+                            `${person.name} (${person.email})${person.blocked ? t(' · Đã khóa', ' · Locked') : ''}`,
                         )
                         .join('\n')
                       return (
@@ -98,7 +110,9 @@ export function ManagementPage() {
                           title={tooltip || undefined}
                         >
                           <span className={`role-chip role-${roleKey.toLowerCase()}`}>
-                            {roleKey === 'OWNER' ? 'Chủ sân' : 'Nhân viên'}
+                            {roleKey === 'OWNER'
+                              ? t('Chủ sân', 'Owner')
+                              : t('Nhân viên', 'Staff')}
                           </span>
                           {first ? (
                             <span className="venue-managers-summary">
@@ -113,7 +127,7 @@ export function ManagementPage() {
                             </span>
                           ) : (
                             <span className="venue-managers-empty">
-                              Chưa phân công
+                              {t('Chưa phân công', 'Unassigned')}
                             </span>
                           )}
                         </div>
@@ -127,30 +141,41 @@ export function ManagementPage() {
                       className="button button-secondary"
                       to={`/management/venues/${venue.id}/reports`}
                     >
-                      Báo cáo
+                      {t('Báo cáo', 'Reports')}
                     </Link>
                   )}
                   <Link
                     className="button button-secondary"
                     to={`/management/venues/${venue.id}`}
                   >
-                    Xem cụm sân
+                    {t('Xem cụm sân', 'View Venue')}
                   </Link>
                   {user?.role === 'ADMIN' && (
-                    <button type="button" className="button button-secondary"
-                      disabled={removing !== null} onClick={() => void removeVenue(venue)}>
-                      {removing === venue.id ? 'Đang xóa…' : 'Xóa cụm sân'}
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      disabled={removing !== null}
+                      onClick={() => void removeVenue(venue)}
+                    >
+                      {removing === venue.id
+                        ? t('Đang xóa…', 'Deleting…')
+                        : t('Xóa cụm sân', 'Delete')}
                     </button>
                   )}
                   {(user?.role === 'STAFF' || user?.role === 'OWNER') && (
-                    <Link className="button button-secondary" to={`/management/venues/${venue.id}/messages`}>Hộp thư cụm sân</Link>
+                    <Link
+                      className="button button-secondary"
+                      to={`/management/venues/${venue.id}/messages`}
+                    >
+                      {t('Hộp thư cụm sân', 'Venue Inbox')}
+                    </Link>
                   )}
                   {(user?.role === 'STAFF' || user?.role === 'OWNER') && (
                     <Link
                       className="button button-primary"
                       to={managementBookingsPath(venue.id)}
                     >
-                      Xem đơn đặt
+                      {t('Xem đơn đặt', 'Bookings')}
                     </Link>
                   )}
                 </div>
@@ -159,8 +184,13 @@ export function ManagementPage() {
           </div>
         ) : (
           <div className="request-state">
-            <h2>Chưa được phân công cụm sân</h2>
-            <p>Liên hệ quản trị viên để được phân công đúng phạm vi.</p>
+            <h2>{t('Chưa được phân công cụm sân', 'No Assigned Venues')}</h2>
+            <p>
+              {t(
+                'Liên hệ quản trị viên để được phân công đúng phạm vi.',
+                'Contact an administrator to be assigned to a venue.',
+              )}
+            </p>
           </div>
         ))}
     </section>

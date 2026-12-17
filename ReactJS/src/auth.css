@@ -11,10 +11,17 @@
     ),
     linear-gradient(160deg, #379854, #00743e 85%);
 }
-.auth-home {
+.auth-top-bar {
   position: absolute;
-  top: 22px;
-  left: 30px;
+  top: 18px;
+  left: 24px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.auth-home {
   color: #fff;
   font-size: 14px;
   font-weight: 600;
@@ -458,6 +465,43 @@
   cursor: pointer;
 }
 
+/* Header Preference Controls (Language & Theme) */
+.pref-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pref-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  min-width: 36px;
+  padding: 0 10px;
+  border: 1px solid #d9e5d7;
+  border-radius: 999px;
+  background: #fff;
+  color: #17452d;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.pref-btn:hover {
+  border-color: #00743e;
+  background: #f3f9f2;
+}
+.pref-theme-btn {
+  width: 36px;
+  padding: 0;
+}
+.pref-theme-btn > svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
+
 /* Header Avatar Dropdown */
 .avatar-menu {
   position: relative;
@@ -465,14 +509,22 @@
 .avatar-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 8px 4px 4px;
+  gap: 8px;
+  padding: 4px 10px 4px 12px;
   border: 1px solid #d9e5d7;
   border-radius: 999px;
   background: #fff;
   color: #17452d;
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
+}
+.avatar-trigger-name {
+  max-width: 150px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .avatar-trigger:hover,
 .avatar-trigger.is-open {

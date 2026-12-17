@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../features/auth/auth.context'
 import { ChangePasswordForm } from '../features/auth/ChangePasswordForm'
-import { roleNames } from '../features/auth/types'
 import type { SessionInfo } from '../features/auth/types'
 import { imageUrl } from '../features/venues/api'
+import { usePreferences } from '../lib/preferences.context'
 
 function EditAccountProfile({
   name,
@@ -15,6 +15,7 @@ function EditAccountProfile({
   avatarUrl: string | null
 }) {
   const auth = useAuth()
+  const { t } = usePreferences()
   const [draft, setDraft] = useState<{
     name: string
     phone: string
@@ -108,18 +109,20 @@ function EditAccountProfile({
               setError('')
             }}
           >
-            Chỉnh sửa thông tin
+            {t('Chỉnh sửa thông tin', 'Edit Profile')}
           </button>
           {saved && (
             <p className="auth-success" role="status">
-              Đã cập nhật thông tin cá nhân.
+              {t('Đã cập nhật thông tin cá nhân.', 'Profile updated.')}
             </p>
           )}
         </>
       ) : (
         <form onSubmit={(event) => void save(event)}>
           <div className="form-field">
-            <label htmlFor="account-avatar-input">Ảnh đại diện</label>
+            <label htmlFor="account-avatar-input">
+              {t('Ảnh đại diện', 'Avatar')}
+            </label>
             <div className="avatar-upload-row">
               <div className="account-avatar account-avatar-preview" aria-hidden="true">
                 {draft.avatarUrl ? (
@@ -130,7 +133,9 @@ function EditAccountProfile({
               </div>
               <div className="avatar-upload-controls">
                 <label className="button button-secondary avatar-file-btn">
-                  {uploading ? 'Đang tải ảnh…' : 'Chọn ảnh mới'}
+                  {uploading
+                    ? t('Đang tải ảnh…', 'Uploading…')
+                    : t('Chọn ảnh mới', 'Upload Photo')}
                   <input
                     id="account-avatar-input"
                     type="file"
@@ -149,15 +154,22 @@ function EditAccountProfile({
                     disabled={uploading || saving}
                     onClick={() => setDraft({ ...draft, avatarUrl: null })}
                   >
-                    Gỡ ảnh
+                    {t('Gỡ ảnh', 'Remove')}
                   </button>
                 )}
               </div>
             </div>
-            <p className="auth-hint">Hỗ trợ JPEG, PNG, WebP, tối đa 5 MB.</p>
+            <p className="auth-hint">
+              {t(
+                'Hỗ trợ JPEG, PNG, WebP, tối đa 5 MB.',
+                'Supports JPEG, PNG, WebP up to 5 MB.',
+              )}
+            </p>
           </div>
           <div className="form-field">
-            <label htmlFor="account-full-name">Họ và tên</label>
+            <label htmlFor="account-full-name">
+              {t('Họ và tên', 'Full name')}
+            </label>
             <input
               id="account-full-name"
               name="name"
@@ -173,7 +185,9 @@ function EditAccountProfile({
             />
           </div>
           <div className="form-field">
-            <label htmlFor="account-phone">Số điện thoại</label>
+            <label htmlFor="account-phone">
+              {t('Số điện thoại', 'Phone number')}
+            </label>
             <input
               id="account-phone"
               name="phone"
@@ -182,14 +196,17 @@ function EditAccountProfile({
               maxLength={20}
               value={draft.phone}
               disabled={saving}
-              placeholder="Ví dụ: 0901234567"
+              placeholder={t('Ví dụ: 0901234567', 'e.g. 0901234567')}
               aria-describedby="account-phone-hint"
               onChange={(event) =>
                 setDraft({ ...draft, phone: event.target.value })
               }
             />
             <p className="auth-hint" id="account-phone-hint">
-              Có thể để trống. Số đã lưu có thể dùng để đăng nhập.
+              {t(
+                'Có thể để trống. Số đã lưu có thể dùng để đăng nhập.',
+                'Optional. A saved phone number can be used to sign in.',
+              )}
             </p>
           </div>
           {error && (
@@ -203,7 +220,7 @@ function EditAccountProfile({
               className="button button-primary"
               disabled={saving || uploading || !draft.name.trim() || unchanged}
             >
-              {saving ? 'Đang lưu…' : 'Lưu thông tin'}
+              {saving ? t('Đang lưu…', 'Saving…') : t('Lưu thông tin', 'Save Changes')}
             </button>
             <button
               type="button"
@@ -214,7 +231,7 @@ function EditAccountProfile({
                 setError('')
               }}
             >
-              Hủy
+              {t('Hủy', 'Cancel')}
             </button>
           </div>
         </form>
@@ -225,12 +242,13 @@ function EditAccountProfile({
 
 export function AccountPage() {
   const user = useAuth().session?.user
+  const { t, roleLabel } = usePreferences()
   if (!user) return null
   const avatarSrc = user.avatarUrl ? imageUrl(user.avatarUrl) : null
   return (
     <section className="container account-page">
-      <p className="eyebrow">THÔNG TIN CÁ NHÂN</p>
-      <h1>Tài khoản của bạn</h1>
+      <p className="eyebrow">{t('THÔNG TIN CÁ NHÂN', 'ACCOUNT PROFILE')}</p>
+      <h1>{t('Tài khoản của bạn', 'Your Account')}</h1>
       <div className="account-card">
         <div className="account-avatar" aria-hidden="true">
           {avatarSrc ? (
@@ -241,26 +259,37 @@ export function AccountPage() {
         </div>
         <div>
           <h2>{user.name}</h2>
-          <span className="account-role">{roleNames[user.role]}</span>
+          <span className="account-role">{roleLabel(user.role)}</span>
         </div>
         <dl className="account-details">
           <div>
             <dt>Email</dt>
             <dd>
-              {user.email} <span className="verified-tag">Đã xác thực</span>
+              {user.email}{' '}
+              <span className="verified-tag">
+                {t('Đã xác thực', 'Verified')}
+              </span>
             </dd>
           </div>
           <div>
-            <dt>Số điện thoại</dt>
-            <dd>{user.phone ?? 'Chưa bổ sung số điện thoại'}</dd>
+            <dt>{t('Số điện thoại', 'Phone number')}</dt>
+            <dd>{user.phone ?? t('Chưa bổ sung số điện thoại', 'Not set')}</dd>
           </div>
           <div>
-            <dt>Đăng nhập bằng mật khẩu</dt>
-            <dd>{user.hasPassword ? 'Đã thiết lập' : 'Chưa thiết lập'}</dd>
+            <dt>{t('Đăng nhập bằng mật khẩu', 'Password login')}</dt>
+            <dd>
+              {user.hasPassword
+                ? t('Đã thiết lập', 'Configured')
+                : t('Chưa thiết lập', 'Not set')}
+            </dd>
           </div>
           <div>
-            <dt>Đăng nhập Google</dt>
-            <dd>{user.googleLinked ? 'Đã liên kết' : 'Chưa liên kết'}</dd>
+            <dt>{t('Đăng nhập Google', 'Google Sign-In')}</dt>
+            <dd>
+              {user.googleLinked
+                ? t('Đã liên kết', 'Linked')
+                : t('Chưa liên kết', 'Not linked')}
+            </dd>
           </div>
         </dl>
         <div className="account-bottom-controls">

@@ -23,9 +23,17 @@ export function getVenueMap(
   )
 }
 
-export function getVenues(query: string, page: number, signal: AbortSignal) {
+export function getVenues(
+  query: string,
+  page: number,
+  signal: AbortSignal,
+  province = '',
+  ward = '',
+) {
   const params = new URLSearchParams({ page: String(page), pageSize: '6' })
   if (query) params.set('q', query)
+  if (province) params.set('province', province)
+  if (ward) params.set('ward', ward)
   return requestJson<VenueList>(`/venues?${params}`, signal)
 }
 

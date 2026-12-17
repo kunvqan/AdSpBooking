@@ -1,4 +1,41 @@
 .venue-list-map-link { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+.venue-home-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: -18px 0 28px;
+  padding: 14px 16px;
+  border: 1px solid #dfe6d7;
+  border-radius: 12px;
+  background: #fff;
+}
+.venue-home-filter-field {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.venue-home-filter-field > label {
+  font-size: 12px;
+  font-weight: 650;
+  color: #345242;
+}
+.venue-home-filter-field > select {
+  width: 100%;
+  height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f3d2e;
+  font-size: 14px;
+}
+.venue-home-filter-clear {
+  height: 40px;
+  padding: 0 14px;
+  flex-shrink: 0;
+}
 
 .app-shell {
   display: flex;

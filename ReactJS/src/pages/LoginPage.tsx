@@ -13,9 +13,11 @@ import { GoogleSignIn } from '../features/auth/GoogleSignIn'
 import { useAuth } from '../features/auth/auth.context'
 import { safeNext } from '../features/auth/types'
 import type { SessionInfo } from '../features/auth/types'
+import { usePreferences } from '../lib/preferences.context'
 
 export function LoginPage() {
   const auth = useAuth()
+  const { t } = usePreferences()
   const navigate = useNavigate()
   const location = useLocation()
   const [params] = useSearchParams()
@@ -49,20 +51,24 @@ export function LoginPage() {
     return <Navigate to={next} replace />
   return (
     <AuthLayout
-      title="Đăng nhập"
+      title={t('Đăng nhập', 'Sign In')}
       footer={
         <>
           <p>
-            Bạn chưa có tài khoản?{' '}
+            {t('Bạn chưa có tài khoản?', "Don't have an account?")}{' '}
             <Link to={`/register?next=${encodeURIComponent(next)}`}>
-              Đăng ký
+              {t('Đăng ký', 'Sign Up')}
             </Link>
           </p>
           <GoogleSignIn next={next} />
         </>
       }
     >
-      <div className="auth-tabs" role="tablist" aria-label="Cách đăng nhập">
+      <div
+        className="auth-tabs"
+        role="tablist"
+        aria-label={t('Cách đăng nhập', 'Sign-in method')}
+      >
         {(['email', 'phone'] as const).map((item) => (
           <button
             key={item}
@@ -87,7 +93,7 @@ export function LoginPage() {
               setError('')
             }}
           >
-            {item === 'phone' ? 'Số điện thoại' : 'Email'}
+            {item === 'phone' ? t('Số điện thoại', 'Phone number') : 'Email'}
           </button>
         ))}
       </div>
@@ -106,7 +112,9 @@ export function LoginPage() {
         <AuthField
           id="login-identifier"
           label={
-            method === 'phone' ? 'Số điện thoại của bạn?' : 'Email của bạn?'
+            method === 'phone'
+              ? t('Số điện thoại của bạn?', 'Your phone number')
+              : t('Email của bạn?', 'Your email')
           }
           type={method === 'phone' ? 'tel' : 'email'}
           phone={method === 'phone'}
@@ -116,19 +124,21 @@ export function LoginPage() {
           maxLength={method === 'phone' ? 20 : 254}
           autoComplete="username"
           placeholder={
-            method === 'phone' ? 'Nhập số điện thoại' : 'Nhập email của bạn'
+            method === 'phone'
+              ? t('Nhập số điện thoại', 'Enter your phone number')
+              : t('Nhập email của bạn', 'Enter your email')
           }
         />
         <AuthField
           id="login-password"
-          label="Mật khẩu (*)"
+          label={t('Mật khẩu (*)', 'Password (*)')}
           type="password"
           value={password}
           change={setPassword}
           required
           maxLength={128}
           autoComplete="current-password"
-          placeholder="Nhập mật khẩu (*)"
+          placeholder={t('Nhập mật khẩu (*)', 'Enter your password (*)')}
         />
         {error && (
           <p className="auth-error" role="alert">
@@ -140,10 +150,13 @@ export function LoginPage() {
           className="auth-submit"
           disabled={busy || auth.status !== 'ready'}
         >
-          {busy ? 'ĐANG ĐĂNG NHẬP…' : 'ĐĂNG NHẬP'}
+          {busy
+            ? t('ĐANG ĐĂNG NHẬP…', 'SIGNING IN…')
+            : t('ĐĂNG NHẬP', 'SIGN IN')}
         </button>
         <p className="auth-form-bottom">
-          Bạn quên mật khẩu? <Link to="/forgot-password">Quên mật khẩu</Link>
+          {t('Bạn quên mật khẩu?', 'Forgot your password?')}{' '}
+          <Link to="/forgot-password">{t('Quên mật khẩu', 'Reset password')}</Link>
         </p>
       </form>
     </AuthLayout>
