@@ -1,9 +1,13 @@
 import { createContext, useContext } from 'react'
-import type { Role } from '../features/auth/types'
-import type {
-  BookingStatus,
-  CancellationStatus,
-  SlotState,
+import { roleNames, type Role } from '../features/auth/types'
+import {
+  bookingStatusNames,
+  cancellationStatusNames,
+  durationText,
+  slotStateNames,
+  type BookingStatus,
+  type CancellationStatus,
+  type SlotState,
 } from '../features/bookings/types'
 
 export type ThemeMode = 'light' | 'dark'
@@ -24,11 +28,26 @@ export type PreferencesValue = {
   durationLabel: (minutes: number) => string
 }
 
-export const PreferencesContext = createContext<PreferencesValue | null>(null)
+const noop = () => {}
+
+const defaultPreferences: PreferencesValue = {
+  theme: 'light',
+  lang: 'vi',
+  setTheme: noop,
+  toggleTheme: noop,
+  setLang: noop,
+  toggleLang: noop,
+  t: (vi) => vi,
+  roleLabel: (role) => roleNames[role],
+  bookingStatusLabel: (status) => bookingStatusNames[status],
+  cancellationStatusLabel: (status) => cancellationStatusNames[status],
+  slotStateLabel: (state) => slotStateNames[state],
+  durationLabel: durationText,
+}
+
+export const PreferencesContext =
+  createContext<PreferencesValue>(defaultPreferences)
 
 export function usePreferences(): PreferencesValue {
-  const ctx = useContext(PreferencesContext)
-  if (!ctx)
-    throw new Error('usePreferences must be used inside PreferencesProvider.')
-  return ctx
+  return useContext(PreferencesContext)
 }
