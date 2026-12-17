@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/auth.context'
+import { usePreferences } from '../../lib/preferences.context'
 import { courtStatus, courtStatuses } from './court-status'
 import { CourtPriceManagement } from './CourtPriceManagement'
 import type { Court, VenueDetail } from './types'
@@ -19,6 +20,7 @@ function CourtForm({
   onSaved: (court: Court) => void
 }) {
   const auth = useAuth()
+  const { t, lang } = usePreferences()
   const [name, setName] = useState(court?.name ?? '')
   const initialStatus: Status =
     court?.status === 'ACTIVE' || court?.status === 'MAINTENANCE'
@@ -49,7 +51,11 @@ function CourtForm({
           : await auth.post<Court>(path, { name: trimmedName }),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể lưu sân.')
+      setError(
+        err instanceof Error
+          ? err.message
+          : t('Không thể lưu sân.', 'Unable to save court.'),
+      )
     } finally {
       setBusy(false)
     }
@@ -59,10 +65,12 @@ function CourtForm({
     <form
       className="court-management-form"
       onSubmit={save}
-      aria-label={court ? 'Chỉnh sửa sân' : 'Thêm sân'}
+      aria-label={
+        court ? t('Chỉnh sửa sân', 'Edit court') : t('Thêm sân', 'Add court')
+      }
     >
       <div className="form-field">
-        <label htmlFor="manage-court-name">Tên sân</label>
+        <label htmlFor="manage-court-name">{t('Tên sân', 'Court name')}</label>
         <input
           id="manage-court-name"
           maxLength={50}
@@ -73,7 +81,9 @@ function CourtForm({
       </div>
       {court && (
         <div className="form-field">
-          <label htmlFor="manage-court-status">Trạng thái</label>
+          <label htmlFor="manage-court-status">
+            {t('Trạng thái', 'Status')}
+          </label>
           <select
             id="manage-court-status"
             value={status}
@@ -87,9 +97,9 @@ function CourtForm({
                 setStatus(value)
             }}
           >
-            {Object.entries(courtStatuses).map(([value, label]) => (
+            {Object.keys(courtStatuses).map((value) => (
               <option key={value} value={value}>
-                {label}
+                {courtStatus(value, lang)}
               </option>
             ))}
           </select>
@@ -101,8 +111,12 @@ function CourtForm({
         </p>
       )}
       <div className="court-management-actions">
-        <button className="button button-primary" disabled={busy || !canSave}>
-          {busy ? 'Đang lưu…' : 'Lưu sân'}
+        <button
+          type="submit"
+          className="button button-primary"
+          disabled={busy || !canSave}
+        >
+          {busy ? t('Đang lưu…', 'Saving…') : t('Lưu sân', 'Save court')}
         </button>
         <button
           className="button button-secondary"
@@ -110,7 +124,7 @@ function CourtForm({
           onClick={onCancel}
           disabled={busy}
         >
-          Hủy
+          {t('Hủy', 'Cancel')}
         </button>
       </div>
     </form>
@@ -132,6 +146,7 @@ export function CourtManagement({
   onDateChange: (date: string) => void
   onCourtSaved: (court: Court) => void
 }) {
+  const { t, lang } = usePreferences()
   const [selectedId, setSelectedId] = useState(courts[0]?.id)
   const [editing, setEditing] = useState<'create' | 'edit' | null>(null)
   const [notice, setNotice] = useState('')
@@ -140,7 +155,11 @@ export function CourtManagement({
   function saved(updated: Court) {
     onCourtSaved(updated)
     setSelectedId(updated.id)
-    setNotice(editing === 'create' ? 'Đã thêm sân.' : 'Đã cập nhật sân.')
+    setNotice(
+      editing === 'create'
+        ? t('Đã thêm sân.', 'Court added.')
+        : t('Đã cập nhật sân.', 'Court updated.'),
+    )
     setEditing(null)
   }
 
@@ -148,7 +167,7 @@ export function CourtManagement({
     <div className="detail-grid court-management">
       <section className="courts-panel" aria-labelledby="manage-courts-title">
         <div className="panel-heading court-management-toolbar">
-          <h2 id="manage-courts-title">Danh sách sân</h2>
+          <h2 id="manage-courts-title">{t('Danh sách sân', 'Courts List')}</h2>
           <button
             type="button"
             className="button button-primary"
@@ -158,7 +177,7 @@ export function CourtManagement({
             }}
             disabled={editing !== null}
           >
-            Thêm sân
+            {t('Thêm sân', 'Add court')}
           </button>
         </div>
         {courts.length > 0 ? (
@@ -177,14 +196,16 @@ export function CourtManagement({
                 >
                   <span className="court-choice-copy">
                     <strong>{item.name}</strong>
-                    <span>{courtStatus(item.status)}</span>
+                    <span>{courtStatus(item.status, lang)}</span>
                   </span>
                 </button>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="muted">Cụm sân chưa có sân.</p>
+          <p className="muted">
+            {t('Cụm sân chưa có sân.', 'No courts in this venue yet.')}
+          </p>
         )}
         {editing ? (
           <CourtForm
@@ -204,7 +225,7 @@ export function CourtManagement({
                 setNotice('')
               }}
             >
-              Chỉnh sửa sân
+              {t('Chỉnh sửa sân', 'Edit court')}
             </button>
           )
         )}
@@ -217,7 +238,8 @@ export function CourtManagement({
       <section className="pricing-panel" aria-labelledby="manage-prices-title">
         <div className="panel-heading">
           <h2 id="manage-prices-title">
-            Bảng giá{court && ` · ${court.name}`}
+            {t('Bảng giá', 'Pricing')}
+            {court && ` · ${court.name}`}
           </h2>
         </div>
         {court ? (
@@ -232,7 +254,9 @@ export function CourtManagement({
             onDateChange={onDateChange}
           />
         ) : (
-          <p className="muted">Thêm sân để cấu hình bảng giá.</p>
+          <p className="muted">
+            {t('Thêm sân để cấu hình bảng giá.', 'Add a court to configure pricing.')}
+          </p>
         )}
       </section>
     </div>

@@ -2,8 +2,9 @@ import { useCallback, useState, type FormEvent } from 'react'
 import { ErrorState, LoadingState } from '../../components/RequestState'
 import { useApiResource } from '../../lib/useApiResource'
 import { useAuth } from '../auth/auth.context'
+import { usePreferences } from '../../lib/preferences.context'
 import { getVenue } from '../venues/api'
-import { bookingDate, bookingTime, durationText, money, rescheduleSlotText } from './types'
+import { bookingDate, bookingTime, money, rescheduleSlotText } from './types'
 import type { Booking, RescheduleSlot } from './types'
 
 type Quote = {
@@ -34,6 +35,7 @@ export function BookingReschedule({
   onChanged: () => void
 }) {
   const { post } = useAuth()
+  const { t, lang, durationLabel } = usePreferences()
   const load = useCallback(
     (signal: AbortSignal) => getVenue(booking.venue.id, signal),
     [booking.venue.id],
@@ -126,7 +128,10 @@ export function BookingReschedule({
       setError(
         cause instanceof Error
           ? cause.message
-          : 'Chưa thể đổi lịch. Hãy thử lại.',
+          : t(
+              'Chưa thể đổi lịch. Hãy thử lại.',
+              'Unable to reschedule. Please try again.',
+            ),
       )
     } finally {
       setBusy(false)
@@ -136,17 +141,25 @@ export function BookingReschedule({
   return (
     <form
       className="management-card booking-cancellation"
-      aria-label="Đổi lịch hoặc đổi sân"
+      aria-label={t('Đổi lịch hoặc đổi sân', 'Reschedule or change court')}
       onSubmit={(event) => void submit(event)}
     >
-      <h2>Đổi lịch / Đổi sân</h2>
+      <h2>{t('Đổi lịch / Đổi sân', 'Reschedule / Change Court')}</h2>
       <p>
         {recurring
-          ? 'Chọn sân, ngày và giờ cho buổi đầu tiên. Các buổi sau dịch theo cùng số ngày, giữ khoảng cách giữa các buổi và thời lượng chơi.'
-          : 'Chọn phần lịch muốn chuyển. Chỗ mới có cùng thời lượng.'}
+          ? t(
+              'Chọn sân, ngày và giờ cho buổi đầu tiên. Các buổi sau dịch theo cùng số ngày, giữ khoảng cách giữa các buổi và thời lượng chơi.',
+              'Choose the court, date, and time for the first session. Subsequent sessions shift by the same offset while keeping intervals and duration.',
+            )
+          : t(
+              'Chọn phần lịch muốn chuyển. Chỗ mới có cùng thời lượng.',
+              'Select the portion of your booking to move. The new slot keeps the same duration.',
+            )}
       </p>
       {resource.status === 'loading' && (
-        <LoadingState message="Đang tải danh sách sân…" />
+        <LoadingState
+          message={t('Đang tải danh sách sân…', 'Loading courts…')}
+        />
       )}
       {resource.status === 'error' && (
         <ErrorState message={resource.error.message} retry={retry} />
@@ -156,7 +169,7 @@ export function BookingReschedule({
           {!recurring && (
             <div className="booking-selection">
               <label>
-                Bắt đầu từ ô đã đặt
+                {t('Bắt đầu từ ô đã đặt', 'Start from booked slot')}
                 <select
                   value={source.id}
                   disabled={busy}
@@ -171,13 +184,13 @@ export function BookingReschedule({
                 >
                   {upcoming.map((block) => (
                     <option key={block.id} value={block.id}>
-                      {rescheduleSlotText(block)}
+                      {rescheduleSlotText(block, lang)}
                     </option>
                   ))}
                 </select>
               </label>
               <label>
-                Thời lượng chuyển
+                {t('Thời lượng chuyển', 'Duration to move')}
                 <select
                   value={Math.min(count, following.length)}
                   disabled={busy}
@@ -188,7 +201,7 @@ export function BookingReschedule({
                 >
                   {following.map((block, index) => (
                     <option key={block.id} value={index + 1}>
-                      {durationText((index + 1) * venue.blockMinutes)}
+                      {durationLabel((index + 1) * venue.blockMinutes)}
                     </option>
                   ))}
                 </select>
@@ -197,7 +210,7 @@ export function BookingReschedule({
           )}
           <div className="booking-selection">
             <label>
-              Sân mới
+              {t('Sân mới', 'New court')}
               <select
                 value={targetCourt?.id ?? ''}
                 disabled={busy || !courts.length}
@@ -214,7 +227,7 @@ export function BookingReschedule({
               </select>
             </label>
             <label>
-              Ngày bắt đầu mới
+              {t('Ngày bắt đầu mới', 'New start date')}
               <input
                 type="date"
                 min={dateInput(booking.serverNow)}
@@ -228,7 +241,7 @@ export function BookingReschedule({
               />
             </label>
             <label>
-              Giờ bắt đầu mới
+              {t('Giờ bắt đầu mới', 'New start time')}
               <select
                 value={targetFrom}
                 disabled={busy || !startTimes.length}
@@ -246,21 +259,29 @@ export function BookingReschedule({
         </>
       )}
       {venue && !courts.length && (
-        <p role="alert">Cụm sân hiện không có sân hoạt động để đổi.</p>
+        <p role="alert">
+          {t(
+            'Cụm sân hiện không có sân hoạt động để đổi.',
+            'This venue currently has no active courts to switch to.',
+          )}
+        </p>
       )}
       {quote && (
         <div aria-live="polite">
           <p>
-            Lịch cũ: {rescheduleSlotText(quote.previous)} ·{' '}
+            {t('Lịch cũ:', 'Previous:')} {rescheduleSlotText(quote.previous, lang)} ·{' '}
             {money(quote.previousTotal)}
           </p>
           <p>
-            Lịch mới: {rescheduleSlotText(quote.next)} ·{' '}
+            {t('Lịch mới:', 'New:')} {rescheduleSlotText(quote.next, lang)} ·{' '}
             {money(quote.nextTotal)}
           </p>
           {!quote.canConfirm && (
             <p role="alert">
-              Giá lịch mới khác giá đã trả. Hãy chọn lịch có cùng giá.
+              {t(
+                'Giá lịch mới khác giá đã trả. Hãy chọn lịch có cùng giá.',
+                'The new slot has a different price from the paid amount. Please choose a slot with the same price.',
+              )}
             </p>
           )}
         </div>
@@ -273,9 +294,10 @@ export function BookingReschedule({
           disabled={busy}
           onClick={close}
         >
-          Đóng
+          {t('Đóng', 'Close')}
         </button>
         <button
+          type="submit"
           className="button button-primary"
           disabled={
             busy ||
@@ -286,10 +308,10 @@ export function BookingReschedule({
           }
         >
           {busy
-            ? 'Đang xử lý…'
+            ? t('Đang xử lý…', 'Processing…')
             : quote?.canConfirm
-              ? 'Xác nhận đổi'
-              : 'Kiểm tra lịch và giá'}
+              ? t('Xác nhận đổi', 'Confirm change')
+              : t('Kiểm tra lịch và giá', 'Check slot & price')}
         </button>
       </div>
     </form>

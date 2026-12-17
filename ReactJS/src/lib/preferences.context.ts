@@ -1,5 +1,10 @@
 import { createContext, useContext } from 'react'
 import type { Role } from '../features/auth/types'
+import type {
+  BookingStatus,
+  CancellationStatus,
+  SlotState,
+} from '../features/bookings/types'
 
 export type ThemeMode = 'light' | 'dark'
 export type Language = 'vi' | 'en'
@@ -13,6 +18,10 @@ export type PreferencesValue = {
   toggleLang: () => void
   t: (vi: string, en: string) => string
   roleLabel: (role: Role) => string
+  bookingStatusLabel: (status: BookingStatus) => string
+  cancellationStatusLabel: (status: CancellationStatus) => string
+  slotStateLabel: (state: SlotState) => string
+  durationLabel: (minutes: number) => string
 }
 
 export const PreferencesContext = createContext<PreferencesValue | null>(null)

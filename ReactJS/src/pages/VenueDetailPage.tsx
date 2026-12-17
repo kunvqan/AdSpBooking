@@ -16,6 +16,7 @@ import { venueReturnTo } from '../features/maps/map-state'
 import { googleMapsUrl } from '../features/maps/google-maps'
 import { VenueProfileForm } from '../features/venues/VenueProfileForm'
 import { VenueChat } from '../features/chat/VenueChat'
+import { usePreferences } from '../lib/preferences.context'
 
 function todayIn(timeZone: string) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -53,6 +54,7 @@ function VenueContent({
   reload: () => void
 }) {
   const auth = useAuth()
+  const { t, lang } = usePreferences()
   const [photoIndex, setPhotoIndex] = useState(0)
   const index = Math.min(photoIndex, venue.images.length - 1)
   const photo = venue.images[index]
@@ -73,7 +75,10 @@ function VenueContent({
       setProfileError(
         cause instanceof Error
           ? cause.message
-          : 'Chưa thay đổi được trạng thái công khai.',
+          : t(
+              'Chưa thay đổi được trạng thái công khai.',
+              'Could not update publication status.',
+            ),
       )
     } finally {
       setPublishing(false)
@@ -96,14 +101,14 @@ function VenueContent({
       <Link className="back-link" to={backTo}>
         <Icon name="back" />
         {backTo === '/management'
-          ? 'Quản lý cụm sân'
+          ? t('Quản lý cụm sân', 'Managed Venues')
           : backTo.startsWith('/venues/map')
-            ? 'Bản đồ cụm sân'
-            : 'Danh sách cụm sân'}
+            ? t('Bản đồ cụm sân', 'Venue Map')
+            : t('Danh sách cụm sân', 'Venues List')}
       </Link>
       <section className="venue-overview" aria-labelledby="venue-title">
         <div className="venue-overview-copy">
-          <p className="eyebrow">CỤM SÂN / CẦU LÔNG</p>
+          <p className="eyebrow">{t('CỤM SÂN / CẦU LÔNG', 'VENUE / BADMINTON')}</p>
           <h1 id="venue-title">{venue.name}</h1>
           <p className="address">
             <Icon name="pin" />
@@ -111,7 +116,8 @@ function VenueContent({
           </p>
           {venue.phone && (
             <p>
-              Liên hệ: <a href={`tel:${venue.phone}`}>{venue.phone}</a>
+              {t('Liên hệ:', 'Contact:')}{' '}
+              <a href={`tel:${venue.phone}`}>{venue.phone}</a>
             </p>
           )}
           <a
@@ -119,9 +125,12 @@ function VenueContent({
             href={googleMapsUrl(venue)}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={`Mở ${venue.name} trên Google Maps (tab mới)`}
+            aria-label={t(
+              `Mở ${venue.name} trên Google Maps (tab mới)`,
+              `Open ${venue.name} on Google Maps (new tab)`,
+            )}
           >
-            <Icon name="pin" /> Mở Google Maps ↗
+            <Icon name="pin" /> {t('Mở Google Maps ↗', 'Open Google Maps ↗')}
           </a>
           <div className="overview-facts">
             <span>
@@ -130,12 +139,12 @@ function VenueContent({
             </span>
             <span>
               <Icon name="court" />
-              {courts.length} sân
+              {courts.length} {t('sân', 'courts')}
             </span>
           </div>
           <span className="overview-active">
             <span className="status-dot" />
-            {activeCount} sân đang hoạt động
+            {activeCount} {t('sân đang hoạt động', 'active courts')}
           </span>
         </div>
         <div className="venue-overview-art">
@@ -144,7 +153,7 @@ function VenueContent({
             <img
               className="venue-hero-photo"
               src={imageUrl(photo.url)}
-              alt={`${venue.name} — ảnh ${index + 1}`}
+              alt={`${venue.name} — ${t('ảnh', 'photo')} ${index + 1}`}
             />
             </a>
           ) : (
@@ -152,9 +161,9 @@ function VenueContent({
           )}
           {venue.images.length > 1 && (
             <div className="venue-photo-controls">
-              <button type="button" aria-label="Ảnh trước" onClick={() => setPhotoIndex((index - 1 + venue.images.length) % venue.images.length)}>‹</button>
+              <button type="button" aria-label={t('Ảnh trước', 'Previous photo')} onClick={() => setPhotoIndex((index - 1 + venue.images.length) % venue.images.length)}>‹</button>
               <span aria-live="polite">{index + 1} / {venue.images.length}</span>
-              <button type="button" aria-label="Ảnh tiếp theo" onClick={() => setPhotoIndex((index + 1) % venue.images.length)}>›</button>
+              <button type="button" aria-label={t('Ảnh tiếp theo', 'Next photo')} onClick={() => setPhotoIndex((index + 1) % venue.images.length)}>›</button>
             </div>
           )}
         </div>
@@ -162,10 +171,10 @@ function VenueContent({
       {canEditProfile && venue.managers && (
         <section className="application-card venue-managers-panel">
           <div className="report-section-head">
-            <h2>Nhân sự phụ trách cụm sân</h2>
+            <h2>{t('Nhân sự phụ trách cụm sân', 'Assigned Venue Team')}</h2>
             {auth.session?.user?.role === 'ADMIN' && (
               <Link className="button button-secondary" to="/admin/users">
-                Quản lý phân quyền →
+                {t('Quản lý phân quyền →', 'Manage roles →')}
               </Link>
             )}
           </div>
@@ -179,8 +188,8 @@ function VenueContent({
                   <div className="venue-managers-group" key={roleKey}>
                     <h3>
                       {roleKey === 'OWNER'
-                        ? `Chủ sân (${people.length})`
-                        : `Nhân viên sân (${people.length})`}
+                        ? `${t('Chủ sân', 'Owners')} (${people.length})`
+                        : `${t('Nhân viên sân', 'Staff')} (${people.length})`}
                     </h3>
                     {people.length ? (
                       <ul className="venue-managers-list">
@@ -192,10 +201,10 @@ function VenueContent({
                                 className={`role-chip ${person.blocked ? 'role-blocked' : `role-${roleKey.toLowerCase()}`}`}
                               >
                                 {person.blocked
-                                  ? 'Đã khóa'
+                                  ? t('Đã khóa', 'Locked')
                                   : roleKey === 'OWNER'
-                                    ? 'Chủ sân'
-                                    : 'Nhân viên'}
+                                    ? t('Chủ sân', 'Owner')
+                                    : t('Nhân viên', 'Staff')}
                               </span>
                             </div>
                             <small>
@@ -206,7 +215,9 @@ function VenueContent({
                         ))}
                       </ul>
                     ) : (
-                      <p className="muted">Chưa phân công.</p>
+                      <p className="muted">
+                        {t('Chưa phân công.', 'Unassigned.')}
+                      </p>
                     )}
                   </div>
                 )
@@ -214,18 +225,27 @@ function VenueContent({
             </div>
           ) : (
             <p className="muted">
-              Chưa có chủ sân hoặc nhân viên nào được phân công vào cụm sân này.
+              {t(
+                'Chưa có chủ sân hoặc nhân viên nào được phân công vào cụm sân này.',
+                'No owner or staff member has been assigned to this venue yet.',
+              )}
             </p>
           )}
         </section>
       )}
       {canEditProfile && (
         <section className="application-card">
-          <h2>Thông tin và hiển thị cụm sân</h2>
+          <h2>{t('Thông tin và hiển thị cụm sân', 'Venue Profile & Visibility')}</h2>
           <p>
             {venue.published
-              ? 'Cụm đang công khai với khách.'
-              : 'Cụm đang ẩn. Thêm sân hoạt động và ít nhất một khung giá trước khi bật công khai.'}
+              ? t(
+                  'Cụm đang công khai với khách.',
+                  'This venue is currently public to customers.',
+                )
+              : t(
+                  'Cụm đang ẩn. Thêm sân hoạt động và ít nhất một khung giá trước khi bật công khai.',
+                  'This venue is hidden. Add an active court and at least one pricing rule before publishing.',
+                )}
           </p>
           {profileError && (
             <p className="auth-error" role="alert">
@@ -239,7 +259,7 @@ function VenueContent({
               disabled={editing || publishing}
               onClick={() => setEditing(true)}
             >
-              Sửa thông tin cụm sân
+              {t('Sửa thông tin cụm sân', 'Edit venue profile')}
             </button>
             <button
               type="button"
@@ -248,10 +268,10 @@ function VenueContent({
               onClick={() => void publish()}
             >
               {publishing
-                ? 'Đang cập nhật…'
+                ? t('Đang cập nhật…', 'Updating…')
                 : venue.published
-                  ? 'Ẩn khỏi danh sách khách'
-                  : 'Bật công khai'}
+                  ? t('Ẩn khỏi danh sách khách', 'Unpublish venue')
+                  : t('Bật công khai', 'Publish venue')}
             </button>
           </div>
           {editing && (
@@ -301,10 +321,12 @@ function VenueContent({
         <div className="detail-grid">
           <section className="courts-panel" aria-labelledby="courts-heading">
             <div className="panel-heading">
-              <p className="eyebrow">KHÁM PHÁ KHÔNG GIAN</p>
-              <h2 id="courts-heading">Các sân trong cụm</h2>
+              <p className="eyebrow">{t('KHÁM PHÁ KHÔNG GIAN', 'EXPLORE COURTS')}</p>
+              <h2 id="courts-heading">{t('Các sân trong cụm', 'Available Courts')}</h2>
             </div>
-            <p className="muted">Chọn một sân để xem bảng giá.</p>
+            <p className="muted">
+              {t('Chọn một sân để xem bảng giá.', 'Select a court to view its pricing.')}
+            </p>
             {venue.courts.length ? (
               <ul className="court-list">
                 {venue.courts.map((item) => (
@@ -328,7 +350,7 @@ function VenueContent({
                           }
                         >
                           <span className="status-dot" />
-                          {courtStatus(item.status)}
+                          {courtStatus(item.status, lang)}
                         </span>
                       </span>
                       <span className="selection-indicator" aria-hidden="true">
@@ -340,23 +362,26 @@ function VenueContent({
               </ul>
             ) : (
               <p className="inline-notice">
-                Cụm sân chưa cập nhật danh sách sân.
+                {t(
+                  'Cụm sân chưa cập nhật danh sách sân.',
+                  'This venue has not added any courts yet.',
+                )}
               </p>
             )}
           </section>
           <section className="pricing-panel" aria-labelledby="pricing-heading">
             <div className="panel-heading pricing-heading">
               <div>
-                <p className="eyebrow">LÊN KẾ HOẠCH BUỔI CHƠI</p>
-                <h2 id="pricing-heading">Bảng giá thuê sân</h2>
+                <p className="eyebrow">{t('LÊN KẾ HOẠCH BUỔI CHƠI', 'PLAN YOUR SESSION')}</p>
+                <h2 id="pricing-heading">{t('Bảng giá thuê sân', 'Court Pricing')}</h2>
               </div>
-              <span className="view-only-tag">Thông tin giá</span>
+              <span className="view-only-tag">{t('Thông tin giá', 'Price guide')}</span>
             </div>
             {court ? (
               <>
                 <div className="price-controls">
                   <div className="form-field">
-                    <label htmlFor="price-court">Sân</label>
+                    <label htmlFor="price-court">{t('Sân', 'Court')}</label>
                     <select
                       id="price-court"
                       value={courtId}
@@ -366,13 +391,15 @@ function VenueContent({
                     >
                       {venue.courts.map((item) => (
                         <option key={item.id} value={item.id}>
-                          {item.name} — {courtStatus(item.status)}
+                          {item.name} — {courtStatus(item.status, lang)}
                         </option>
                       ))}
                     </select>
                   </div>
                   <div className="form-field">
-                    <label htmlFor="price-date">Ngày chơi / xem giá</label>
+                    <label htmlFor="price-date">
+                      {t('Ngày chơi / xem giá', 'Play / pricing date')}
+                    </label>
                     <input
                       id="price-date"
                       type="date"
@@ -386,26 +413,37 @@ function VenueContent({
                 </div>
                 <p id="price-date-note" className="date-note">
                   {validDate(date) &&
-                    `Giá ngày ${date.split('-').reverse().join('/')} · `}
-                  Giờ Việt Nam (UTC+7).
+                    `${t('Giá ngày', 'Prices for')} ${date.split('-').reverse().join('/')} · `}
+                  {t('Giờ Việt Nam (UTC+7).', 'Vietnam Time (UTC+7).')}
                 </p>
                 {court.status !== 'ACTIVE' && (
                   <p className="inline-notice maintenance-notice">
-                    {court.name}: {courtStatus(court.status).toLowerCase()}. Bạn
-                    vẫn có thể tham khảo bảng giá.
+                    {court.name}: {courtStatus(court.status, lang).toLowerCase()}.{' '}
+                    {t(
+                      'Bạn vẫn có thể tham khảo bảng giá.',
+                      'You can still preview the price table.',
+                    )}
                   </p>
                 )}
                 {validDate(date) ? (
                   <CourtPricePreview courtId={court.id} date={date} />
                 ) : (
                   <p className="inline-notice" role="alert">
-                    Vui lòng chọn ngày hợp lệ để xem bảng giá.
+                    {t(
+                      'Vui lòng chọn ngày hợp lệ để xem bảng giá.',
+                      'Please choose a valid date to view pricing.',
+                    )}
                   </p>
                 )}
               </>
             ) : (
               <div className="request-state">
-                <p>Chưa có sân để tra cứu bảng giá.</p>
+                <p>
+                  {t(
+                    'Chưa có sân để tra cứu bảng giá.',
+                    'No courts available for price lookup.',
+                  )}
+                </p>
               </div>
             )}
           </section>
@@ -416,13 +454,13 @@ function VenueContent({
       )}
       {canBook && (
         <div className="venue-booking-entry">
-          <h2>Xem giờ còn trống và đặt sân</h2>
+          <h2>{t('Xem giờ còn trống và đặt sân', 'Check availability & book a court')}</h2>
           <Link
             className="button button-primary"
             to={`/venues/${venue.id}/booking${validDate(date) ? `?date=${date}` : ''}`}
             state={{ from: backTo }}
           >
-            Đặt lịch
+            {t('Đặt lịch', 'Book Now')}
           </Link>
         </div>
       )}
@@ -439,6 +477,7 @@ export function VenueDetailPage({
 }) {
   const location = useLocation()
   const auth = useAuth()
+  const { t } = usePreferences()
   const from: unknown = location.state?.from
   const backTo = managed ? '/management' : venueReturnTo(from)
   const validId = /^[1-9]\d*$/.test(id) && Number(id) <= 2_147_483_647
@@ -446,8 +485,10 @@ export function VenueDetailPage({
     (signal: AbortSignal) =>
       validId
         ? (managed ? getManagedVenue : getVenue)(Number(id), signal)
-        : Promise.reject(new ApiError(400, 'Mã cụm sân không hợp lệ.')),
-    [id, validId, managed],
+        : Promise.reject(
+            new ApiError(400, t('Mã cụm sân không hợp lệ.', 'Invalid venue ID.')),
+          ),
+    [id, validId, managed, t],
   )
   const { resource, retry } = useApiResource(`venue:${managed}:${id}`, load)
 
@@ -461,7 +502,9 @@ export function VenueDetailPage({
   if (resource.status === 'loading')
     return (
       <div className="container detail-content">
-        <LoadingState message="Đang tải thông tin cụm sân…" />
+        <LoadingState
+          message={t('Đang tải thông tin cụm sân…', 'Loading venue details…')}
+        />
       </div>
     )
   if (resource.status === 'error')
@@ -470,8 +513,8 @@ export function VenueDetailPage({
         <Link to={backTo} className="back-link">
           <Icon name="back" />
           {backTo.startsWith('/venues/map')
-            ? 'Bản đồ cụm sân'
-            : 'Danh sách cụm sân'}
+            ? t('Bản đồ cụm sân', 'Venue Map')
+            : t('Danh sách cụm sân', 'Venues List')}
         </Link>
         <ErrorState message={resource.error.message} retry={retry} />
       </div>

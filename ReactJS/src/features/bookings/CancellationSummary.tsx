@@ -1,4 +1,5 @@
-import { bookingDate, bookingTime, cancellationStatusNames } from './types'
+import { usePreferences } from '../../lib/preferences.context'
+import { bookingDate, bookingTime } from './types'
 import type { CancellationRequest } from './types'
 
 export function CancellationSummary({
@@ -6,29 +7,30 @@ export function CancellationSummary({
 }: {
   request: CancellationRequest
 }) {
+  const { t, cancellationStatusLabel } = usePreferences()
   return (
     <>
-      <h2>Yêu cầu hủy đơn</h2>
+      <h2>{t('Yêu cầu hủy đơn', 'Cancellation Request')}</h2>
       <p role="status">
-        <strong>{cancellationStatusNames[request.status]}</strong>
+        <strong>{cancellationStatusLabel(request.status)}</strong>
       </p>
       <p>
-        <strong>Lý do:</strong> {request.reason}
+        <strong>{t('Lý do:', 'Reason:')}</strong> {request.reason}
       </p>
       <p>
-        Gửi lúc {bookingTime(request.requestedAt)} ngày{' '}
-        {bookingDate(request.requestedAt)}.
+        {t('Gửi lúc', 'Requested at')} {bookingTime(request.requestedAt)}{' '}
+        {t('ngày', 'on')} {bookingDate(request.requestedAt)}.
       </p>
       {request.decidedAt && (
         <p>
-          {request.decidedBy ?? 'Phía sân'} xử lý lúc{' '}
-          {bookingTime(request.decidedAt)} ngày {bookingDate(request.decidedAt)}
-          .
+          {request.decidedBy ?? t('Phía sân', 'Venue staff')}{' '}
+          {t('xử lý lúc', 'processed at')} {bookingTime(request.decidedAt)}{' '}
+          {t('ngày', 'on')} {bookingDate(request.decidedAt)}.
         </p>
       )}
       {request.response && (
         <p>
-          <strong>Phản hồi:</strong> {request.response}
+          <strong>{t('Phản hồi:', 'Response:')}</strong> {request.response}
         </p>
       )}
     </>

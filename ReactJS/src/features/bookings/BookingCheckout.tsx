@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth/auth.context'
+import { usePreferences } from '../../lib/preferences.context'
 import type { AuthUser } from '../auth/types'
 import {
   bookingLink,
@@ -9,7 +10,7 @@ import {
   prepareBooking,
   saveBooking,
 } from './storage'
-import { durationText, money, repeatText } from './types'
+import { money, repeatText } from './types'
 import type { Booking, BookingQuote } from './types'
 
 export function BookingCheckout({
@@ -26,6 +27,7 @@ export function BookingCheckout({
   available: boolean
 }) {
   const auth = useAuth(),
+    { t, lang, durationLabel } = usePreferences(),
     navigate = useNavigate(),
     dialog = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState(user?.name ?? ''),
@@ -54,7 +56,11 @@ export function BookingCheckout({
       clearPendingBooking()
       navigate(bookingLink(result.id, result.guestAccessToken))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Chưa thể giữ chỗ.')
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : t('Chưa thể giữ chỗ.', 'Could not create hold.'),
+      )
       retry()
     } finally {
       setBusy(false)
@@ -73,13 +79,16 @@ export function BookingCheckout({
       <div className="checkout-title">
         <div>
           <p className="eyebrow">
-            {quote.recurring ? 'ĐẶT LỊCH CỐ ĐỊNH' : 'ĐẶT SÂN VÃNG LAI'}
+            {quote.recurring
+              ? t('ĐẶT LỊCH CỐ ĐỊNH', 'RECURRING BOOKING')
+              : t('ĐẶT SÂN VÃNG LAI', 'CASUAL BOOKING')}
           </p>
-          <h2 id="checkout-title">Kiểm tra đơn đặt</h2>
+          <h2 id="checkout-title">{t('Kiểm tra đơn đặt', 'Review Booking')}</h2>
         </div>
         <button
+          type="button"
           className="checkout-close"
-          aria-label="Quay lại chọn giờ"
+          aria-label={t('Quay lại chọn giờ', 'Back to slot selection')}
           disabled={busy}
           onClick={close}
         >
@@ -91,26 +100,32 @@ export function BookingCheckout({
           <div>
             <h3>{quote.venueName}</h3>
             <p>
-              {quote.courtCount} sân ·{' '}
+              {quote.courtCount} {t('sân', 'courts')} ·{' '}
               {quote.recurring
-                ? `${repeatText(quote.recurring.weekdays)} · ${new Set(quote.slots.map((slot) => slot.date)).size} buổi trong ${quote.recurring.recurringDays} ngày`
-                : `${quote.slots.length} ô`}{' '}
-              · {durationText(quote.totalMinutes)}
+                ? `${repeatText(quote.recurring.weekdays, lang)} · ${new Set(quote.slots.map((slot) => slot.date)).size} ${t('buổi trong', 'sessions over')} ${quote.recurring.recurringDays} ${t('ngày', 'days')}`
+                : `${quote.slots.length} ${t('ô', 'slots')}`}{' '}
+              · {durationLabel(quote.totalMinutes)}
             </p>
             {quote.originalTotal !== undefined && (
-              <p>Giá gốc {money(quote.originalTotal)} · Giảm 10% mỗi giờ</p>
+              <p>
+                {t('Giá gốc', 'Original')} {money(quote.originalTotal)} ·{' '}
+                {t('Giảm 10% mỗi giờ', '10% hourly discount')}
+              </p>
             )}
           </div>
           <strong>{money(quote.total)}</strong>
         </div>
-        <div className="checkout-lines" aria-label="Các khung giờ trong đơn">
+        <div
+          className="checkout-lines"
+          aria-label={t('Các khung giờ trong đơn', 'Time slots in booking')}
+        >
           <table>
             <thead>
               <tr>
-                <th>Sân</th>
-                <th>Ngày</th>
-                <th>Khung giờ</th>
-                <th>Tiền</th>
+                <th>{t('Sân', 'Court')}</th>
+                <th>{t('Ngày', 'Date')}</th>
+                <th>{t('Khung giờ', 'Time slot')}</th>
+                <th>{t('Tiền', 'Amount')}</th>
               </tr>
             </thead>
             <tbody>
@@ -127,21 +142,24 @@ export function BookingCheckout({
             </tbody>
           </table>
         </div>
-        <h3>Thông tin liên hệ</h3>
+        <h3>{t('Thông tin liên hệ', 'Contact Information')}</h3>
         {!user && (
           <p className="muted">
-            Bạn có thể đặt sân không cần đăng nhập.{' '}
+            {t(
+              'Bạn có thể đặt sân không cần đăng nhập.',
+              'You can book without signing in.',
+            )}{' '}
             <Link
               to={`/login?next=${encodeURIComponent(`/venues/${quote.venueId}/booking`)}`}
             >
-              Đăng nhập
+              {t('Đăng nhập', 'Sign in')}
             </Link>{' '}
-            để lưu đơn vào tài khoản.
+            {t('để lưu đơn vào tài khoản.', 'to save bookings to your account.')}
           </p>
         )}
         <div className="booking-contact-grid">
           <label>
-            Tên của bạn
+            {t('Tên của bạn', 'Your name')}
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -149,11 +167,11 @@ export function BookingCheckout({
               minLength={2}
               maxLength={100}
               autoComplete="name"
-              placeholder="Nhập tên của bạn"
+              placeholder={t('Nhập tên của bạn', 'Enter your name')}
             />
           </label>
           <label>
-            Số điện thoại
+            {t('Số điện thoại', 'Phone number')}
             <span className="booking-contact-phone">
               <span aria-hidden="true">🇻🇳 +84</span>
               <input
@@ -163,25 +181,32 @@ export function BookingCheckout({
                 required
                 maxLength={20}
                 autoComplete="tel"
-                placeholder="Nhập số điện thoại"
+                placeholder={t('Nhập số điện thoại', 'Enter phone number')}
               />
             </span>
           </label>
         </div>
         {error && (
           <div className="auth-error" role="alert">
-            {error} <Link to="/bookings">Kiểm tra đơn vừa gửi</Link>
+            {error}{' '}
+            <Link to="/bookings">
+              {t('Kiểm tra đơn vừa gửi', 'Check submitted booking')}
+            </Link>
           </div>
         )}
         {!available && (
           <p className="booking-warning" role="alert">
-            Có ô vừa được người khác giữ hoặc lịch chưa tải được. Quay lại giỏ
-            để kiểm tra.
+            {t(
+              'Có ô vừa được người khác giữ hoặc lịch chưa tải được. Quay lại giỏ để kiểm tra.',
+              'Some slots were just held by someone else or availability could not be loaded. Go back to check your selection.',
+            )}
           </p>
         )}
         <p className="booking-help">
-          Toàn bộ ô trong giỏ được giữ cùng lúc trong 10 phút. Đơn chỉ được xác
-          nhận đặt sân sau khi thanh toán hợp lệ.
+          {t(
+            'Toàn bộ ô trong giỏ được giữ cùng lúc trong 10 phút. Đơn chỉ được xác nhận đặt sân sau khi thanh toán hợp lệ.',
+            'All selected slots are held together for 10 minutes. Your booking is only confirmed once payment succeeds.',
+          )}
         </p>
         <div className="checkout-actions">
           <button
@@ -190,13 +215,16 @@ export function BookingCheckout({
             disabled={busy}
             onClick={close}
           >
-            Quay lại chọn giờ
+            {t('Quay lại chọn giờ', 'Back to slots')}
           </button>
           <button
+            type="submit"
             className="button button-primary"
             disabled={busy || !available || auth.status !== 'ready'}
           >
-            {busy ? 'Đang giữ chỗ…' : 'Giữ chỗ 10 phút'}
+            {busy
+              ? t('Đang giữ chỗ…', 'Holding slots…')
+              : t('Giữ chỗ 10 phút', 'Hold for 10 minutes')}
           </button>
         </div>
       </form>

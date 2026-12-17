@@ -4,11 +4,13 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { AuthLayout } from '../layouts/AuthLayout'
 import { AuthField } from '../features/auth/AuthField'
 import { useAuth } from '../features/auth/auth.context'
+import { usePreferences } from '../lib/preferences.context'
 import { loadChallenge, safeNext, saveChallenge } from '../features/auth/types'
 import type { AuthResult, OtpChallenge } from '../features/auth/types'
 
 export function VerifyOtpPage() {
   const auth = useAuth()
+  const { t } = usePreferences()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [challenge, setChallenge] = useState(loadChallenge)
@@ -54,7 +56,9 @@ export function VerifyOtpPage() {
       }
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : 'Không thể xác thực OTP.',
+        cause instanceof Error
+          ? cause.message
+          : t('Không thể xác thực OTP.', 'Unable to verify OTP.'),
       )
     } finally {
       setBusy(false)
@@ -73,11 +77,16 @@ export function VerifyOtpPage() {
       setCode('')
       setNow(Date.now())
       setMessage(
-        'Đã yêu cầu gửi lại. Vui lòng kiểm tra mã mới nhất trong email.',
+        t(
+          'Đã yêu cầu gửi lại. Vui lòng kiểm tra mã mới nhất trong email.',
+          'Resend requested. Please check your email for the latest code.',
+        ),
       )
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : 'Không thể gửi lại OTP.',
+        cause instanceof Error
+          ? cause.message
+          : t('Không thể gửi lại OTP.', 'Unable to resend OTP.'),
       )
     } finally {
       setBusy(false)
@@ -85,7 +94,7 @@ export function VerifyOtpPage() {
   }
   return (
     <AuthLayout
-      title="Xác thực email"
+      title={t('Xác thực email', 'Email Verification')}
       footer={
         <p>
           <Link
@@ -97,7 +106,7 @@ export function VerifyOtpPage() {
                   : '/register'
             }
           >
-            Bắt đầu lại
+            {t('Bắt đầu lại', 'Start over')}
           </Link>
         </p>
       }
@@ -105,26 +114,38 @@ export function VerifyOtpPage() {
       {!challenge ? (
         <div className="auth-form">
           <p className="auth-intro">
-            Chưa có yêu cầu xác thực. Hãy đăng ký hoặc yêu cầu đặt lại mật khẩu
-            trước.
+            {t(
+              'Chưa có yêu cầu xác thực. Hãy đăng ký hoặc yêu cầu đặt lại mật khẩu trước.',
+              'No verification request found. Please sign up or request a password reset first.',
+            )}
           </p>
           <Link to="/register" className="auth-submit">
-            Đăng ký
+            {t('Đăng ký', 'Sign Up')}
           </Link>
         </div>
       ) : (
         <form className="auth-form" onSubmit={verify}>
           <p className="auth-intro">
             {challenge.purpose === 'reset-password'
-              ? 'Nếu email đã có tài khoản, mã xác thực đã được gửi đến '
+              ? t(
+                  'Nếu email đã có tài khoản, mã xác thực đã được gửi đến ',
+                  'If an account exists for this email, a verification code has been sent to ',
+                )
               : challenge.purpose === 'link-google'
-                ? 'Nhập mã gửi đến email để xác nhận liên kết Google: '
-                : 'Mã xác thực đã được gửi đến '}
-            <strong>{challenge.emailHint}</strong>. Kiểm tra cả thư mục spam.
+                ? t(
+                    'Nhập mã gửi đến email để xác nhận liên kết Google: ',
+                    'Enter the code sent to your email to confirm linking Google: ',
+                  )
+                : t(
+                    'Mã xác thực đã được gửi đến ',
+                    'A verification code has been sent to ',
+                  )}
+            <strong>{challenge.emailHint}</strong>.{' '}
+            {t('Kiểm tra cả thư mục spam.', 'Please check your spam folder too.')}
           </p>
           <AuthField
             id="otp-code"
-            label="Mã OTP"
+            label={t('Mã OTP', 'OTP Code')}
             value={code}
             change={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
             autoComplete="one-time-code"
@@ -133,12 +154,15 @@ export function VerifyOtpPage() {
             maxLength={6}
             minLength={6}
             required
-            placeholder="Nhập 6 chữ số"
+            placeholder={t('Nhập 6 chữ số', 'Enter 6-digit code')}
           />
           <p className="auth-hint" role="timer">
             {remaining
-              ? `Mã còn hiệu lực ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`
-              : 'Mã đã hết hạn. Vui lòng bắt đầu lại.'}
+              ? `${t('Mã còn hiệu lực', 'Code expires in')} ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`
+              : t(
+                  'Mã đã hết hạn. Vui lòng bắt đầu lại.',
+                  'Code has expired. Please start over.',
+                )}
           </p>
           {error && (
             <p className="auth-error" role="alert">
@@ -151,10 +175,11 @@ export function VerifyOtpPage() {
             </p>
           )}
           <button
+            type="submit"
             className="auth-submit"
             disabled={busy || !remaining || auth.status !== 'ready'}
           >
-            {busy ? 'ĐANG XỬ LÝ…' : 'XÁC THỰC'}
+            {busy ? t('ĐANG XỬ LÝ…', 'VERIFYING…') : t('XÁC THỰC', 'VERIFY')}
           </button>
           <button
             type="button"
@@ -167,8 +192,8 @@ export function VerifyOtpPage() {
             }}
           >
             {resendWait > 0
-              ? `Gửi lại mã sau ${resendWait}s`
-              : 'Gửi lại mã OTP'}
+              ? `${t('Gửi lại mã sau', 'Resend code in')} ${resendWait}s`
+              : t('Gửi lại mã OTP', 'Resend OTP code')}
           </button>
         </form>
       )}

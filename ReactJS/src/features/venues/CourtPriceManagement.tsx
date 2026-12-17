@@ -1,13 +1,14 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { ErrorState, LoadingState } from '../../components/RequestState'
 import { requestJson } from '../../lib/api'
+import { usePreferences } from '../../lib/preferences.context'
 import { useApiResource } from '../../lib/useApiResource'
 import { useAuth } from '../auth/auth.context'
-import { money } from '../bookings/types'
+import { money, weekdayNamesEn } from '../bookings/types'
 import { CourtPricePreview } from './PriceTable'
 import type { VenueDetail } from './types'
 
-const weekdays = [
+const weekdaysVi = [
   'Chủ nhật',
   'Thứ Hai',
   'Thứ Ba',
@@ -44,6 +45,8 @@ function PriceRuleForm({
   onSave: (input: PriceInput) => void
   onCancel: () => void
 }) {
+  const { t, lang } = usePreferences()
+  const weekdays = lang === 'en' ? weekdayNamesEn : weekdaysVi
   const [kind, setKind] = useState(rule?.date ? 'date' : 'weekday')
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -62,23 +65,31 @@ function PriceRuleForm({
     <form
       className="court-management-form"
       onSubmit={submit}
-      aria-label={rule ? 'Sửa quy tắc giá' : 'Thêm quy tắc giá'}
+      aria-label={
+        rule
+          ? t('Sửa quy tắc giá', 'Edit price rule')
+          : t('Thêm quy tắc giá', 'Add price rule')
+      }
     >
       <fieldset disabled={busy} className="court-price-fields">
         <div className="form-field">
-          <label htmlFor="manage-price-kind">Áp dụng theo</label>
+          <label htmlFor="manage-price-kind">
+            {t('Áp dụng theo', 'Applies by')}
+          </label>
           <select
             id="manage-price-kind"
             value={kind}
             onChange={(event) => setKind(event.target.value)}
           >
-            <option value="weekday">Thứ trong tuần</option>
-            <option value="date">Ngày cụ thể</option>
+            <option value="weekday">{t('Thứ trong tuần', 'Weekday')}</option>
+            <option value="date">{t('Ngày cụ thể', 'Specific date')}</option>
           </select>
         </div>
         {kind === 'date' ? (
           <div className="form-field">
-            <label htmlFor="manage-price-day">Ngày áp dụng</label>
+            <label htmlFor="manage-price-day">
+              {t('Ngày áp dụng', 'Date')}
+            </label>
             <input
               id="manage-price-day"
               name="date"
@@ -91,7 +102,9 @@ function PriceRuleForm({
           </div>
         ) : (
           <div className="form-field">
-            <label htmlFor="manage-price-weekday">Thứ áp dụng</label>
+            <label htmlFor="manage-price-weekday">
+              {t('Thứ áp dụng', 'Day of week')}
+            </label>
             <select
               id="manage-price-weekday"
               name="weekday"
@@ -106,7 +119,9 @@ function PriceRuleForm({
           </div>
         )}
         <div className="form-field">
-          <label htmlFor="manage-price-from">Giờ bắt đầu</label>
+          <label htmlFor="manage-price-from">
+            {t('Giờ bắt đầu', 'Start time')}
+          </label>
           <input
             id="manage-price-from"
             name="from"
@@ -119,7 +134,9 @@ function PriceRuleForm({
           />
         </div>
         <div className="form-field">
-          <label htmlFor="manage-price-to">Giờ kết thúc</label>
+          <label htmlFor="manage-price-to">
+            {t('Giờ kết thúc', 'End time')}
+          </label>
           <input
             id="manage-price-to"
             name="to"
@@ -132,7 +149,9 @@ function PriceRuleForm({
           />
         </div>
         <div className="form-field">
-          <label htmlFor="manage-price-rate">Giá mỗi giờ (₫)</label>
+          <label htmlFor="manage-price-rate">
+            {t('Giá mỗi giờ (₫)', 'Hourly rate (₫)')}
+          </label>
           <input
             id="manage-price-rate"
             name="hourlyRate"
@@ -145,8 +164,8 @@ function PriceRuleForm({
         </div>
       </fieldset>
       <div className="court-management-actions">
-        <button className="button button-primary" disabled={busy}>
-          {busy ? 'Đang lưu…' : 'Lưu giá'}
+        <button type="submit" className="button button-primary" disabled={busy}>
+          {busy ? t('Đang lưu…', 'Saving…') : t('Lưu giá', 'Save price')}
         </button>
         <button
           className="button button-secondary"
@@ -154,7 +173,7 @@ function PriceRuleForm({
           disabled={busy}
           onClick={onCancel}
         >
-          Hủy
+          {t('Hủy', 'Cancel')}
         </button>
       </div>
     </form>
@@ -174,6 +193,8 @@ export function CourtPriceManagement({
   onDateChange: (date: string) => void
 }) {
   const auth = useAuth()
+  const { t, lang } = usePreferences()
+  const weekdays = lang === 'en' ? weekdayNamesEn : weekdaysVi
   const path = `/management/venues/${venueId}/courts/${courtId}/prices`
   const load = useCallback(
     (signal: AbortSignal) => requestJson<PriceRule[]>(path, signal),
@@ -199,12 +220,12 @@ export function CourtPriceManagement({
         if (input.date) onDateChange(input.date)
         setNotice(
           editing === 'create'
-            ? 'Đã thêm quy tắc giá.'
-            : 'Đã cập nhật quy tắc giá.',
+            ? t('Đã thêm quy tắc giá.', 'Price rule added.')
+            : t('Đã cập nhật quy tắc giá.', 'Price rule updated.'),
         )
       } else if (deleting !== null) {
         await auth.post(`${path}/${deleting}`, {}, 'DELETE')
-        setNotice('Đã xóa quy tắc giá.')
+        setNotice(t('Đã xóa quy tắc giá.', 'Price rule deleted.'))
       }
       setEditing(null)
       setDeleting(null)
@@ -212,7 +233,9 @@ export function CourtPriceManagement({
       retry()
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Không thể cập nhật bảng giá.',
+        err instanceof Error
+          ? err.message
+          : t('Không thể cập nhật bảng giá.', 'Unable to update price rules.'),
       )
     } finally {
       setBusy(false)
@@ -223,7 +246,10 @@ export function CourtPriceManagement({
     <>
       <div className="court-management-toolbar">
         <p className="muted">
-          Giá ngày cụ thể được ưu tiên trong khung giờ đã cấu hình.
+          {t(
+            'Giá ngày cụ thể được ưu tiên trong khung giờ đã cấu hình.',
+            'Specific-date rates take priority over weekday rates for matching hours.',
+          )}
         </p>
         <button
           type="button"
@@ -235,7 +261,7 @@ export function CourtPriceManagement({
             setError('')
           }}
         >
-          Thêm giá
+          {t('Thêm giá', 'Add rule')}
         </button>
       </div>
       {editing && (
@@ -263,7 +289,9 @@ export function CourtPriceManagement({
         </p>
       )}
       {resource.status === 'loading' && (
-        <LoadingState message="Đang tải quy tắc giá…" />
+        <LoadingState
+          message={t('Đang tải quy tắc giá…', 'Loading price rules…')}
+        />
       )}
       {resource.status === 'error' && (
         <ErrorState message={resource.error.message} retry={retry} />
@@ -273,23 +301,24 @@ export function CourtPriceManagement({
           <div
             className="table-scroll"
             role="region"
-            aria-label="Quy tắc giá"
+            aria-label={t('Quy tắc giá', 'Price rules')}
             tabIndex={0}
           >
             <table className="price-table court-price-rules">
               <thead>
                 <tr>
-                  <th scope="col">Áp dụng</th>
-                  <th scope="col">Khung giờ</th>
-                  <th scope="col">Giá / giờ</th>
-                  <th scope="col">Thao tác</th>
+                  <th scope="col">{t('Áp dụng', 'Applies to')}</th>
+                  <th scope="col">{t('Khung giờ', 'Time range')}</th>
+                  <th scope="col">{t('Giá / giờ', 'Price / hour')}</th>
+                  <th scope="col">{t('Thao tác', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody>
                 {resource.data.map((rule) => {
                   const label = rule.date
                     ? rule.date.split('-').reverse().join('/')
-                    : (weekdays[rule.weekday ?? -1] ?? 'Chưa xác định')
+                    : (weekdays[rule.weekday ?? -1] ??
+                      t('Chưa xác định', 'Unknown'))
                   return (
                     <tr key={rule.id}>
                       <th scope="row">{label}</th>
@@ -306,7 +335,7 @@ export function CourtPriceManagement({
                               disabled={busy}
                               onClick={() => void save()}
                             >
-                              Xác nhận xóa
+                              {t('Xác nhận xóa', 'Confirm delete')}
                             </button>
                             <button
                               className="button button-secondary"
@@ -317,7 +346,7 @@ export function CourtPriceManagement({
                                 setError('')
                               }}
                             >
-                              Giữ lại
+                              {t('Giữ lại', 'Keep')}
                             </button>
                           </div>
                         ) : (
@@ -326,27 +355,27 @@ export function CourtPriceManagement({
                               className="button button-secondary"
                               type="button"
                               disabled={editing !== null || deleting !== null}
-                              aria-label={`Sửa giá ${label} ${rule.from}–${rule.to}`}
+                              aria-label={`${t('Sửa giá', 'Edit price')} ${label} ${rule.from}–${rule.to}`}
                               onClick={() => {
                                 setEditing(rule)
                                 setNotice('')
                                 setError('')
                               }}
                             >
-                              Sửa
+                              {t('Sửa', 'Edit')}
                             </button>
                             <button
                               className="button button-secondary"
                               type="button"
                               disabled={editing !== null || deleting !== null}
-                              aria-label={`Xóa giá ${label} ${rule.from}–${rule.to}`}
+                              aria-label={`${t('Xóa giá', 'Delete price')} ${label} ${rule.from}–${rule.to}`}
                               onClick={() => {
                                 setDeleting(rule.id)
                                 setNotice('')
                                 setError('')
                               }}
                             >
-                              Xóa
+                              {t('Xóa', 'Delete')}
                             </button>
                           </div>
                         )}
@@ -358,12 +387,16 @@ export function CourtPriceManagement({
             </table>
           </div>
         ) : (
-          <p className="muted">Sân chưa có quy tắc giá.</p>
+          <p className="muted">
+            {t('Sân chưa có quy tắc giá.', 'No price rules configured yet.')}
+          </p>
         ))}
       <div className="court-price-preview">
-        <h3>Xem giá khách sẽ thấy</h3>
+        <h3>{t('Xem giá khách sẽ thấy', 'Customer Price Preview')}</h3>
         <div className="form-field">
-          <label htmlFor="manage-price-preview-date">Ngày xem giá</label>
+          <label htmlFor="manage-price-preview-date">
+            {t('Ngày xem giá', 'Preview date')}
+          </label>
           <input
             id="manage-price-preview-date"
             type="date"

@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../features/auth/auth.context'
+import { usePreferences } from '../lib/preferences.context'
 import { googleMapsUrl } from '../features/maps/google-maps'
 import { ApiError, requestJson } from '../lib/api'
 import { useApiResource } from '../lib/useApiResource'
@@ -38,12 +39,19 @@ type Page = {
   totalPages: number
   activeApplication: Application | null
 }
-const names = {
+const namesVi = {
   PENDING: 'Chờ duyệt',
   NEEDS_CHANGES: 'Cần bổ sung',
   REJECTED: 'Đã từ chối',
   APPROVED: 'Đã duyệt',
   CANCELLED: 'Đã hủy đăng ký',
+}
+const namesEn = {
+  PENDING: 'Pending review',
+  NEEDS_CHANGES: 'Needs changes',
+  REJECTED: 'Rejected',
+  APPROVED: 'Approved',
+  CANCELLED: 'Cancelled',
 }
 const profile = (item: Application): VenueProfile => ({
   ...item,
@@ -59,13 +67,19 @@ function ReviewActions({
   conflict: (message: string) => void
 }) {
   const auth = useAuth()
+  const { t } = usePreferences()
   const [note, setNote] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   async function review(decision: 'APPROVED' | 'REJECTED' | 'NEEDS_CHANGES') {
     if (busy) return
     if (decision !== 'APPROVED' && note.trim().length < 2) {
-      setError('Vui lòng ghi rõ lý do hoặc thông tin cần bổ sung.')
+      setError(
+        t(
+          'Vui lòng ghi rõ lý do hoặc thông tin cần bổ sung.',
+          'Please provide a reason or required changes.',
+        ),
+      )
       return
     }
     setBusy(true)
@@ -78,14 +92,22 @@ function ReviewActions({
       })
       done(
         decision === 'APPROVED'
-          ? 'Đã duyệt, tạo cụm sân và phân công OWNER. Cụm mới đang ẩn với khách.'
-          : 'Đã xử lý hồ sơ và lưu phản hồi cho người đăng ký.',
+          ? t(
+              'Đã duyệt, tạo cụm sân và phân công OWNER. Cụm mới đang ẩn với khách.',
+              'Approved, venue created and assigned to owner. The new venue starts hidden.',
+            )
+          : t(
+              'Đã xử lý hồ sơ và lưu phản hồi cho người đăng ký.',
+              'Application reviewed and feedback saved for the applicant.',
+            ),
       )
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409)
         conflict(cause.message)
       setError(
-        cause instanceof Error ? cause.message : 'Chưa xử lý được hồ sơ.',
+        cause instanceof Error
+          ? cause.message
+          : t('Chưa xử lý được hồ sơ.', 'Unable to process application.'),
       )
     } finally {
       setBusy(false)
@@ -93,7 +115,9 @@ function ReviewActions({
   }
   return (
     <fieldset className="application-review" disabled={busy}>
-      <label htmlFor={`review-${application.id}`}>Nhận xét xét duyệt</label>
+      <label htmlFor={`review-${application.id}`}>
+        {t('Nhận xét xét duyệt', 'Review comment')}
+      </label>
       <textarea
         id={`review-${application.id}`}
         value={note}
@@ -107,21 +131,21 @@ function ReviewActions({
           className="button button-primary"
           onClick={() => void review('APPROVED')}
         >
-          Duyệt và tạo cụm sân
+          {t('Duyệt và tạo cụm sân', 'Approve & Create Venue')}
         </button>
         <button
           type="button"
           className="button button-secondary"
           onClick={() => void review('NEEDS_CHANGES')}
         >
-          Yêu cầu bổ sung
+          {t('Yêu cầu bổ sung', 'Request changes')}
         </button>
         <button
           type="button"
           className="button button-secondary"
           onClick={() => void review('REJECTED')}
         >
-          Từ chối
+          {t('Từ chối', 'Reject')}
         </button>
       </div>
       {error && (
@@ -145,6 +169,7 @@ function ApplicantActions({
   disabled: boolean
 }) {
   const auth = useAuth()
+  const { t } = usePreferences()
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -157,10 +182,17 @@ function ApplicantActions({
         version: application.version,
       })
       done(
-        'Đã hủy hồ sơ và giữ lại trong lịch sử. Bạn có thể đăng ký mới khi không còn hồ sơ đang xử lý.',
+        t(
+          'Đã hủy hồ sơ và giữ lại trong lịch sử. Bạn có thể đăng ký mới khi không còn hồ sơ đang xử lý.',
+          'Application cancelled and kept in history. You can submit a new one once no active application remains.',
+        ),
       )
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Chưa hủy được hồ sơ.')
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : t('Chưa hủy được hồ sơ.', 'Unable to cancel application.'),
+      )
     } finally {
       setBusy(false)
     }
@@ -174,8 +206,8 @@ function ApplicantActions({
           onClick={edit}
         >
           {application.status === 'PENDING'
-            ? 'Sửa thông tin đăng ký'
-            : 'Sửa và gửi lại'}
+            ? t('Sửa thông tin đăng ký', 'Edit application')
+            : t('Sửa và gửi lại', 'Edit & Resubmit')}
         </button>
         <button
           type="button"
@@ -185,18 +217,20 @@ function ApplicantActions({
             setError('')
           }}
         >
-          Hủy đăng ký
+          {t('Hủy đăng ký', 'Cancel application')}
         </button>
       </div>
       {confirming && (
         <div
           className="inline-notice"
           role="group"
-          aria-label="Xác nhận hủy đăng ký"
+          aria-label={t('Xác nhận hủy đăng ký', 'Confirm cancellation')}
         >
           <p>
-            Hủy hồ sơ #{application.id}? ADMIN sẽ không thể duyệt hồ sơ này. Bạn
-            có thể đăng ký hồ sơ mới, hồ sơ đã hủy vẫn được giữ trong lịch sử.
+            {t(
+              `Hủy hồ sơ #${application.id}? ADMIN sẽ không thể duyệt hồ sơ này. Bạn có thể đăng ký hồ sơ mới, hồ sơ đã hủy vẫn được giữ trong lịch sử.`,
+              `Cancel application #${application.id}? Admins will no longer be able to approve it. You can submit a new one while this remains in history.`,
+            )}
           </p>
           <div className="managed-booking-actions">
             <button
@@ -204,14 +238,16 @@ function ApplicantActions({
               className="button button-primary"
               onClick={() => void cancel()}
             >
-              {busy ? 'Đang hủy…' : 'Xác nhận hủy đăng ký'}
+              {busy
+                ? t('Đang hủy…', 'Cancelling…')
+                : t('Xác nhận hủy đăng ký', 'Confirm cancellation')}
             </button>
             <button
               type="button"
               className="button button-secondary"
               onClick={() => setConfirming(false)}
             >
-              Giữ hồ sơ
+              {t('Giữ hồ sơ', 'Keep application')}
             </button>
           </div>
         </div>
@@ -227,6 +263,8 @@ function ApplicantActions({
 
 export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
   const auth = useAuth()
+  const { t, lang } = usePreferences()
+  const names = lang === 'en' ? namesEn : namesVi
   const [params, setParams] = useSearchParams()
   const page = params.get('page') ?? '1',
     status = params.get('status') ?? (admin ? 'PENDING' : '')
@@ -247,12 +285,15 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
         )
       ) {
         throw new Error(
-          'Dữ liệu hồ sơ chưa đồng bộ. Vui lòng khởi động lại backend rồi tải lại danh sách hồ sơ.',
+          t(
+            'Dữ liệu hồ sơ chưa đồng bộ. Vui lòng khởi động lại backend rồi tải lại danh sách hồ sơ.',
+            'Application data is out of sync. Please restart the backend and reload.',
+          ),
         )
       }
       return data
     },
-    [admin, path, page, status],
+    [admin, path, page, status, t],
   )
   const { resource, retry } = useApiResource(
     `applications:${auth.session?.user?.id}:${path}:${page}:${status}`,
@@ -276,15 +317,26 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
   return (
     <section className="container account-page">
       <Link className="back-link" to={admin ? '/management' : '/account'}>
-        ← {admin ? 'Khu vực quản lý' : 'Tài khoản của bạn'}
+        ← {admin ? t('Khu vực quản lý', 'Management Area') : t('Tài khoản của bạn', 'Your Account')}
       </Link>
       <h1>
-        {admin ? 'Duyệt đăng ký chủ sân' : 'Đăng ký làm chủ sân / thêm cụm sân'}
+        {admin
+          ? t('Duyệt đăng ký chủ sân', 'Owner Applications Review')
+          : t(
+              'Đăng ký làm chủ sân / thêm cụm sân',
+              'Apply as Venue Owner / Add Venue',
+            )}
       </h1>
       <p className="page-description">
         {admin
-          ? 'Kiểm tra thông tin, ảnh và vị trí trước khi duyệt. Duyệt hồ sơ sẽ tạo cụm sân ở trạng thái ẩn và cấp quyền OWNER cho người đăng ký.'
-          : 'Gửi thông tin cơ sở để ADMIN xét duyệt. Khi được duyệt, cụm sân sẽ được tạo từ hồ sơ này. Nếu được nâng quyền từ CUSTOMER, bạn cần đăng nhập lại để sử dụng quyền OWNER.'}
+          ? t(
+              'Kiểm tra thông tin, ảnh và vị trí trước khi duyệt. Duyệt hồ sơ sẽ tạo cụm sân ở trạng thái ẩn và cấp quyền OWNER cho người đăng ký.',
+              'Review details, photos, and map coordinates before approving. Approval creates a hidden venue and grants the OWNER role.',
+            )
+          : t(
+              'Gửi thông tin cơ sở để ADMIN xét duyệt. Khi được duyệt, cụm sân sẽ được tạo từ hồ sơ này. Nếu được nâng quyền từ CUSTOMER, bạn cần đăng nhập lại để sử dụng quyền OWNER.',
+              'Submit your venue details for admin review. Once approved, your venue will be created automatically. If upgraded from CUSTOMER, sign in again to activate OWNER access.',
+            )}
       </p>
       {notice && (
         <p className="auth-success" role="status">
@@ -302,7 +354,7 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
           className="button button-secondary"
           onClick={retry}
         >
-          Cập nhật trạng thái hồ sơ
+          {t('Cập nhật trạng thái hồ sơ', 'Refresh status')}
         </button>
         {!admin && !form && (
           <button
@@ -315,19 +367,21 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
               setForm(true)
             }}
           >
-            Gửi hồ sơ cụm sân mới
+            {t('Gửi hồ sơ cụm sân mới', 'Submit new venue application')}
           </button>
         )}
       </div>
       {admin && (
         <div className="form-field owner-application-filter">
-          <label htmlFor="application-filter">Trạng thái hồ sơ</label>
+          <label htmlFor="application-filter">
+            {t('Trạng thái hồ sơ', 'Application status')}
+          </label>
           <select
             id="application-filter"
             value={status}
             onChange={(event) => setParams({ status: event.target.value })}
           >
-            <option value="">Tất cả</option>
+            <option value="">{t('Tất cả', 'All')}</option>
             {Object.entries(names).map(([value, text]) => (
               <option key={value} value={value}>
                 {text}
@@ -338,23 +392,25 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
       )}
       {!admin && pending && !form && (
         <p className="auth-hint">
-          Bạn đang có hồ sơ chờ duyệt hoặc cần bổ sung. Hãy xử lý hồ sơ đó trước
-          khi gửi cụm mới.
+          {t(
+            'Bạn đang có hồ sơ chờ duyệt hoặc cần bổ sung. Hãy xử lý hồ sơ đó trước khi gửi cụm mới.',
+            'You already have a pending application or one requesting changes. Please resolve it before submitting a new venue.',
+          )}
         </p>
       )}
       {form && (
         <div className="application-card">
           <h2>
             {editing
-              ? `Chỉnh sửa hồ sơ #${editing.id}`
-              : 'Thông tin cụm sân đăng ký'}
+              ? `${t('Chỉnh sửa hồ sơ', 'Edit application')} #${editing.id}`
+              : t('Thông tin cụm sân đăng ký', 'Venue Application Details')}
           </h2>
           <VenueProfileForm
             requirePosition
             key={editing?.id ?? 'new'}
             initial={editing ? profile(editing) : undefined}
             cancel={() => setForm(false)}
-            submitLabel="Gửi ADMIN xét duyệt"
+            submitLabel={t('Gửi ADMIN xét duyệt', 'Submit for admin review')}
             save={async (payload) => {
               await auth.post(
                 editing
@@ -364,14 +420,21 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
                 editing ? 'PATCH' : 'POST',
               )
               setForm(false)
-              setNotice('Đã gửi hồ sơ. Bạn có thể theo dõi kết quả bên dưới.')
+              setNotice(
+                t(
+                  'Đã gửi hồ sơ. Bạn có thể theo dõi kết quả bên dưới.',
+                  'Application submitted. You can track its status below.',
+                ),
+              )
               retry()
             }}
           />
         </div>
       )}
       {resource.status === 'loading' && (
-        <LoadingState message="Đang tải hồ sơ…" />
+        <LoadingState
+          message={t('Đang tải hồ sơ…', 'Loading applications…')}
+        />
       )}
       {resource.status === 'error' && (
         <ErrorState message={resource.error.message} retry={retry} />
@@ -379,11 +442,18 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
       {resource.status === 'success' && (
         <>
           <h2>
-            {admin ? 'Hồ sơ đăng ký' : 'Lịch sử hồ sơ của bạn'} (
-            {resource.data.total})
+            {admin
+              ? t('Hồ sơ đăng ký', 'Submitted Applications')
+              : t('Lịch sử hồ sơ của bạn', 'Your Application History')}{' '}
+            ({resource.data.total})
           </h2>
           {!resource.data.items.length && (
-            <p>Chưa có hồ sơ trong danh sách này.</p>
+            <p>
+              {t(
+                'Chưa có hồ sơ trong danh sách này.',
+                'No applications in this list yet.',
+              )}
+            </p>
           )}
           {items.map((item) => (
             <article className="application-card" key={item.id}>
@@ -393,16 +463,25 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
               </h2>
               {admin && (
                 <p>
-                  Người đăng ký: {item.applicantName} · {item.applicantEmail}
+                  {t('Người đăng ký:', 'Applicant:')} {item.applicantName} ·{' '}
+                  {item.applicantEmail}
                 </p>
               )}
               <p>{item.address}</p>
               <p className="auth-hint">
                 {item.longitude !== null && item.latitude !== null
-                  ? 'Đã chọn vị trí ghim trên bản đồ.'
-                  : 'Chưa có vị trí ghim trên bản đồ.'}
+                  ? t(
+                      'Đã chọn vị trí ghim trên bản đồ.',
+                      'Map pin location selected.',
+                    )
+                  : t(
+                      'Chưa có vị trí ghim trên bản đồ.',
+                      'No map pin selected.',
+                    )}
               </p>
-              <p>Liên hệ: {item.phone}</p>
+              <p>
+                {t('Liên hệ:', 'Contact:')} {item.phone}
+              </p>
               <a
                 className="button button-secondary"
                 href={googleMapsUrl({
@@ -411,11 +490,16 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Kiểm tra vị trí trên Google Maps ↗
+                {t(
+                  'Kiểm tra vị trí trên Google Maps ↗',
+                  'Verify location on Google Maps ↗',
+                )}
               </a>
               <VenueImages images={item.images} name={item.name} />
               {item.note && (
-                <p className="inline-notice">Phản hồi ADMIN: {item.note}</p>
+                <p className="inline-notice">
+                  {t('Phản hồi ADMIN:', 'Admin feedback:')} {item.note}
+                </p>
               )}
               {admin && item.status === 'PENDING' && (
                 <ReviewActions
@@ -455,7 +539,7 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
                   className="button button-primary"
                   to={`/management/venues/${item.venueId}`}
                 >
-                  Mở cụm sân đã tạo
+                  {t('Mở cụm sân đã tạo', 'Open created venue')}
                 </Link>
               )}
             </article>
@@ -463,6 +547,7 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
           {resource.data.totalPages > 1 && (
             <div className="managed-booking-actions">
               <button
+                type="button"
                 className="button button-secondary"
                 disabled={resource.data.page <= 1}
                 onClick={() =>
@@ -472,12 +557,14 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
                   })
                 }
               >
-                Trang trước
+                {t('Trang trước', 'Previous')}
               </button>
               <span>
-                Trang {resource.data.page}/{resource.data.totalPages}
+                {t('Trang', 'Page')} {resource.data.page}/
+                {resource.data.totalPages}
               </span>
               <button
+                type="button"
                 className="button button-secondary"
                 disabled={resource.data.page >= resource.data.totalPages}
                 onClick={() =>
@@ -487,7 +574,7 @@ export function OwnerApplicationsPage({ admin = false }: { admin?: boolean }) {
                   })
                 }
               >
-                Trang sau
+                {t('Trang sau', 'Next')}
               </button>
             </div>
           )}

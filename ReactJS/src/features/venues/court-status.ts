@@ -4,16 +4,23 @@ export const courtStatuses = {
   INACTIVE: 'Ngừng hoạt động',
 }
 
-export function courtStatus(status: string) {
+export const courtStatusesEn = {
+  ACTIVE: 'Active',
+  MAINTENANCE: 'Under maintenance',
+  INACTIVE: 'Inactive',
+}
+
+export function courtStatus(status: string, lang: 'vi' | 'en' = 'vi') {
+  const map = lang === 'en' ? courtStatusesEn : courtStatuses
   switch (status) {
     case 'ACTIVE':
-      return courtStatuses.ACTIVE
+      return map.ACTIVE
     case 'MAINTENANCE':
-      return courtStatuses.MAINTENANCE
+      return map.MAINTENANCE
     case 'INACTIVE':
     case 'CLOSED':
-      return courtStatuses.INACTIVE
+      return map.INACTIVE
     default:
-      return 'Chưa xác định trạng thái'
+      return lang === 'en' ? 'Unknown status' : 'Chưa xác định trạng thái'
   }
 }

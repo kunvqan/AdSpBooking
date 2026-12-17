@@ -28,6 +28,7 @@ import {
   LoadingState,
   PageErrorBoundary,
 } from './components/RequestState'
+import { usePreferences } from './lib/preferences.context'
 import './App.css'
 import './auth.css'
 import './booking.css'
@@ -77,6 +78,7 @@ function ManagedBookingsRoute() {
 }
 
 export default function App() {
+  const { t } = usePreferences()
   return (
     <BrowserRouter>
       <Routes>
@@ -94,12 +96,21 @@ export default function App() {
               <PageErrorBoundary
                 fallback={
                   <ErrorState
-                    message="Chưa thể mở bản đồ. Vui lòng tải lại trang để thử lại."
+                    message={t(
+                      'Chưa thể mở bản đồ. Vui lòng tải lại trang để thử lại.',
+                      'Unable to open the map. Please reload the page to try again.',
+                    )}
                     retry={() => window.location.reload()}
                   />
                 }
               >
-                <Suspense fallback={<LoadingState message="Đang mở bản đồ…" />}>
+                <Suspense
+                  fallback={
+                    <LoadingState
+                      message={t('Đang mở bản đồ…', 'Opening map…')}
+                    />
+                  }
+                >
                   <VenuesMapPage />
                 </Suspense>
               </PageErrorBoundary>

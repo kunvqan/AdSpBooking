@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { imageUrl } from './api'
 import { useAuth } from '../auth/auth.context'
+import { usePreferences } from '../../lib/preferences.context'
 import { VenueLocationPicker } from './VenueLocationPicker'
 
 export type VenueImage = { id: number; url: string }
@@ -29,6 +30,7 @@ export function VenueImages({
   images: VenueImage[]
   name: string
 }) {
+  const { t } = usePreferences()
   return (
     <div className="venue-gallery">
       {images.map((image, index) => (
@@ -40,7 +42,7 @@ export function VenueImages({
         >
           <img
             src={imageUrl(image.url)}
-            alt={`${name} — ảnh ${index + 1}`}
+            alt={`${name} — ${t('ảnh', 'photo')} ${index + 1}`}
             loading="lazy"
           />
         </a>
@@ -53,7 +55,7 @@ export function VenueProfileForm({
   initial,
   save,
   cancel,
-  submitLabel = 'Lưu thông tin',
+  submitLabel,
   requirePosition = false,
 }: {
   initial?: VenueProfile
@@ -63,6 +65,8 @@ export function VenueProfileForm({
   requirePosition?: boolean
 }) {
   const auth = useAuth()
+  const { t } = usePreferences()
+  const resolvedSubmitLabel = submitLabel ?? t('Lưu thông tin', 'Save details')
   const [fields, setFields] = useState<VenueProfile>(
     initial ?? {
       name: '',
@@ -87,9 +91,14 @@ export function VenueProfileForm({
     setError('')
     try {
       if (fields.images.length + files.length > 6)
-        throw new Error('Mỗi hồ sơ tối đa 6 ảnh.')
+        throw new Error(
+          t('Mỗi hồ sơ tối đa 6 ảnh.', 'Up to 6 photos per profile.'),
+        )
       for (const file of Array.from(files)) {
-        if (file.size > 5 * 1024 * 1024) throw new Error('Mỗi ảnh tối đa 5 MB.')
+        if (file.size > 5 * 1024 * 1024)
+          throw new Error(
+            t('Mỗi ảnh tối đa 5 MB.', 'Each photo must be at most 5 MB.'),
+          )
         const data = new FormData()
         data.append('file', file)
         const image = await auth.post<VenueImage>('/media/images', data)
@@ -99,7 +108,11 @@ export function VenueProfileForm({
         }))
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Chưa tải được ảnh.')
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : t('Chưa tải được ảnh.', 'Unable to upload photo.'),
+      )
     } finally {
       setUploading(false)
     }
@@ -108,7 +121,12 @@ export function VenueProfileForm({
     event.preventDefault()
     if (busy || uploading || locating) return
     if (!fields.images.length) {
-      setError('Vui lòng thêm ít nhất một ảnh cơ sở.')
+      setError(
+        t(
+          'Vui lòng thêm ít nhất một ảnh cơ sở.',
+          'Please upload at least one venue photo.',
+        ),
+      )
       return
     }
     if (
@@ -117,7 +135,10 @@ export function VenueProfileForm({
         typeof fields.latitude !== 'number')
     ) {
       setError(
-        'Vui lòng tìm và chọn địa chỉ hoặc đặt ghim trên bản đồ trước khi gửi hồ sơ.',
+        t(
+          'Vui lòng tìm và chọn địa chỉ hoặc đặt ghim trên bản đồ trước khi gửi hồ sơ.',
+          'Please search and select an address or place a map pin before submitting.',
+        ),
       )
       return
     }
@@ -134,7 +155,9 @@ export function VenueProfileForm({
       })
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : 'Chưa lưu được thông tin.',
+        cause instanceof Error
+          ? cause.message
+          : t('Chưa lưu được thông tin.', 'Unable to save details.'),
       )
     } finally {
       setBusy(false)
@@ -144,7 +167,7 @@ export function VenueProfileForm({
     <form className="venue-profile-form" onSubmit={submit}>
       <fieldset disabled={busy || uploading || locating}>
         <div className="form-field">
-          <label htmlFor="venue-name">Tên cụm sân</label>
+          <label htmlFor="venue-name">{t('Tên cụm sân', 'Venue name')}</label>
           <input
             id="venue-name"
             value={fields.name}
@@ -155,7 +178,9 @@ export function VenueProfileForm({
           />
         </div>
         <div className="form-field">
-          <label htmlFor="venue-address">Địa chỉ đầy đủ</label>
+          <label htmlFor="venue-address">
+            {t('Địa chỉ đầy đủ', 'Full address')}
+          </label>
           <input
             id="venue-address"
             value={fields.address}
@@ -167,7 +192,9 @@ export function VenueProfileForm({
           />
         </div>
         <div className="form-field">
-          <label htmlFor="venue-contact">Số điện thoại liên hệ cụm sân</label>
+          <label htmlFor="venue-contact">
+            {t('Số điện thoại liên hệ cụm sân', 'Venue contact phone')}
+          </label>
           <input
             id="venue-contact"
             type="tel"
@@ -199,7 +226,10 @@ export function VenueProfileForm({
         />
         <div className="form-field">
           <label htmlFor="venue-images">
-            Ảnh cơ sở (1–6 ảnh JPEG, PNG hoặc WebP, mỗi ảnh tối đa 5 MB)
+            {t(
+              'Ảnh cơ sở (1–6 ảnh JPEG, PNG hoặc WebP, mỗi ảnh tối đa 5 MB)',
+              'Venue photos (1–6 JPEG, PNG, or WebP images, max 5 MB each)',
+            )}
           </label>
           <input
             id="venue-images"
@@ -215,7 +245,10 @@ export function VenueProfileForm({
         <div className="venue-gallery">
           {fields.images.map((image, index) => (
             <figure key={image.id}>
-              <img src={imageUrl(image.url)} alt={`Ảnh cơ sở ${index + 1}`} />
+              <img
+                src={imageUrl(image.url)}
+                alt={`${t('Ảnh cơ sở', 'Venue photo')} ${index + 1}`}
+              />
               <button
                 type="button"
                 className="button button-secondary"
@@ -228,7 +261,7 @@ export function VenueProfileForm({
                   }))
                 }
               >
-                Bỏ ảnh {index + 1}
+                {t('Bỏ ảnh', 'Remove photo')} {index + 1}
               </button>
             </figure>
           ))}
@@ -240,14 +273,18 @@ export function VenueProfileForm({
         )}
         <div className="managed-booking-actions">
           <button type="submit" className="button button-primary">
-            {busy ? 'Đang lưu…' : uploading ? 'Đang tải ảnh…' : submitLabel}
+            {busy
+              ? t('Đang lưu…', 'Saving…')
+              : uploading
+                ? t('Đang tải ảnh…', 'Uploading photos…')
+                : resolvedSubmitLabel}
           </button>
           <button
             type="button"
             className="button button-secondary"
             onClick={cancel}
           >
-            Đóng biểu mẫu
+            {t('Đóng biểu mẫu', 'Close form')}
           </button>
         </div>
       </fieldset>

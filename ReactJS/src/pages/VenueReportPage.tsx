@@ -8,14 +8,13 @@ import { useAuth } from '../features/auth/auth.context'
 import { usePreferences } from '../lib/preferences.context'
 import {
   money,
-  bookingStatusNames,
   type BookingStatus,
 } from '../features/bookings/types'
 
 type OrderKind = 'CASUAL' | 'RECURRING'
-const orderKindNames: Record<OrderKind, string> = {
-  CASUAL: 'Vãng lai',
-  RECURRING: 'Cố định',
+const orderKindNames: Record<OrderKind, [string, string]> = {
+  CASUAL: ['Vãng lai', 'Casual'],
+  RECURRING: ['Cố định', 'Recurring'],
 }
 
 type Totals = {
@@ -101,7 +100,7 @@ function previousMonthRange(today: string) {
 
 export function VenueReportPage() {
   const auth = useAuth()
-  const { t } = usePreferences()
+  const { t, lang, bookingStatusLabel } = usePreferences()
   const user = auth.session?.user
   const { id = '' } = useParams()
   const [params, setParams] = useSearchParams()
@@ -240,12 +239,15 @@ export function VenueReportPage() {
         </button>
       </form>
       <p className="page-description">
-        Giờ Việt Nam. Tiền theo ngày thanh toán thành công (kể cả đơn sau đó bị
-        hủy, chưa trừ hoàn tiền); số đơn theo ngày tạo; số giờ theo lịch chơi
-        của các đơn đang xác nhận.
+        {t(
+          'Giờ Việt Nam. Tiền theo ngày thanh toán thành công (kể cả đơn sau đó bị hủy, chưa trừ hoàn tiền); số đơn theo ngày tạo; số giờ theo lịch chơi của các đơn đang xác nhận.',
+          'Vietnam Time. Revenue is grouped by payment date (including later cancelled bookings, before refunds); order count by creation date; hours by confirmed play schedule.',
+        )}
       </p>
       {resource.status === 'loading' && (
-        <LoadingState message="Đang tải báo cáo…" />
+        <LoadingState
+          message={t('Đang tải báo cáo…', 'Loading report…')}
+        />
       )}
       {resource.status === 'error' && (
         <ErrorState message={resource.error.message} retry={retry} />
@@ -258,62 +260,81 @@ export function VenueReportPage() {
               className="button button-secondary"
               to={`/management/venues/${resource.data.venue.id}`}
             >
-              Xem cụm sân
+              {t('Xem cụm sân', 'View Venue')}
             </Link>
           </div>
 
           <div className="management-grid">
             <article className="management-card report-stat-card">
-              <h3>Tiền thanh toán thành công</h3>
+              <h3>{t('Tiền thanh toán thành công', 'Successful Payments')}</h3>
               <strong className="report-stat-value">
                 {money(resource.data.summary.receivedAmount)}
               </strong>
               <p>
-                Trong đó cần đối chiếu:{' '}
+                {t('Trong đó cần đối chiếu:', 'Needs review:')}{' '}
                 {money(resource.data.summary.reviewAmount)}
               </p>
             </article>
             <article className="management-card report-stat-card">
-              <h3>Số đơn được tạo</h3>
+              <h3>{t('Số đơn được tạo', 'Bookings Created')}</h3>
               <strong className="report-stat-value">
                 {resource.data.summary.orderCount}
               </strong>
               <p>
-                Đã xác nhận: {resource.data.statuses.CONFIRMED ?? 0} đơn
+                {t('Đã xác nhận:', 'Confirmed:')}{' '}
+                {resource.data.statuses.CONFIRMED ?? 0} {t('đơn', 'bookings')}
               </p>
             </article>
             <article className="management-card report-stat-card">
-              <h3>Giờ đặt đã xác nhận</h3>
+              <h3>{t('Giờ đặt đã xác nhận', 'Confirmed Booked Hours')}</h3>
               <strong className="report-stat-value">
                 {(resource.data.summary.bookedMinutes / 60).toLocaleString(
-                  'vi-VN',
+                  lang === 'en' ? 'en-US' : 'vi-VN',
                 )}{' '}
-                giờ
+                {t('giờ', 'hrs')}
               </strong>
-              <p>Tính trên các lịch chơi đang hoạt động</p>
+              <p>
+                {t(
+                  'Tính trên các lịch chơi đang hoạt động',
+                  'Calculated from active confirmed schedules',
+                )}
+              </p>
             </article>
           </div>
 
           <div className="managed-booking-section">
             <div className="report-section-head">
-              <h2>Lịch sử chi tiết đơn đặt ({filteredOrders.length})</h2>
+              <h2>
+                {t('Lịch sử chi tiết đơn đặt', 'Detailed Booking History')} (
+                {filteredOrders.length})
+              </h2>
               <input
                 type="search"
                 className="report-search-input"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Tìm mã đơn, tên khách, SĐT, tên sân…"
-                aria-label="Tìm đơn đặt trong báo cáo"
+                placeholder={t(
+                  'Tìm mã đơn, tên khách, SĐT, tên sân…',
+                  'Search booking ID, customer, phone, court…',
+                )}
+                aria-label={t(
+                  'Tìm đơn đặt trong báo cáo',
+                  'Search bookings in report',
+                )}
               />
             </div>
 
-            <div className="report-status-chips" role="group" aria-label="Lọc theo trạng thái đơn">
+            <div
+              className="report-status-chips"
+              role="group"
+              aria-label={t('Lọc theo trạng thái đơn', 'Filter by booking status')}
+            >
               <button
                 type="button"
                 className={`report-chip ${statusFilter === 'ALL' ? 'is-active' : ''}`}
                 onClick={() => setStatusFilter('ALL')}
               >
-                Tất cả <strong>{orderCount}</strong>
+                {t('Tất cả', 'All')} <strong>{orderCount}</strong>
               </button>
               {Object.entries(resource.data.statuses).map(([status, count]) => (
                 <button
@@ -322,7 +343,7 @@ export function VenueReportPage() {
                   className={`report-chip ${statusFilter === status ? 'is-active' : ''}`}
                   onClick={() => setStatusFilter(status)}
                 >
-                  {bookingStatusNames[status as BookingStatus] ?? status}{' '}
+                  {bookingStatusLabel(status as BookingStatus) ?? status}{' '}
                   <strong>{count}</strong>
                 </button>
               ))}
@@ -333,13 +354,13 @@ export function VenueReportPage() {
                 <table className="managed-booking-table">
                   <thead>
                     <tr>
-                      <th>Mã đơn</th>
-                      <th>Ngày tạo</th>
-                      <th>Khách hàng</th>
-                      <th>Sân &amp; lịch chơi</th>
-                      <th>Tổng tiền</th>
-                      <th>Thanh toán</th>
-                      <th>Trạng thái</th>
+                      <th>{t('Mã đơn', 'Order ID')}</th>
+                      <th>{t('Ngày tạo', 'Created')}</th>
+                      <th>{t('Khách hàng', 'Customer')}</th>
+                      <th>{t('Sân & lịch chơi', 'Court & Schedule')}</th>
+                      <th>{t('Tổng tiền', 'Total')}</th>
+                      <th>{t('Thanh toán', 'Payment')}</th>
+                      <th>{t('Trạng thái', 'Status')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -355,7 +376,14 @@ export function VenueReportPage() {
                           ) : (
                             <strong>#{order.id}</strong>
                           )}
-                          <small>{orderKindNames[order.type] ?? order.type}</small>
+                          <small>
+                            {orderKindNames[order.type]
+                              ? t(
+                                  orderKindNames[order.type][0],
+                                  orderKindNames[order.type][1],
+                                )
+                              : order.type}
+                          </small>
                         </td>
                         <td>{vnDateTime.format(new Date(order.createdAt))}</td>
                         <td>
@@ -370,7 +398,7 @@ export function VenueReportPage() {
                               {vnTime.format(new Date(order.firstSlotStart))}–
                               {vnTime.format(new Date(order.firstSlotEnd))}
                               {order.slotCount > 1
-                                ? ` (+${order.slotCount - 1} buổi)`
+                                ? ` (+${order.slotCount - 1} ${t('buổi', 'slots')})`
                                 : ''}
                             </small>
                           )}
@@ -378,7 +406,10 @@ export function VenueReportPage() {
                         <td className="managed-booking-money">
                           <strong>{money(order.totalAmount)}</strong>
                           <small>
-                            {(order.totalMinutes / 60).toLocaleString('vi-VN')} giờ
+                            {(order.totalMinutes / 60).toLocaleString(
+                              lang === 'en' ? 'en-US' : 'vi-VN',
+                            )}{' '}
+                            {t('giờ', 'hrs')}
                           </small>
                         </td>
                         <td className="managed-booking-money">
@@ -387,19 +418,19 @@ export function VenueReportPage() {
                               <span>{money(order.paidAmount)}</span>
                               {order.paymentNeedsReview ? (
                                 <small className="managed-payment-review">
-                                  Cần đối chiếu
+                                  {t('Cần đối chiếu', 'Needs review')}
                                 </small>
                               ) : (
-                                <small>Đã thanh toán</small>
+                                <small>{t('Đã thanh toán', 'Paid')}</small>
                               )}
                             </>
                           ) : (
-                            <small>Chưa thanh toán</small>
+                            <small>{t('Chưa thanh toán', 'Unpaid')}</small>
                           )}
                         </td>
                         <td>
                           <span className={`status-pill status-${order.status.toLowerCase()}`}>
-                            {bookingStatusNames[order.status] ?? order.status}
+                            {bookingStatusLabel(order.status) ?? order.status}
                           </span>
                         </td>
                       </tr>
@@ -409,32 +440,37 @@ export function VenueReportPage() {
               </div>
             ) : (
               <div className="request-state">
-                <p>Không có đơn đặt nào khớp bộ lọc trong khoảng ngày này.</p>
+                <p>
+                  {t(
+                    'Không có đơn đặt nào khớp bộ lọc trong khoảng ngày này.',
+                    'No bookings match the current filter in this date range.',
+                  )}
+                </p>
               </div>
             )}
           </div>
 
           <div className="managed-booking-section">
             <div className="report-section-head">
-              <h2>Chi tiết theo ngày</h2>
+              <h2>{t('Chi tiết theo ngày', 'Daily Breakdown')}</h2>
               <label className="report-toggle-check">
                 <input
                   type="checkbox"
                   checked={onlyActiveDays}
                   onChange={(event) => setOnlyActiveDays(event.target.checked)}
                 />
-                Chỉ hiện ngày có phát sinh
+                {t('Chỉ hiện ngày có phát sinh', 'Only show active days')}
               </label>
             </div>
             <div className="report-table-wrap">
               <table className="report-table">
                 <thead>
                   <tr>
-                    <th>Ngày</th>
-                    <th>Tiền thanh toán</th>
-                    <th>Cần đối chiếu</th>
-                    <th>Số đơn tạo</th>
-                    <th>Giờ đã đặt</th>
+                    <th>{t('Ngày', 'Date')}</th>
+                    <th>{t('Tiền thanh toán', 'Paid Amount')}</th>
+                    <th>{t('Cần đối chiếu', 'Needs Review')}</th>
+                    <th>{t('Số đơn tạo', 'Orders')}</th>
+                    <th>{t('Giờ đã đặt', 'Booked Hours')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -448,7 +484,11 @@ export function VenueReportPage() {
                         {money(row.reviewAmount)}
                       </td>
                       <td>{row.orderCount}</td>
-                      <td>{(row.bookedMinutes / 60).toLocaleString('vi-VN')}</td>
+                      <td>
+                        {(row.bookedMinutes / 60).toLocaleString(
+                          lang === 'en' ? 'en-US' : 'vi-VN',
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

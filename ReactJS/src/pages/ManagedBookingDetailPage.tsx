@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { ErrorState, LoadingState } from '../components/RequestState'
 import { useAuth } from '../features/auth/auth.context'
+import { usePreferences } from '../lib/preferences.context'
 import { CancellationSummary } from '../features/bookings/CancellationSummary'
 import { RescheduleHistory } from '../features/bookings/RescheduleHistory'
 import {
@@ -11,7 +12,6 @@ import {
 } from '../features/bookings/management'
 import {
   bookingDate,
-  bookingStatusNames,
   bookingTime,
   money,
 } from '../features/bookings/types'
@@ -26,6 +26,7 @@ export function ManagedBookingDetailPage({
   bookingId: string
 }) {
   const auth = useAuth()
+  const { t, lang, bookingStatusLabel } = usePreferences()
   const userId = auth.session?.user?.id
   const { search } = useLocation()
   const load = useCallback(
@@ -42,8 +43,8 @@ export function ManagedBookingDetailPage({
   const [decisionError, setDecisionError] = useState('')
 
   useEffect(() => {
-    document.title = `Đơn đặt #${bookingId} | AdSpBooking`
-  }, [bookingId])
+    document.title = `${t('Đơn đặt', 'Booking')} #${bookingId} | AdSpBooking`
+  }, [bookingId, t])
 
   async function decideCancellation(decision: 'APPROVED' | 'REJECTED') {
     setDeciding(true)
@@ -60,7 +61,12 @@ export function ManagedBookingDetailPage({
       retry()
     } catch (cause) {
       setDecisionError(
-        cause instanceof Error ? cause.message : 'Chưa xử lý được yêu cầu hủy.',
+        cause instanceof Error
+          ? cause.message
+          : t(
+              'Chưa xử lý được yêu cầu hủy.',
+              'Unable to process cancellation request.',
+            ),
       )
       if (cause instanceof ApiError && [403, 404, 409].includes(cause.status))
         retry()
@@ -72,12 +78,16 @@ export function ManagedBookingDetailPage({
   return (
     <section className="container account-page managed-bookings">
       <Link className="back-link" to={managementBookingsPath(venueId) + search}>
-        ← Quay lại danh sách đơn đặt
+        ← {t('Quay lại danh sách đơn đặt', 'Back to bookings list')}
       </Link>
-      <p className="eyebrow">KHU VỰC QUẢN LÝ</p>
-      <h1>Đơn đặt #{bookingId}</h1>
+      <p className="eyebrow">{t('KHU VỰC QUẢN LÝ', 'MANAGEMENT AREA')}</p>
+      <h1>
+        {t('Đơn đặt', 'Booking')} #{bookingId}
+      </h1>
       {resource.status === 'loading' && (
-        <LoadingState message="Đang tải chi tiết đơn đặt…" />
+        <LoadingState
+          message={t('Đang tải chi tiết đơn đặt…', 'Loading booking details…')}
+        />
       )}
       {resource.status === 'error' && (
         <ErrorState message={resource.error.message} retry={retry} />
@@ -90,22 +100,25 @@ export function ManagedBookingDetailPage({
       {order && (
         <>
           <p className="page-description">
-            {order.venue.name} · Tạo lúc {bookingTime(order.createdAt)} ngày{' '}
-            {bookingDate(order.createdAt)} · Giờ Việt Nam
+            {order.venue.name} · {t('Tạo lúc', 'Created at')}{' '}
+            {bookingTime(order.createdAt)} {t('ngày', 'on')}{' '}
+            {bookingDate(order.createdAt)} · {t('Giờ Việt Nam', 'Vietnam Time')}
           </p>
           <div className="managed-booking-overview">
             <section className="management-card managed-booking-card">
-              <h2>Thông tin liên hệ</h2>
+              <h2>{t('Thông tin liên hệ', 'Contact Information')}</h2>
               <dl>
                 <div>
-                  <dt>Họ tên</dt>
+                  <dt>{t('Họ tên', 'Full name')}</dt>
                   <dd>
                     {order.contactName} ·{' '}
-                    {order.isGuest ? 'Không đăng nhập' : 'Có tài khoản'}
+                    {order.isGuest
+                      ? t('Không đăng nhập', 'Guest')
+                      : t('Có tài khoản', 'Account')}
                   </dd>
                 </div>
                 <div>
-                  <dt>Số điện thoại</dt>
+                  <dt>{t('Số điện thoại', 'Phone number')}</dt>
                   <dd>{order.contact.phone}</dd>
                 </div>
                 {order.contact.email && (
@@ -117,24 +130,24 @@ export function ManagedBookingDetailPage({
               </dl>
             </section>
             <section className="management-card managed-booking-card">
-              <h2>Thông tin đơn đặt</h2>
+              <h2>{t('Thông tin đơn đặt', 'Booking Summary')}</h2>
               <dl>
                 <div>
-                  <dt>Trạng thái đơn</dt>
+                  <dt>{t('Trạng thái đơn', 'Booking status')}</dt>
                   <dd>
                     <span
                       className={`booking-status status-${order.status.toLowerCase()}`}
                     >
-                      {bookingStatusNames[order.status]}
+                      {bookingStatusLabel(order.status)}
                     </span>
                   </dd>
                 </div>
                 <div>
-                  <dt>Thanh toán</dt>
-                  <dd>{paymentName(order.paymentStatus)}</dd>
+                  <dt>{t('Thanh toán', 'Payment')}</dt>
+                  <dd>{paymentName(order.paymentStatus, lang)}</dd>
                 </div>
                 <div>
-                  <dt>Tổng tiền</dt>
+                  <dt>{t('Tổng tiền', 'Total')}</dt>
                   <dd>
                     <strong>{money(order.total)}</strong>
                   </dd>
@@ -149,12 +162,21 @@ export function ManagedBookingDetailPage({
                 <>
                   <p>
                     {order.canApproveCancellation
-                      ? 'Duyệt sẽ hủy toàn bộ đơn và giải phóng lịch. Khoản đã thanh toán không được hoàn.'
-                      : 'Đơn đã đến giờ chơi hoặc không còn đủ điều kiện duyệt hủy.'}
+                      ? t(
+                          'Duyệt sẽ hủy toàn bộ đơn và giải phóng lịch. Khoản đã thanh toán không được hoàn.',
+                          'Approving cancels the entire booking and releases all slots. Paid amounts are non-refundable.',
+                        )
+                      : t(
+                          'Đơn đã đến giờ chơi hoặc không còn đủ điều kiện duyệt hủy.',
+                          'This booking has already started or is no longer eligible for cancellation.',
+                        )}
                   </p>
                   <div className="form-field">
                     <label htmlFor="cancellation-response">
-                      Phản hồi cho khách (không bắt buộc)
+                      {t(
+                        'Phản hồi cho khách (không bắt buộc)',
+                        'Response to customer (optional)',
+                      )}
                     </label>
                     <textarea
                       id="cancellation-response"
@@ -174,7 +196,7 @@ export function ManagedBookingDetailPage({
                         void decideCancellation('REJECTED')
                       }}
                     >
-                      Từ chối yêu cầu
+                      {t('Từ chối yêu cầu', 'Reject request')}
                     </button>
                     <button
                       type="button"
@@ -184,7 +206,7 @@ export function ManagedBookingDetailPage({
                         void decideCancellation('APPROVED')
                       }}
                     >
-                      Duyệt hủy toàn bộ đơn
+                      {t('Duyệt hủy toàn bộ đơn', 'Approve cancellation')}
                     </button>
                   </div>
                 </>
@@ -196,7 +218,9 @@ export function ManagedBookingDetailPage({
             className="managed-booking-section"
             aria-labelledby="managed-slots-title"
           >
-            <h2 id="managed-slots-title">Khung giờ đã chọn</h2>
+            <h2 id="managed-slots-title">
+              {t('Khung giờ đã chọn', 'Booked Time Slots')}
+            </h2>
             <div className="table-scroll">
               <table
                 className="managed-booking-table"
@@ -204,11 +228,11 @@ export function ManagedBookingDetailPage({
               >
                 <thead>
                   <tr>
-                    <th scope="col">Ngày chơi</th>
-                    <th scope="col">Sân</th>
-                    <th scope="col">Khung giờ</th>
-                    <th scope="col">Giá mỗi giờ</th>
-                    <th scope="col">Thành tiền</th>
+                    <th scope="col">{t('Ngày chơi', 'Play date')}</th>
+                    <th scope="col">{t('Sân', 'Court')}</th>
+                    <th scope="col">{t('Khung giờ', 'Time slot')}</th>
+                    <th scope="col">{t('Giá mỗi giờ', 'Hourly rate')}</th>
+                    <th scope="col">{t('Thành tiền', 'Amount')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -218,7 +242,9 @@ export function ManagedBookingDetailPage({
                       <td>
                         {slot.courtName}
                         {slot.status === 'CANCELLED' && (
-                          <small>Khung giờ đã hủy</small>
+                          <small>
+                            {t('Khung giờ đã hủy', 'Cancelled slot')}
+                          </small>
                         )}
                       </td>
                       <td>
@@ -241,7 +267,9 @@ export function ManagedBookingDetailPage({
             className="managed-booking-section"
             aria-labelledby="managed-payments-title"
           >
-            <h2 id="managed-payments-title">Lịch sử giao dịch</h2>
+            <h2 id="managed-payments-title">
+              {t('Lịch sử giao dịch', 'Payment History')}
+            </h2>
             {order.payments.length ? (
               <div className="table-scroll">
                 <table
@@ -250,11 +278,11 @@ export function ManagedBookingDetailPage({
                 >
                   <thead>
                     <tr>
-                      <th scope="col">Mã tham chiếu</th>
-                      <th scope="col">Thời gian tạo</th>
-                      <th scope="col">Số tiền</th>
-                      <th scope="col">Kết quả giao dịch</th>
-                      <th scope="col">Thời gian thanh toán</th>
+                      <th scope="col">{t('Mã tham chiếu', 'Reference')}</th>
+                      <th scope="col">{t('Thời gian tạo', 'Created at')}</th>
+                      <th scope="col">{t('Số tiền', 'Amount')}</th>
+                      <th scope="col">{t('Kết quả giao dịch', 'Status')}</th>
+                      <th scope="col">{t('Thời gian thanh toán', 'Paid at')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -263,7 +291,10 @@ export function ManagedBookingDetailPage({
                         <td>
                           VNPay · {payment.reference}
                           {payment.transactionId && (
-                            <small>Mã giao dịch: {payment.transactionId}</small>
+                            <small>
+                              {t('Mã giao dịch:', 'Transaction ID:')}{' '}
+                              {payment.transactionId}
+                            </small>
                           )}
                         </td>
                         <td>
@@ -274,10 +305,13 @@ export function ManagedBookingDetailPage({
                           {money(payment.amount)}
                         </td>
                         <td>
-                          {paymentName(payment.status)}
+                          {paymentName(payment.status, lang)}
                           {payment.needsReview && (
                             <small className="managed-payment-review">
-                              Thanh toán cần kiểm tra
+                              {t(
+                                'Thanh toán cần kiểm tra',
+                                'Payment needs review',
+                              )}
                             </small>
                           )}
                         </td>
@@ -292,7 +326,12 @@ export function ManagedBookingDetailPage({
                 </table>
               </div>
             ) : (
-              <p className="muted">Đơn này chưa có giao dịch thanh toán.</p>
+              <p className="muted">
+                {t(
+                  'Đơn này chưa có giao dịch thanh toán.',
+                  'No payment transactions for this booking yet.',
+                )}
+              </p>
             )}
           </section>
         </>

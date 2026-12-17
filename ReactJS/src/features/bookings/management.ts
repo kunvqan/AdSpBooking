@@ -93,5 +93,21 @@ const paymentNames: Record<PaymentStatus | 'NEEDS_REVIEW', string> = {
   NEEDS_REVIEW: 'Thanh toán cần kiểm tra',
 }
 
-export const paymentName = (status: ManagedBookingSummary['paymentStatus']) =>
-  status ? paymentNames[status] : 'Chưa có giao dịch'
+const paymentNamesEn: Record<PaymentStatus | 'NEEDS_REVIEW', string> = {
+  PENDING: 'Pending result',
+  SUCCEEDED: 'Paid',
+  FAILED: 'Payment failed',
+  CANCELLED: 'Cancelled',
+  EXPIRED: 'Expired',
+  NEEDS_REVIEW: 'Payment needs review',
+}
+
+export const paymentName = (
+  status: ManagedBookingSummary['paymentStatus'],
+  lang: 'vi' | 'en' = 'vi',
+) =>
+  status
+    ? (lang === 'en' ? paymentNamesEn : paymentNames)[status]
+    : lang === 'en'
+      ? 'No transaction'
+      : 'Chưa có giao dịch'

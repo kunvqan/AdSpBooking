@@ -9,6 +9,7 @@ import {
 import { readBounds } from './map-state'
 import { googleMapsUrl } from './google-maps'
 import type { VenueMapItem } from '../venues/types'
+import { usePreferences } from '../../lib/preferences.context'
 
 type Props = {
   venues: VenueMapItem[]
@@ -26,6 +27,7 @@ export function VenueMapCanvas(props: Props) {
   const callbacks = useRef(props)
   const lastFit = useRef<string | null>(null)
   const navigate = useNavigate()
+  const { t } = usePreferences()
   const [attempt, setAttempt] = useState(0)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   useEffect(() => {
@@ -131,7 +133,7 @@ export function VenueMapCanvas(props: Props) {
       const button = document.createElement('button')
       button.type = 'button'
       button.className = 'venue-map-marker'
-      button.setAttribute('aria-label', `Chọn ghim ${venue.name}`)
+      button.setAttribute('aria-label', `${t('Chọn ghim', 'Select pin')} ${venue.name}`)
       button.setAttribute('aria-pressed', String(props.selectedId === venue.id))
       const number = document.createElement('span')
       number.textContent = String(index + 1)
@@ -146,24 +148,24 @@ export function VenueMapCanvas(props: Props) {
       if (venue.id === props.selectedId) {
         const content = document.createElement('section')
         content.className = 'venue-map-popup'
-        content.setAttribute('aria-label', `Thông tin ${venue.name}`)
+        content.setAttribute('aria-label', `${t('Thông tin', 'Details for')} ${venue.name}`)
         const tag = document.createElement('span')
         tag.className = 'venue-map-sport'
-        tag.textContent = 'Cầu lông'
+        tag.textContent = t('Cầu lông', 'Badminton')
         const title = document.createElement('h2')
         title.textContent = venue.name
         const address = document.createElement('p')
         address.textContent = venue.address
         const meta = document.createElement('p')
         meta.className = 'venue-map-popup-meta'
-        meta.textContent = `${venue.courtCount} sân · ${venue.activeCourtCount} đang hoạt động`
+        meta.textContent = `${venue.courtCount} ${t('sân', 'courts')} · ${venue.activeCourtCount} ${t('đang hoạt động', 'active')}`
         const hours = document.createElement('p')
-        hours.textContent = `${venue.opensAt} – ${venue.closesAt} · Giờ Việt Nam`
+        hours.textContent = `${venue.opensAt} – ${venue.closesAt} · ${t('Giờ Việt Nam', 'Vietnam Time')}`
         const actions = document.createElement('div')
         actions.className = 'venue-map-popup-actions'
         for (const [path, label] of [
-          [`/venues/${venue.id}`, 'Xem chi tiết'],
-          [`/venues/${venue.id}/booking`, 'Đặt sân →'],
+          [`/venues/${venue.id}`, t('Xem chi tiết', 'View details')],
+          [`/venues/${venue.id}/booking`, t('Đặt sân →', 'Book court →')],
         ]) {
           const link = document.createElement('a')
           link.href = path
@@ -189,10 +191,13 @@ export function VenueMapCanvas(props: Props) {
         googleMaps.href = googleMapsUrl(venue)
         googleMaps.target = '_blank'
         googleMaps.rel = 'noopener noreferrer'
-        googleMaps.textContent = 'Mở Google Maps ↗'
+        googleMaps.textContent = t('Mở Google Maps ↗', 'Open Google Maps ↗')
         googleMaps.setAttribute(
           'aria-label',
-          `Mở ${venue.name} trên Google Maps (tab mới)`,
+          t(
+            `Mở ${venue.name} trên Google Maps (tab mới)`,
+            `Open ${venue.name} on Google Maps (new tab)`,
+          ),
         )
         googleMaps.addEventListener('click', (event) => event.stopPropagation())
         actions.append(googleMaps)
@@ -235,6 +240,7 @@ export function VenueMapCanvas(props: Props) {
     navigate,
     attempt,
     state,
+    t,
   ])
 
   return (
@@ -242,19 +248,23 @@ export function VenueMapCanvas(props: Props) {
       <div
         ref={container}
         className="venue-map-canvas"
-        aria-label="Bản đồ vị trí các cụm sân"
+        aria-label={t('Bản đồ vị trí các cụm sân', 'Badminton venue map')}
       />
       {state === 'loading' && (
         <div className="venue-map-loading" role="status">
-          Đang tải bản đồ…
+          {t('Đang tải bản đồ…', 'Loading map…')}
         </div>
       )}
       {state === 'error' && (
         <div className="venue-map-error" role="status">
-          <strong>Chưa tải được bản đồ đầy đủ.</strong>
+          <strong>
+            {t('Chưa tải được bản đồ đầy đủ.', 'Could not fully load the map.')}
+          </strong>
           <p>
-            Kiểm tra kết nối hoặc hỗ trợ WebGL. Bạn vẫn có thể xem chi tiết và
-            đặt sân từ danh sách bên cạnh.
+            {t(
+              'Kiểm tra kết nối hoặc hỗ trợ WebGL. Bạn vẫn có thể xem chi tiết và đặt sân từ danh sách bên cạnh.',
+              'Check your connection or WebGL support. You can still browse details and book from the list beside the map.',
+            )}
           </p>
           <button
             type="button"
@@ -264,7 +274,7 @@ export function VenueMapCanvas(props: Props) {
               setAttempt((v) => v + 1)
             }}
           >
-            Thử tải lại bản đồ
+            {t('Thử tải lại bản đồ', 'Retry loading map')}
           </button>
         </div>
       )}
