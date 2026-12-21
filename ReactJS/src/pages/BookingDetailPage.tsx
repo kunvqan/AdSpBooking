@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useAuth } from '../features/auth/auth.context'
-import { usePreferences } from '../lib/preferences.context'
+import { submitOnEnter, usePreferences } from '../lib/preferences.context'
 import { ErrorState, LoadingState } from '../components/RequestState'
 import { getBooking } from '../features/bookings/api'
 import { BookingReschedule } from '../features/bookings/BookingReschedule'
@@ -426,6 +426,11 @@ export function BookingDetailPage({
                     name="reason"
                     rows={3}
                     maxLength={1000}
+                    placeholder={t(
+                      'Nhập lý do hủy… (Enter để gửi, Shift+Enter xuống dòng)',
+                      'Enter cancellation reason… (Enter to submit, Shift+Enter for new line)',
+                    )}
+                    onKeyDown={(event) => submitOnEnter(event, !busy)}
                     required
                     disabled={busy}
                   />
