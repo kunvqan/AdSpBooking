@@ -1,0 +1,10 @@
+# Verified false positives in historical commits (not real secrets):
+# 1. NestJS CLI default README.md CircleCI badge boilerplate (?token=abc123def456)
+e66ee374268269b837d71a7cfff37c2d8bd58bbd:NestJS/README.md:generic-api-key:5
+d63b6eaff47a37014b5e147f06ce0589b56310e4:NestJS/README.md:generic-api-key:5
+a6de08ab37df5b2ee1dba578628fa0132300577c:NestJS/README.md:generic-api-key:5
+
+# 2. Local development demo seed password in Database/prisma/seed.ts
+56f2ad0d940d1d37bac8369d803ea43b0980f524:Database/prisma/seed.ts:generic-api-key:54
+a6de08ab37df5b2ee1dba578628fa0132300577c:Database/prisma/seed.ts:generic-api-key:54
+628543975036c64bda441af31dc55496e0dcfe31:Database/prisma/seed.ts:generic-api-key:195

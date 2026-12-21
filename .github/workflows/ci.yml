@@ -6,6 +6,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      rollback_sha:
+        description: 'Mã commit cần rollback (để trống để triển khai bản mới nhất của main)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -130,6 +136,45 @@ jobs:
       - name: Build Docker image Web
         run: docker build -f deploy/Dockerfile.web --target runtime --build-arg VITE_API_URL=/api -t adspbooking-web:ci .
 
+  security-secrets:
+    name: Security - Secrets (Gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Cài đặt và quét secret bằng Gitleaks
+        run: |
+          GITLEAKS_VERSION=8.24.2
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks version
+          /tmp/gitleaks git --redact --verbose .
+
+  security-dependencies:
+    name: Security - Dependencies (npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.x'
+          cache: npm
+
+      - name: Kiểm tra lỗ hổng mức Critical (production dependencies)
+        run: npm audit --omit=dev --audit-level=critical
+
+      - name: Báo cáo lỗ hổng mức High trở lên (không chặn)
+        run: |
+          echo "### Báo cáo npm audit (--omit=dev --audit-level=high)" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          npm audit --omit=dev --audit-level=high >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
   sonarqube:
     name: Static analysis
     needs: [test-and-coverage]
@@ -162,6 +207,8 @@ jobs:
       - build-api
       - test-and-coverage
       - docker-build
+      - security-secrets
+      - security-dependencies
       - sonarqube
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
@@ -184,12 +231,13 @@ jobs:
             fi
           done
 
-      - name: Deploy lên EC2 qua SSH
+      - name: Deploy lên EC2 qua SSH (hỗ trợ auto-rollback)
         env:
           EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_USER: ${{ secrets.EC2_USER }}
           EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
           EC2_APP_DIR: ${{ secrets.EC2_APP_DIR }}
+          ROLLBACK_SHA: ${{ github.event.inputs.rollback_sha || '' }}
         run: |
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
@@ -197,15 +245,39 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
 
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "${EC2_USER}@${EC2_HOST}" bash -s -- "$EC2_APP_DIR" <<'EOF'
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "${EC2_USER}@${EC2_HOST}" bash -s -- "$EC2_APP_DIR" "$ROLLBACK_SHA" <<'EOF'
           set -euo pipefail
           APP_DIR="$1"
+          ROLLBACK_SHA="${2:-}"
           cd "$APP_DIR"
 
-          echo ">>> Pull code mới từ origin/main..."
+          PREV_SHA="$(git rev-parse HEAD 2>/dev/null || true)"
+          echo ">>> Commit hiện tại trên EC2: ${PREV_SHA:-none}"
+
+          check_api_health() {
+            for i in $(seq 1 15); do
+              if docker compose --env-file .env.aws -f deploy/compose.aws.yml exec -T api node -e "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"; then
+                return 0
+              fi
+              echo "Đang chờ API khởi động ($i/15)..."
+              sleep 4
+            done
+            return 1
+          }
+
           git fetch origin main
-          git checkout main
-          git pull --ff-only origin main
+
+          if [ -n "$ROLLBACK_SHA" ]; then
+            echo ">>> Thực hiện rollback thủ công về commit: $ROLLBACK_SHA"
+            git checkout -B main "$ROLLBACK_SHA"
+          else
+            echo ">>> Pull code mới từ origin/main..."
+            git checkout main
+            git pull --ff-only origin main
+          fi
+
+          TARGET_SHA="$(git rev-parse HEAD)"
+          echo ">>> Commit triển khai mục tiêu: $TARGET_SHA"
 
           echo ">>> Đảm bảo MySQL và Redis đang chạy..."
           docker compose --env-file .env.aws -f deploy/compose.aws.yml up -d --wait mysql redis
@@ -220,26 +292,45 @@ jobs:
           echo ">>> Đảm bảo Caddy đang chạy..."
           docker compose --env-file .env.aws -f deploy/compose.aws.yml up -d --no-deps caddy
 
-          echo ">>> Dọn dẹp image cũ không dùng..."
-          docker image prune -f
-
           echo ">>> Kiểm tra trạng thái container..."
           docker compose --env-file .env.aws -f deploy/compose.aws.yml ps
 
           echo ">>> Kiểm tra healthcheck API..."
-          for i in $(seq 1 15); do
-            if docker compose --env-file .env.aws -f deploy/compose.aws.yml exec -T api node -e "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"; then
-              echo "Deploy thành công: API healthy!"
-              exit 0
-            fi
-            echo "Đang chờ API khởi động ($i/15)..."
-            sleep 4
-          done
+          if check_api_health; then
+            echo ">>> Dọn dẹp image cũ không dùng..."
+            docker image prune -f
+            echo "Deploy thành công: API healthy ($TARGET_SHA)!"
+            exit 0
+          fi
 
           echo "API không phản hồi healthcheck sau 60s!"
           docker compose --env-file .env.aws -f deploy/compose.aws.yml logs --tail=50 api
+
+          if [ -n "$PREV_SHA" ] && [ "$PREV_SHA" != "$TARGET_SHA" ]; then
+            echo ">>> Tự động rollback về commit ổn định trước đó: $PREV_SHA"
+            git checkout -B main "$PREV_SHA"
+            docker compose --env-file .env.aws -f deploy/compose.aws.yml up -d --build --no-deps api web
+            if check_api_health; then
+              echo ">>> Auto-rollback thành công: API đã khôi phục tại $PREV_SHA!"
+            else
+              echo ">>> Cảnh báo: API vẫn chưa healthy sau auto-rollback!"
+            fi
+          fi
           exit 1
           EOF
+
+      - name: Ghi bản tóm tắt triển khai
+        if: success()
+        env:
+          ROLLBACK_SHA: ${{ github.event.inputs.rollback_sha || '' }}
+        run: |
+          {
+            echo "### Kết quả triển khai lên AWS EC2"
+            echo "- **Nhánh:** \`${GITHUB_REF_NAME}\`"
+            echo "- **Commit:** \`${ROLLBACK_SHA:-$GITHUB_SHA}\`"
+            echo "- **Chế độ:** $([ -n "$ROLLBACK_SHA" ] && echo "Rollback thủ công" || echo "Triển khai tự động")"
+            echo "- **Địa chỉ staging:** https://adspbooking.duckdns.org"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   smoke-test:
     name: Smoke test
