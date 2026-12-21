@@ -17,15 +17,16 @@ export class BookingHoldsService {
     const seconds = Math.ceil(
       (deadline.getTime() - this.clock.now().getTime()) / 1000,
     );
-    if (seconds <= 0) return value;
-    try {
-      const key = `adspbooking:hold:${id}`;
-      if ((await this.redis.read(key)) !== value)
-        await this.redis.write(key, value, seconds);
-    } catch {
-      this.logger.warn(
-        'Chưa đồng bộ được giữ chỗ Redis; sử dụng hạn giữ trong MySQL.',
-      );
+    if (seconds > 0) {
+      try {
+        const key = `adspbooking:hold:${id}`;
+        if ((await this.redis.read(key)) !== value)
+          await this.redis.write(key, value, seconds);
+      } catch {
+        this.logger.warn(
+          'Chưa đồng bộ được giữ chỗ Redis; sử dụng hạn giữ trong MySQL.',
+        );
+      }
     }
     return value;
   }

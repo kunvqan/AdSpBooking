@@ -34,5 +34,10 @@
   ],
   "engines": {
     "node": "^22.12.0"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.1"
+    }
   }
 }

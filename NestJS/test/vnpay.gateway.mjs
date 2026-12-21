@@ -42,6 +42,10 @@ test('VNPay wire encoding and Vietnamese timestamps', () => {
     vnpayQuery({ vnp_Z: 'A+B &C', vnp_A: 'Sân 1', vnp_SecureHash: 'ignored' }),
     'vnp_A=S%C3%A2n+1&vnp_Z=A%2BB+%26C',
   );
+  assert.equal(
+    vnpayQuery({ vnp_a: '3', vnp_Z: '2', vnp_A: '1' }),
+    'vnp_A=1&vnp_Z=2&vnp_a=3',
+  );
   assert.equal(vnpayDate(new Date('2026-11-05T17:30:00Z')), '20261106003000');
   assert.equal(
     parseVnpayDate('20261106003000').toISOString(),

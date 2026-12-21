@@ -165,8 +165,8 @@ jobs:
           node-version: '22.x'
           cache: npm
 
-      - name: Kiểm tra lỗ hổng mức Critical (production dependencies)
-        run: npm audit --omit=dev --audit-level=critical
+      - name: Kiểm tra lỗ hổng mức High và Critical (production dependencies)
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Báo cáo lỗ hổng mức High trở lên (không chặn)
         run: |
