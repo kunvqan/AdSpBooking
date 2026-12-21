@@ -297,7 +297,7 @@ html[data-theme='dark'] .site-theme .hero-art .artwork-orbit {
 
 html[data-theme='dark'] .site-theme :is(.venue-card, .venue-overview, .courts-panel,
   .pricing-panel, .account-card, .management-card, .application-card,
-  .auth-card, .search-form, .venue-home-filters, .managed-booking-filters, .court-management-form,
+  .auth-card, .search-form, .venue-home-filters, .management-filters, .managed-booking-filters, .court-management-form,
   .booking-receipt, .booking-list-card, .booking-panel, .payment-panel,
   .venue-booking-entry, .venue-map-sidebar, .venue-map-result,
   .venue-map-search, .venue-view-switch, .access-dialog, .table-scroll,
@@ -380,7 +380,9 @@ html[data-theme='dark'] .site-theme :is(.button:disabled, .auth-submit:disabled)
 }
 
 html[data-theme='dark'] .site-theme :is(.form-field input, .form-field select,
-  .admin-search input, .access-dialog select, .application-review textarea,
+  .admin-search input, .admin-search select, .management-search-input, .management-filters select,
+  .venue-picker-controls input, .venue-picker-controls select,
+  .access-dialog select, .application-review textarea,
   .auth-input-wrap, .report-search-input, .chat-composer input,
   .chat-composer textarea, .venue-area-field > select, .venue-home-filter-field > select) {
   background: #0f172a;
