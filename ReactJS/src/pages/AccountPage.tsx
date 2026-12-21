@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { useAuth } from '../features/auth/auth.context'
 import { ChangePasswordForm } from '../features/auth/ChangePasswordForm'
 import type { SessionInfo } from '../features/auth/types'
@@ -30,7 +31,12 @@ function EditAccountProfile({
     const file = files?.[0]
     if (!file || uploading) return
     if (file.size > 5 * 1024 * 1024) {
-      setError('Ảnh đại diện tối đa 5 MB (JPEG, PNG hoặc WebP).')
+      setError(
+        t(
+          'Ảnh đại diện tối đa 5 MB (JPEG, PNG hoặc WebP).',
+          'Avatar must be at most 5 MB (JPEG, PNG, or WebP).',
+        ),
+      )
       return
     }
     setUploading(true)
@@ -47,7 +53,9 @@ function EditAccountProfile({
       )
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : 'Chưa tải được ảnh đại diện.',
+        cause instanceof Error
+          ? cause.message
+          : t('Chưa tải được ảnh đại diện.', 'Unable to upload avatar.'),
       )
     } finally {
       setUploading(false)
@@ -83,7 +91,7 @@ function EditAccountProfile({
       setError(
         cause instanceof Error
           ? cause.message
-          : 'Chưa lưu được thông tin cá nhân.',
+          : t('Chưa lưu được thông tin cá nhân.', 'Unable to save profile.'),
       )
     } finally {
       setSaving(false)
@@ -243,6 +251,9 @@ function EditAccountProfile({
 export function AccountPage() {
   const user = useAuth().session?.user
   const { t, roleLabel } = usePreferences()
+  useEffect(() => {
+    document.title = `${t('Tài khoản của bạn', 'Your Account')} | AdSpBooking`
+  }, [t])
   if (!user) return null
   const avatarSrc = user.avatarUrl ? imageUrl(user.avatarUrl) : null
   return (
@@ -299,7 +310,17 @@ export function AccountPage() {
             phone={user.phone}
             avatarUrl={user.avatarUrl ?? null}
           />
-          {user.hasPassword && <ChangePasswordForm key={`password:${user.id}`} />}
+          {user.hasPassword ? (
+            <ChangePasswordForm key={`password:${user.id}`} />
+          ) : (
+            <Link
+              className="button button-secondary"
+              to="/forgot-password"
+              state={{ email: user.email, setupPassword: true }}
+            >
+              {t('Thiết lập mật khẩu', 'Set Password')}
+            </Link>
+          )}
         </div>
       </div>
     </section>
