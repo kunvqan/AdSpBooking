@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { SubmitEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { AuthLayout } from '../layouts/AuthLayout'
 import { AuthField } from '../features/auth/AuthField'
 import { useAuth } from '../features/auth/auth.context'
@@ -12,7 +12,14 @@ export function ForgotPasswordPage() {
   const auth = useAuth()
   const { t } = usePreferences()
   const navigate = useNavigate()
-  const [email, setEmail] = useState('')
+  const location = useLocation()
+  const state = location.state as
+    | { email?: string; setupPassword?: boolean }
+    | null
+  const isSetup = Boolean(state?.setupPassword)
+  const [email, setEmail] = useState(
+    typeof state?.email === 'string' ? state.email : '',
+  )
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   async function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -40,19 +47,32 @@ export function ForgotPasswordPage() {
   }
   return (
     <AuthLayout
-      title={t('Quên mật khẩu', 'Forgot Password')}
+      title={
+        isSetup
+          ? t('Thiết lập mật khẩu', 'Set Password')
+          : t('Quên mật khẩu', 'Forgot Password')
+      }
       footer={
         <p>
-          <Link to="/login">{t('Quay lại đăng nhập', 'Back to sign in')}</Link>
+          <Link to={isSetup ? '/account' : '/login'}>
+            {isSetup
+              ? t('Quay lại tài khoản', 'Back to account')
+              : t('Quay lại đăng nhập', 'Back to sign in')}
+          </Link>
         </p>
       }
     >
       <form className="auth-form" onSubmit={submit}>
         <p className="auth-intro">
-          {t(
-            'Nhập email đã đăng ký để nhận mã xác thực đặt lại mật khẩu.',
-            'Enter your registered email to receive a password reset verification code.',
-          )}
+          {isSetup
+            ? t(
+                'Gửi mã OTP về email tài khoản để thiết lập mật khẩu đăng nhập.',
+                'Send an OTP to your account email to set up a login password.',
+              )
+            : t(
+                'Nhập email đã đăng ký để nhận mã xác thực đặt lại mật khẩu.',
+                'Enter your registered email to receive a password reset verification code.',
+              )}
         </p>
         <AuthField
           id="forgot-email"
