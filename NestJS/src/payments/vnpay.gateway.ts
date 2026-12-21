@@ -17,7 +17,11 @@ const encode = (value: string) =>
 export function vnpayQuery(fields: VnpayFields): string {
   return Object.keys(fields)
     .filter((key) => key !== 'vnp_SecureHash' && key !== 'vnp_SecureHashType')
-    .sort()
+    // VNPay canonicalizes parameter names in code-unit order, independent of locale.
+    .sort((left, right) => {
+      if (left === right) return 0;
+      return left < right ? -1 : 1;
+    })
     .map((key) => `${encode(key)}=${encode(fields[key])}`)
     .join('&');
 }
