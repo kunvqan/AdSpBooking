@@ -46,7 +46,13 @@ const uploadsDir = fileURLToPath(
 const sha256 = (text: string) =>
   createHash("sha256").update(text).digest("hex");
 
+// Tên cụm sân / sân rác từ các đợt kiểm thử (QA, test, smoke, sandbox...)
+const TEST_NAME_PATTERN =
+  /(?:^|[\s\-_[\](])(qa|test|testing|smoke|dummy|sandbox|playwright|debug|e2e)(?:$|[\s\-_[\])0-9])/i;
+
 const venues = [
+  // ================= MIỀN NAM =================
+  // TP. Hồ Chí Minh
   {
     name: "AdSp Linh Trung",
     address: "Số 18 Đường Hoàng Diệu 2, P. Linh Trung, TP. Thủ Đức, TP. HCM",
@@ -74,6 +80,20 @@ const venues = [
     imageKey: "11111111-1111-4111-8111-000000000002.png",
     owners: ["owner@gmail.com", "owner2@gmail.com"],
     staff: ["staff@gmail.com", "staff4@gmail.com"],
+  },
+  {
+    name: "Sân cầu lông UBND",
+    address: "Số 125 Kha Vạn Cân, P. Linh Xuân, TP. Thủ Đức, TP. HCM",
+    phone: "0901234011",
+    count: 4,
+    maintenanceCourt: null as number | null,
+    base: 75000,
+    lat: 10.8691,
+    lng: 106.7654,
+    asset: "venue-ubnd.png",
+    imageKey: "11111111-1111-4111-8111-000000000011.png",
+    owners: ["owner@gmail.com"],
+    staff: ["staff@gmail.com"],
   },
   {
     name: "AdSp Saigon Center",
@@ -185,7 +205,168 @@ const venues = [
     asset: "venue-thaodien.png",
     imageKey: "11111111-1111-4111-8111-000000000010.png",
     owners: ["owner@gmail.com"],
-    staff: [],
+    staff: ["staff2@gmail.com"],
+  },
+  // Cần Thơ, Bình Dương, Đồng Nai
+  {
+    name: "AdSp Ninh Kiều Club",
+    address: "Số 86 Đường 30 Tháng 4, P. Xuân Khánh, Q. Ninh Kiều, TP. Cần Thơ",
+    phone: "0901234012",
+    count: 5,
+    maintenanceCourt: null as number | null,
+    base: 65000,
+    lat: 10.0299,
+    lng: 105.7745,
+    asset: "venue-cantho.png",
+    imageKey: "11111111-1111-4111-8111-000000000012.png",
+    owners: ["owner2@gmail.com"],
+    staff: ["staff3@gmail.com"],
+  },
+  {
+    name: "AdSp Thủ Dầu Một",
+    address: "Số 245 Đại lộ Bình Dương, P. Phú Thọ, TP. Thủ Dầu Một, Tỉnh Bình Dương",
+    phone: "0901234013",
+    count: 6,
+    maintenanceCourt: null as number | null,
+    base: 70000,
+    lat: 10.9756,
+    lng: 106.6665,
+    asset: "venue-binhduong.png",
+    imageKey: "11111111-1111-4111-8111-000000000013.png",
+    owners: ["owner2@gmail.com"],
+    staff: ["staff4@gmail.com"],
+  },
+  {
+    name: "AdSp Biên Hòa Arena",
+    address: "Số 112 Võ Thị Sáu, P. Thống Nhất, TP. Biên Hòa, Tỉnh Đồng Nai",
+    phone: "0901234014",
+    count: 5,
+    maintenanceCourt: null as number | null,
+    base: 70000,
+    lat: 10.9522,
+    lng: 106.8277,
+    asset: "venue-dongnai.png",
+    imageKey: "11111111-1111-4111-8111-000000000014.png",
+    owners: ["owner3@gmail.com"],
+    staff: ["staff5@gmail.com"],
+  },
+
+  // ================= MIỀN TRUNG =================
+  // Đà Nẵng, Huế, Nha Trang (Khánh Hòa)
+  {
+    name: "AdSp Sông Hàn Arena",
+    address: "Số 68 Bạch Đằng, P. Hải Châu 1, Q. Hải Châu, TP. Đà Nẵng",
+    phone: "0901234015",
+    count: 6,
+    maintenanceCourt: null as number | null,
+    base: 80000,
+    lat: 16.0678,
+    lng: 108.2238,
+    asset: "venue-danang1.png",
+    imageKey: "11111111-1111-4111-8111-000000000015.png",
+    owners: ["owner@gmail.com"],
+    staff: ["staff2@gmail.com", "staff4@gmail.com"],
+  },
+  {
+    name: "AdSp Mỹ Khê Club",
+    address: "Số 190 Võ Nguyên Giáp, P. Phước Mỹ, Q. Sơn Trà, TP. Đà Nẵng",
+    phone: "0901234016",
+    count: 5,
+    maintenanceCourt: null as number | null,
+    base: 75000,
+    lat: 16.0604,
+    lng: 108.2452,
+    asset: "venue-danang2.png",
+    imageKey: "11111111-1111-4111-8111-000000000016.png",
+    owners: ["owner3@gmail.com"],
+    staff: ["staff5@gmail.com"],
+  },
+  {
+    name: "AdSp Tràng Tiền Huế",
+    address: "Số 42 Lê Lợi, P. Phú Hội, TP. Huế",
+    phone: "0901234017",
+    count: 4,
+    maintenanceCourt: null as number | null,
+    base: 65000,
+    lat: 16.4659,
+    lng: 107.5905,
+    asset: "venue-hue.png",
+    imageKey: "11111111-1111-4111-8111-000000000017.png",
+    owners: ["owner3@gmail.com"],
+    staff: ["staff3@gmail.com"],
+  },
+  {
+    name: "AdSp Nha Trang Center",
+    address: "Số 75 Trần Phú, P. Lộc Thọ, TP. Nha Trang, Tỉnh Khánh Hòa",
+    phone: "0901234018",
+    count: 5,
+    maintenanceCourt: null as number | null,
+    base: 75000,
+    lat: 12.2388,
+    lng: 109.1967,
+    asset: "venue-nhatrang.png",
+    imageKey: "11111111-1111-4111-8111-000000000018.png",
+    owners: ["owner2@gmail.com"],
+    staff: ["staff4@gmail.com"],
+  },
+
+  // ================= MIỀN BẮC =================
+  // Hà Nội, Hải Phòng
+  {
+    name: "AdSp Cầu Giấy Arena",
+    address: "Số 120 Xuân Thủy, P. Dịch Vọng Hậu, Q. Cầu Giấy, TP. Hà Nội",
+    phone: "0901234019",
+    count: 6,
+    maintenanceCourt: null as number | null,
+    base: 95000,
+    lat: 21.0368,
+    lng: 105.7826,
+    asset: "venue-hanoi1.png",
+    imageKey: "11111111-1111-4111-8111-000000000019.png",
+    owners: ["owner@gmail.com"],
+    staff: ["staff@gmail.com", "staff2@gmail.com"],
+  },
+  {
+    name: "AdSp Hoàn Kiếm Club",
+    address: "Số 34 Lý Thường Kiệt, P. Hàng Bài, Q. Hoàn Kiếm, TP. Hà Nội",
+    phone: "0901234020",
+    count: 5,
+    maintenanceCourt: null as number | null,
+    base: 105000,
+    lat: 21.0235,
+    lng: 105.8512,
+    asset: "venue-hanoi2.png",
+    imageKey: "11111111-1111-4111-8111-000000000020.png",
+    owners: ["owner2@gmail.com"],
+    staff: ["staff3@gmail.com"],
+  },
+  {
+    name: "AdSp Mỹ Đình Pro",
+    address: "Số 18 Lê Đức Thọ, P. Mỹ Đình 2, Q. Nam Từ Liêm, TP. Hà Nội",
+    phone: "0901234021",
+    count: 8,
+    maintenanceCourt: 8,
+    base: 90000,
+    lat: 21.0285,
+    lng: 105.7689,
+    asset: "venue-hanoi3.png",
+    imageKey: "11111111-1111-4111-8111-000000000021.png",
+    owners: ["owner@gmail.com", "owner3@gmail.com"],
+    staff: ["staff4@gmail.com", "staff5@gmail.com"],
+  },
+  {
+    name: "AdSp Lạch Tray Club",
+    address: "Số 88 Lạch Tray, P. Lạch Tray, Q. Ngô Quyền, TP. Hải Phòng",
+    phone: "0901234022",
+    count: 5,
+    maintenanceCourt: null as number | null,
+    base: 75000,
+    lat: 20.8512,
+    lng: 106.6881,
+    asset: "venue-haiphong.png",
+    imageKey: "11111111-1111-4111-8111-000000000022.png",
+    owners: ["owner3@gmail.com"],
+    staff: ["staff5@gmail.com"],
   },
 ];
 
@@ -194,16 +375,16 @@ const time = (hour: number) => new Date(Date.UTC(1970, 0, 1, hour));
 // Demo credentials. Normal website registration still requires email OTP.
 const demoPassword = "123456789abc";
 const demoAccounts = [
-  { email: "admin@gmail.com", name: "Quản trị viên demo", phone: "0909000001", role: VaiTro.ADMIN },
-  { email: "owner@gmail.com", name: "Chủ sân demo", phone: "0909000002", role: VaiTro.OWNER },
+  { email: "admin@gmail.com", name: "Quản trị viên hệ thống", phone: "0909000001", role: VaiTro.ADMIN },
+  { email: "owner@gmail.com", name: "Nguyễn Minh Quân", phone: "0909000002", role: VaiTro.OWNER },
   { email: "owner2@gmail.com", name: "Trần Minh Khoa", phone: "0909000012", role: VaiTro.OWNER },
   { email: "owner3@gmail.com", name: "Lê Thu Thảo", phone: "0909000013", role: VaiTro.OWNER },
-  { email: "staff@gmail.com", name: "Nhân viên sân demo", phone: "0909000003", role: VaiTro.STAFF },
+  { email: "staff@gmail.com", name: "Lê Minh Tuấn", phone: "0909000003", role: VaiTro.STAFF },
   { email: "staff2@gmail.com", name: "Nguyễn Hoàng Nam", phone: "0909000021", role: VaiTro.STAFF },
   { email: "staff3@gmail.com", name: "Phạm Khánh Linh", phone: "0909000022", role: VaiTro.STAFF },
   { email: "staff4@gmail.com", name: "Võ Quốc Bảo", phone: "0909000023", role: VaiTro.STAFF },
   { email: "staff5@gmail.com", name: "Đặng Thúy An", phone: "0909000024", role: VaiTro.STAFF },
-  { email: "customer@gmail.com", name: "Khách hàng demo", phone: "0909000004", role: VaiTro.CUSTOMER },
+  { email: "customer@gmail.com", name: "Trần Gia Bảo", phone: "0909000004", role: VaiTro.CUSTOMER },
   { email: "customer2@gmail.com", name: "Bùi Gia Huy", phone: "0909000031", role: VaiTro.CUSTOMER },
   { email: "customer3@gmail.com", name: "Ngô Thanh Trúc", phone: "0909000032", role: VaiTro.CUSTOMER },
   { email: "customer4@gmail.com", name: "Đỗ Đức Anh", phone: "0909000033", role: VaiTro.CUSTOMER },
@@ -225,7 +406,7 @@ type SampleOrderSeed = {
 };
 
 const sampleOrders: SampleOrderSeed[] = [
-  // AdSp Linh Trung (7 orders across recent days)
+  // TP. HCM - AdSp Linh Trung (7 orders)
   { key: "seed-order-01", venueName: "AdSp Linh Trung", courtIndex: 0, customerEmail: "customer@gmail.com", daysAgo: 5, startHour: 18, durationHours: 2, rate: 100000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.CONFIRMED, paid: true },
   { key: "seed-order-02", venueName: "AdSp Linh Trung", courtIndex: 1, customerEmail: "customer2@gmail.com", daysAgo: 4, startHour: 19, durationHours: 2, rate: 100000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.CONFIRMED, paid: true },
   { key: "seed-order-03", venueName: "AdSp Linh Trung", courtIndex: 2, customerEmail: "customer3@gmail.com", daysAgo: 3, startHour: 8, durationHours: 2, rate: 70000, kind: LoaiDonDat.RECURRING, status: TrangThaiDonDat.CONFIRMED, paid: true },
@@ -233,20 +414,28 @@ const sampleOrders: SampleOrderSeed[] = [
   { key: "seed-order-05", venueName: "AdSp Linh Trung", courtIndex: 3, customerEmail: "customer2@gmail.com", daysAgo: 1, startHour: 20, durationHours: 1, rate: 100000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.EXPIRED, paid: false },
   { key: "seed-order-06", venueName: "AdSp Linh Trung", courtIndex: 1, customerEmail: "customer@gmail.com", daysAgo: 1, startHour: 18, durationHours: 2, rate: 100000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.CONFIRMED, paid: true },
   { key: "seed-order-07", venueName: "AdSp Linh Trung", courtIndex: 2, customerEmail: "customer3@gmail.com", daysAgo: 0, startHour: 19, durationHours: 2, rate: 100000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.CONFIRMED, paid: true },
-  // AdSp Bình Thạnh (5 orders)
+  // TP. HCM - AdSp Bình Thạnh (5 orders)
   { key: "seed-order-08", venueName: "AdSp Bình Thạnh", courtIndex: 0, customerEmail: "customer2@gmail.com", daysAgo: 4, startHour: 17, durationHours: 2, rate: 110000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.CONFIRMED, paid: true },
   { key: "seed-order-09", venueName: "AdSp Bình Thạnh", courtIndex: 1, customerEmail: "customer3@gmail.com", daysAgo: 3, startHour: 19, durationHours: 2, rate: 110000, kind: LoaiDonDat.RECURRING, status: TrangThaiDonDat.CONFIRMED, paid: true },
   { key: "seed-order-10", venueName: "AdSp Bình Thạnh", courtIndex: 2, customerEmail: "customer4@gmail.com", daysAgo: 2, startHour: 9, durationHours: 2, rate: 80000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.CONFIRMED, paid: true },
   { key: "seed-order-11", venueName: "AdSp Bình Thạnh", courtIndex: 3, customerEmail: "customer@gmail.com", daysAgo: 1, startHour: 20, durationHours: 1, rate: 110000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.CANCELLED, paid: false },
   { key: "seed-order-12", venueName: "AdSp Bình Thạnh", courtIndex: 0, customerEmail: "customer2@gmail.com", daysAgo: 0, startHour: 18, durationHours: 2, rate: 110000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.CONFIRMED, paid: true },
-  // AdSp Saigon Center (4 orders)
+  // TP. HCM - AdSp Saigon Center (4 orders)
   { key: "seed-order-13", venueName: "AdSp Saigon Center", courtIndex: 0, customerEmail: "customer3@gmail.com", daysAgo: 3, startHour: 18, durationHours: 2, rate: 130000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.CONFIRMED, paid: true },
   { key: "seed-order-14", venueName: "AdSp Saigon Center", courtIndex: 1, customerEmail: "customer4@gmail.com", daysAgo: 2, startHour: 19, durationHours: 2, rate: 130000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.CONFIRMED, paid: true },
   { key: "seed-order-15", venueName: "AdSp Saigon Center", courtIndex: 2, customerEmail: "customer@gmail.com", daysAgo: 1, startHour: 10, durationHours: 2, rate: 100000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.CONFIRMED, paid: true },
   { key: "seed-order-16", venueName: "AdSp Saigon Center", courtIndex: 3, customerEmail: "customer2@gmail.com", daysAgo: 0, startHour: 20, durationHours: 2, rate: 130000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.CONFIRMED, paid: true },
-  // AdSp Phú Mỹ Hưng (2 orders)
+  // TP. HCM - AdSp Phú Mỹ Hưng (2 orders)
   { key: "seed-order-17", venueName: "AdSp Phú Mỹ Hưng", courtIndex: 0, customerEmail: "customer4@gmail.com", daysAgo: 2, startHour: 18, durationHours: 2, rate: 120000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.CONFIRMED, paid: true },
   { key: "seed-order-18", venueName: "AdSp Phú Mỹ Hưng", courtIndex: 1, customerEmail: "customer3@gmail.com", daysAgo: 0, startHour: 17, durationHours: 2, rate: 120000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.CONFIRMED, paid: true },
+  // Miền Bắc - Hà Nội
+  { key: "seed-order-19", venueName: "AdSp Cầu Giấy Arena", courtIndex: 0, customerEmail: "customer@gmail.com", daysAgo: 2, startHour: 18, durationHours: 2, rate: 125000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.CONFIRMED, paid: true },
+  { key: "seed-order-20", venueName: "AdSp Mỹ Đình Pro", courtIndex: 1, customerEmail: "customer2@gmail.com", daysAgo: 1, startHour: 19, durationHours: 2, rate: 120000, kind: LoaiDonDat.RECURRING, status: TrangThaiDonDat.CONFIRMED, paid: true },
+  // Miền Trung - Đà Nẵng
+  { key: "seed-order-21", venueName: "AdSp Sông Hàn Arena", courtIndex: 0, customerEmail: "customer3@gmail.com", daysAgo: 2, startHour: 17, durationHours: 2, rate: 110000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.CONFIRMED, paid: true },
+  { key: "seed-order-22", venueName: "AdSp Mỹ Khê Club", courtIndex: 2, customerEmail: "customer4@gmail.com", daysAgo: 0, startHour: 18, durationHours: 2, rate: 105000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.CONFIRMED, paid: true },
+  // Miền Tây - Cần Thơ
+  { key: "seed-order-23", venueName: "AdSp Ninh Kiều Club", courtIndex: 0, customerEmail: "customer@gmail.com", daysAgo: 1, startHour: 18, durationHours: 2, rate: 95000, kind: LoaiDonDat.CASUAL, status: TrangThaiDonDat.CONFIRMED, paid: true },
 ];
 
 function vnSlotDate(daysAgo: number, hour: number): Date {
@@ -271,6 +460,111 @@ async function copySeedImages() {
   }
 }
 
+type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+async function deleteOrdersByIds(tx: TxClient, orderIds: number[]) {
+  if (!orderIds.length) return;
+  await tx.tinNhan.deleteMany({ where: { maDon: { in: orderIds } } });
+  await tx.thanhToan.deleteMany({ where: { maDon: { in: orderIds } } });
+  await tx.yeuCauHuy.deleteMany({ where: { maDon: { in: orderIds } } });
+  await tx.lichSuDoiDatSan.deleteMany({ where: { maDon: { in: orderIds } } });
+  await tx.lichDatCoDinh.deleteMany({ where: { maDon: { in: orderIds } } });
+  await tx.chiTietDatSan.deleteMany({ where: { maDon: { in: orderIds } } });
+  await tx.donDat.deleteMany({ where: { maDon: { in: orderIds } } });
+}
+
+async function cleanupTestData(tx: TxClient) {
+  const seedVenueNames = new Set(venues.map((v) => v.name));
+  const allVenues = await tx.cumSan.findMany({
+    select: { maCumSan: true, tenCumSan: true },
+  });
+  const junkVenues = allVenues.filter(
+    (v) => !seedVenueNames.has(v.tenCumSan) && TEST_NAME_PATTERN.test(v.tenCumSan),
+  );
+
+  for (const junk of junkVenues) {
+    const courts = await tx.san.findMany({
+      where: { maCumSan: junk.maCumSan },
+      select: { maSan: true },
+    });
+    const courtIds = courts.map((c) => c.maSan);
+    if (courtIds.length) {
+      const details = await tx.chiTietDatSan.findMany({
+        where: { maSan: { in: courtIds } },
+        select: { maDon: true },
+      });
+      const orderIds = [...new Set(details.map((d) => d.maDon))];
+      await deleteOrdersByIds(tx, orderIds);
+      await tx.bangGia.deleteMany({ where: { maSan: { in: courtIds } } });
+      await tx.san.deleteMany({ where: { maSan: { in: courtIds } } });
+    }
+    const chats = await tx.hoiThoai.findMany({
+      where: { maCumSan: junk.maCumSan },
+      select: { maHoiThoai: true },
+    });
+    if (chats.length) {
+      const chatIds = chats.map((c) => c.maHoiThoai);
+      await tx.tinNhan.deleteMany({ where: { maHoiThoai: { in: chatIds } } });
+      await tx.hoiThoai.deleteMany({ where: { maHoiThoai: { in: chatIds } } });
+    }
+    await tx.taiKhoanCumSan.deleteMany({ where: { maCumSan: junk.maCumSan } });
+    const apps = await tx.hoSoChuSan.findMany({
+      where: { maCumSan: junk.maCumSan },
+      select: { maHoSo: true },
+    });
+    const appIds = apps.map((a) => a.maHoSo);
+    await tx.anhCumSan.deleteMany({
+      where: {
+        OR: [
+          { maCumSan: junk.maCumSan },
+          ...(appIds.length ? [{ maHoSo: { in: appIds } }] : []),
+        ],
+      },
+    });
+    if (appIds.length) {
+      await tx.hoSoChuSan.deleteMany({ where: { maHoSo: { in: appIds } } });
+    }
+    await tx.cumSan.delete({ where: { maCumSan: junk.maCumSan } });
+  }
+
+  // Xóa các hồ sơ đăng ký chủ sân rác có tên chứa QA / test
+  const allApps = await tx.hoSoChuSan.findMany({
+    where: { maCumSan: null },
+    select: { maHoSo: true, tenCumSan: true },
+  });
+  const junkAppIds = allApps
+    .filter((a) => TEST_NAME_PATTERN.test(a.tenCumSan))
+    .map((a) => a.maHoSo);
+  if (junkAppIds.length) {
+    await tx.anhCumSan.deleteMany({ where: { maHoSo: { in: junkAppIds } } });
+    await tx.hoSoChuSan.deleteMany({ where: { maHoSo: { in: junkAppIds } } });
+  }
+
+  // Xóa các sân con rác (ví dụ "Sân QA", "San Test") bên trong cụm sân chuẩn
+  const allCourts = await tx.san.findMany({
+    select: { maSan: true, tenSan: true },
+  });
+  const junkCourtIds = allCourts
+    .filter((c) => TEST_NAME_PATTERN.test(c.tenSan))
+    .map((c) => c.maSan);
+  if (junkCourtIds.length) {
+    const details = await tx.chiTietDatSan.findMany({
+      where: { maSan: { in: junkCourtIds } },
+      select: { maDon: true },
+    });
+    const orderIds = [...new Set(details.map((d) => d.maDon))];
+    await deleteOrdersByIds(tx, orderIds);
+    await tx.bangGia.deleteMany({ where: { maSan: { in: junkCourtIds } } });
+    await tx.san.deleteMany({ where: { maSan: { in: junkCourtIds } } });
+  }
+
+  return {
+    removedVenues: junkVenues.length,
+    removedCourts: junkCourtIds.length,
+    removedApps: junkAppIds.length,
+  };
+}
+
 async function seed() {
   await copySeedImages();
 
@@ -289,9 +583,13 @@ async function seed() {
   let createdAccounts = 0;
   let totalCourts = 0;
   let createdOrders = 0;
+  let cleanedImages = 0;
+  let cleanupStats = { removedVenues: 0, removedCourts: 0, removedApps: 0 };
 
   await prisma.$transaction(
     async (tx) => {
+      cleanupStats = await cleanupTestData(tx);
+
       for (const account of accounts) {
         const result = await tx.taiKhoan.createMany({
           data: [
@@ -334,7 +632,7 @@ async function seed() {
               congKhai: true,
             },
           });
-        } else if (!venue.soDienThoaiLienHe) {
+        } else {
           venue = await tx.cumSan.update({
             where: { maCumSan: venue.maCumSan },
             data: {
@@ -342,11 +640,30 @@ async function seed() {
               soDienThoaiLienHe: data.phone,
               kinhDo: data.lng,
               viDo: data.lat,
+              congKhai: true,
             },
           });
         }
 
-        // Cover photo
+        // Gỡ / xóa toàn bộ ảnh cũ không phải ảnh banner sân mặc định chuẩn (ví dụ ảnh test ở AdSp Bình Thạnh, Sân cầu lông UBND)
+        const detached = await tx.anhCumSan.updateMany({
+          where: {
+            maCumSan: venue.maCumSan,
+            tenTep: { not: data.imageKey },
+            maHoSo: { not: null },
+          },
+          data: { maCumSan: null },
+        });
+        const deleted = await tx.anhCumSan.deleteMany({
+          where: {
+            maCumSan: venue.maCumSan,
+            tenTep: { not: data.imageKey },
+            maHoSo: null,
+          },
+        });
+        cleanedImages += detached.count + deleted.count;
+
+        // Gắn đúng ảnh banner sân cầu lông mặc định kèm tên sân
         const existingImage = await tx.anhCumSan.findUnique({
           where: { tenTep: data.imageKey },
         });
@@ -442,11 +759,19 @@ async function seed() {
         const courtId = targetVenue?.courtIds[sample.courtIndex];
         if (!targetVenue || !customer || !courtId) continue;
 
-        const createdAt = vnSlotDate(sample.daysAgo, Math.max(7, sample.startHour - 2));
+        const createdAt = vnSlotDate(
+          sample.daysAgo,
+          Math.max(7, sample.startHour - 2),
+        );
         const slotStart = vnSlotDate(sample.daysAgo, sample.startHour);
-        const slotEnd = vnSlotDate(sample.daysAgo, sample.startHour + sample.durationHours);
+        const slotEnd = vnSlotDate(
+          sample.daysAgo,
+          sample.startHour + sample.durationHours,
+        );
         const discount = sample.kind === LoaiDonDat.RECURRING ? 0.1 : 0;
-        const total = Math.round(sample.rate * sample.durationHours * (1 - discount));
+        const total = Math.round(
+          sample.rate * sample.durationHours * (1 - discount),
+        );
         const holdUntil = new Date(createdAt.getTime() + 10 * 60000);
 
         const order = await tx.donDat.create({
@@ -511,7 +836,7 @@ async function seed() {
         }
       }
 
-      // Seed 3 sample support conversations
+      // Seed sample support conversations across regions
       const sampleChats = [
         {
           venueName: "AdSp Linh Trung",
@@ -530,6 +855,18 @@ async function seed() {
           customerEmail: "customer3@gmail.com",
           msgKey: "22222222-2222-4222-8222-000000000003",
           text: "Cho em hỏi sân có bán ống cầu Yonex AS-30 tại quầy không ạ?",
+        },
+        {
+          venueName: "AdSp Cầu Giấy Arena",
+          customerEmail: "customer4@gmail.com",
+          msgKey: "22222222-2222-4222-8222-000000000004",
+          text: "Sân Cầu Giấy có chỗ giữ xe máy miễn phí và nước uống tại quầy không ạ?",
+        },
+        {
+          venueName: "AdSp Sông Hàn Arena",
+          customerEmail: "customer@gmail.com",
+          msgKey: "22222222-2222-4222-8222-000000000005",
+          text: "Cuối tuần này nhóm mình 6 người muốn đặt 2 sân liền nhau từ 17h đến 19h ạ.",
         },
       ];
       for (const item of sampleChats) {
@@ -569,10 +906,13 @@ async function seed() {
   );
 
   console.info(
-    `Đã nạp dữ liệu mẫu: ${venues.length} cụm sân, ${totalCourts} sân, ${venues.length} ảnh bìa và bảng giá đầy đủ.`,
+    `Đã nạp dữ liệu mẫu: ${venues.length} cụm sân trên 9 tỉnh/thành (Bắc - Trung - Nam), ${totalCourts} sân, ${venues.length} ảnh bìa chuẩn và bảng giá đầy đủ.`,
   );
   console.info(
-    `Đã tạo ${createdAccounts} tài khoản demo mới, ${createdOrders} đơn đặt mẫu mới (dữ liệu đã tồn tại được giữ nguyên).`,
+    `Đã dọn dẹp: ${cleanedImages} ảnh cũ, ${cleanupStats.removedVenues} cụm sân QA/test, ${cleanupStats.removedCourts} sân con QA/test, ${cleanupStats.removedApps} hồ sơ rác.`,
+  );
+  console.info(
+    `Đã tạo ${createdAccounts} tài khoản mẫu mới, ${createdOrders} đơn đặt mẫu mới (dữ liệu thật đã tồn tại được giữ nguyên).`,
   );
 }
 
