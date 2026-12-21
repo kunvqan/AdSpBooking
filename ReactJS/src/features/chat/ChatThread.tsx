@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useAuth } from '../auth/auth.context'
-import { usePreferences } from '../../lib/preferences.context'
+import { submitOnEnter, usePreferences } from '../../lib/preferences.context'
 import { ApiError, requestJson } from '../../lib/api'
 import { chatSocket } from './realtime'
 import type { ChatMessage, MessagePage } from './types'
@@ -327,7 +327,14 @@ export function ChatThread({
             rows={3}
             maxLength={1000}
             value={draft}
+            placeholder={t(
+              'Nhập tin nhắn… (Enter để gửi, Shift+Enter xuống dòng)',
+              'Type a message… (Enter to send, Shift+Enter for new line)',
+            )}
             onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) =>
+              submitOnEnter(event, Boolean(draft.trim()) && !busy)
+            }
             disabled={busy}
             required
           />

@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, type KeyboardEvent } from 'react'
 import { roleNames, type Role } from '../features/auth/types'
 import {
   bookingStatusNames,
@@ -50,4 +50,21 @@ export const PreferencesContext =
 
 export function usePreferences(): PreferencesValue {
   return useContext(PreferencesContext)
+}
+
+export function submitOnEnter(
+  event: KeyboardEvent<HTMLTextAreaElement>,
+  canSubmit = true,
+) {
+  if (
+    event.key === 'Enter' &&
+    !event.shiftKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.metaKey &&
+    !event.nativeEvent.isComposing
+  ) {
+    event.preventDefault()
+    if (canSubmit) event.currentTarget.form?.requestSubmit()
+  }
 }

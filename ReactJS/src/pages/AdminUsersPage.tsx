@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { useAuth } from '../features/auth/auth.context'
-import { usePreferences } from '../lib/preferences.context'
+import { submitOnEnter, usePreferences } from '../lib/preferences.context'
 import { roleNames } from '../features/auth/types'
 import type { AuthUser, Role } from '../features/auth/types'
 import { requestJson } from '../lib/api'
@@ -405,7 +405,12 @@ function UserManagementForm({
                 maxLength={500}
                 rows={3}
                 value={reason}
+                placeholder={t(
+                  'Nhập lý do khóa… (Enter để xác nhận, Shift+Enter xuống dòng)',
+                  'Enter lock reason… (Enter to confirm, Shift+Enter for new line)',
+                )}
                 onChange={(event) => setReason(event.target.value)}
+                onKeyDown={(event) => submitOnEnter(event, !busy && !self)}
                 disabled={busy}
               />
             </div>
