@@ -7,98 +7,12 @@ import { getVenueMap } from '../features/venues/api'
 import type { VenueMapItem } from '../features/venues/types'
 import { VenueMapCanvas } from '../features/maps/VenueMapCanvas'
 import { googleMapsUrl } from '../features/maps/google-maps'
+import { parseLocation } from '../features/maps/map-state'
 import { useApiResource } from '../lib/useApiResource'
 import { usePreferences } from '../lib/preferences.context'
 import '../map.css'
 
 const emptyVenues: VenueMapItem[] = []
-
-function normalizeProvince(raw: string): string {
-  const cleaned = raw.trim()
-  if (/^(?:TP\.?\s*HCM|TPHCM|(?:Thành phố|TP\.?)\s*Hồ Chí Minh|Hồ Chí Minh)$/i.test(cleaned)) {
-    return 'TP. Hồ Chí Minh'
-  }
-  if (/^(?:(?:Thành phố|TP\.?)\s*Hà Nội|Hà Nội)$/i.test(cleaned)) {
-    return 'TP. Hà Nội'
-  }
-  if (/^(?:(?:Thành phố|TP\.?)\s*Đà Nẵng|Đà Nẵng)$/i.test(cleaned)) {
-    return 'TP. Đà Nẵng'
-  }
-  if (/^(?:(?:Thành phố|TP\.?)\s*Cần Thơ|Cần Thơ)$/i.test(cleaned)) {
-    return 'TP. Cần Thơ'
-  }
-  if (/^(?:(?:Thành phố|TP\.?)\s*Hải Phòng|Hải Phòng)$/i.test(cleaned)) {
-    return 'TP. Hải Phòng'
-  }
-  if (/^(?:(?:Thành phố|TP\.?)\s*Huế|Huế)$/i.test(cleaned)) {
-    return 'TP. Huế'
-  }
-  return cleaned.replace(/^Thành phố\s+/i, 'TP. ').replace(/^TP\s+/i, 'TP. ')
-}
-
-function parseLocation(address: string): { province: string; ward: string } {
-  const parts = address
-    .split(',')
-    .map((part) => part.trim())
-    .filter(
-      (part) =>
-        Boolean(part) &&
-        !/^\d{4,6}$/.test(part) &&
-        !/^(?:việt nam|vietnam)$/i.test(part),
-    )
-
-  let province = ''
-  let district = ''
-  let ward = ''
-
-  for (let i = parts.length - 1; i >= 0; i--) {
-    const part = parts[i]
-    if (
-      !province &&
-      !/^(?:TP\.?|Thành phố)\s*Thủ Đức$/i.test(part) &&
-      (/^(?:Tỉnh|TP\.?|Thành phố)\s+/i.test(part) ||
-        /^(?:TP\.?\s*HCM|TPHCM|Hồ Chí Minh|Hà Nội|Đà Nẵng|Cần Thơ|Hải Phòng|Huế)$/i.test(
-          part,
-        ))
-    ) {
-      province = normalizeProvince(part)
-      continue
-    }
-    if (
-      !district &&
-      (/^(?:Q\.|Quận|H\.|Huyện|TX\.|Thị xã)\s+/i.test(part) ||
-        /^(?:TP\.?|Thành phố)\s*Thủ Đức$/i.test(part))
-    ) {
-      district = part
-        .replace(/^Quận\s+/i, 'Q. ')
-        .replace(/^Thành phố\s+/i, 'TP. ')
-      continue
-    }
-    if (!ward && /^(?:P\.|Phường|X\.|Xã|TT\.|Thị trấn)\s+/i.test(part)) {
-      ward = part
-        .replace(/^P\.\s*/i, 'Phường ')
-        .replace(/^X\.\s*/i, 'Xã ')
-        .replace(/^TT\.\s*/i, 'Thị trấn ')
-    }
-  }
-
-  // Fallback for province if address ends with a province name without prefix
-  if (!province && parts.length > 0) {
-    const last = parts[parts.length - 1]
-    if (
-      !/^(?:P\.|Phường|X\.|Xã|TT\.|Thị trấn|Q\.|Quận|H\.|Huyện)\s+/i.test(last)
-    ) {
-      province = normalizeProvince(last)
-    }
-  }
-
-  // Disambiguate numbered wards (e.g. "Phường 12") when district is available
-  if (ward && /^Phường\s+\d+$/i.test(ward) && district) {
-    ward = `${ward} (${district})`
-  }
-
-  return { province, ward }
-}
 
 function Search({
   query,

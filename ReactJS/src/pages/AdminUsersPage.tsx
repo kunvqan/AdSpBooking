@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { useAuth } from '../features/auth/auth.context'
+import { parseLocation } from '../features/maps/map-state'
 import { submitOnEnter, usePreferences } from '../lib/preferences.context'
 import { roleNames } from '../features/auth/types'
 import type { AuthUser, Role } from '../features/auth/types'
@@ -45,6 +46,8 @@ function AccessEditor({
   const dialog = useRef<HTMLDialogElement>(null)
   const [role, setRole] = useState(user.role)
   const [venueIds, setVenueIds] = useState(user.venueIds)
+  const [venueQuery, setVenueQuery] = useState('')
+  const [venueProvince, setVenueProvince] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const load = useCallback(
@@ -53,6 +56,34 @@ function AccessEditor({
     [],
   )
   const { resource, retry } = useApiResource('admin:venue-options', load)
+  const venueOptions = useMemo(
+    () =>
+      resource.status === 'success'
+        ? resource.data.items.map((venue) => ({
+            venue,
+            province: parseLocation(venue.address).province,
+          }))
+        : [],
+    [resource],
+  )
+  const provinceList = useMemo(
+    () =>
+      [
+        ...new Set(venueOptions.map((item) => item.province).filter(Boolean)),
+      ].sort((a, b) => a.localeCompare(b, 'vi')),
+    [venueOptions],
+  )
+  const visibleVenues = useMemo(() => {
+    const q = venueQuery.trim().toLowerCase()
+    return venueOptions.filter(({ venue, province }) => {
+      if (venueProvince && province !== venueProvince) return false
+      if (!q) return true
+      return (
+        venue.name.toLowerCase().includes(q) ||
+        venue.address.toLowerCase().includes(q)
+      )
+    })
+  }, [venueOptions, venueQuery, venueProvince])
   useEffect(() => {
     dialog.current?.showModal()
   }, [])
@@ -118,7 +149,9 @@ function AccessEditor({
         </select>
         {(role === 'STAFF' || role === 'OWNER') && (
           <fieldset>
-            <legend>{t('Cụm sân được phân công', 'Assigned Venues')}</legend>
+            <legend>
+              {t('Cụm sân được phân công', 'Assigned Venues')} ({venueIds.length})
+            </legend>
             {resource.status === 'loading' && (
               <LoadingState
                 message={t('Đang tải cụm sân…', 'Loading venues…')}
@@ -128,24 +161,66 @@ function AccessEditor({
               <ErrorState message={resource.error.message} retry={retry} />
             )}
             {resource.status === 'success' &&
-              (resource.data.items.length ? (
-                resource.data.items.map((venue) => (
-                  <label className="venue-checkbox" key={venue.id}>
+              (venueOptions.length ? (
+                <>
+                  <div className="venue-picker-controls">
                     <input
-                      type="checkbox"
+                      type="search"
+                      value={venueQuery}
+                      onChange={(event) => setVenueQuery(event.target.value)}
+                      placeholder={t('Tìm nhanh cụm sân…', 'Filter venues…')}
+                      aria-label={t('Tìm cụm sân phân công', 'Filter venues')}
                       disabled={busy}
-                      checked={venueIds.includes(venue.id)}
-                      onChange={(event) =>
-                        setVenueIds((old) =>
-                          event.target.checked
-                            ? [...old, venue.id]
-                            : old.filter((id) => id !== venue.id),
-                        )
-                      }
                     />
-                    {venue.name}
-                  </label>
-                ))
+                    {provinceList.length > 1 && (
+                      <select
+                        aria-label={t('Lọc cụm sân theo tỉnh / thành', 'Filter venues by province')}
+                        value={venueProvince}
+                        onChange={(event) =>
+                          setVenueProvince(event.target.value)
+                        }
+                        disabled={busy}
+                      >
+                        <option value="">
+                          {t('Tất cả tỉnh / thành', 'All provinces')}
+                        </option>
+                        {provinceList.map((prov) => (
+                          <option key={prov} value={prov}>
+                            {prov}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                  <div className="venue-checkbox-list">
+                    {visibleVenues.length ? (
+                      visibleVenues.map(({ venue }) => (
+                        <label className="venue-checkbox" key={venue.id}>
+                          <input
+                            type="checkbox"
+                            disabled={busy}
+                            checked={venueIds.includes(venue.id)}
+                            onChange={(event) =>
+                              setVenueIds((old) =>
+                                event.target.checked
+                                  ? [...old, venue.id]
+                                  : old.filter((id) => id !== venue.id),
+                              )
+                            }
+                          />
+                          <span>
+                            {venue.name}
+                            <small>{venue.address}</small>
+                          </span>
+                        </label>
+                      ))
+                    ) : (
+                      <p className="muted">
+                        {t('Không có cụm sân phù hợp.', 'No matching venues.')}
+                      </p>
+                    )}
+                  </div>
+                </>
               ) : (
                 <p>{t('Chưa có cụm sân.', 'No venues yet.')}</p>
               ))}

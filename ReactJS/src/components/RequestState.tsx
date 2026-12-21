@@ -43,3 +43,41 @@ export function ErrorState({
     </div>
   )
 }
+
+export function PaginationBar({
+  page,
+  totalPages,
+  onChange,
+  label,
+}: {
+  page: number
+  totalPages: number
+  onChange: (next: number) => void
+  label: string
+}) {
+  const { t } = usePreferences()
+  if (totalPages <= 1) return null
+  return (
+    <nav className="pagination" aria-label={label}>
+      <button
+        type="button"
+        className="button button-secondary"
+        disabled={page <= 1}
+        onClick={() => onChange(page - 1)}
+      >
+        {t('Trang trước', 'Previous')}
+      </button>
+      <span>
+        {t('Trang', 'Page')} <strong>{page}</strong> / {totalPages}
+      </span>
+      <button
+        type="button"
+        className="button button-secondary"
+        disabled={page >= totalPages}
+        onClick={() => onChange(page + 1)}
+      >
+        {t('Trang sau', 'Next')}
+      </button>
+    </nav>
+  )
+}

@@ -3,7 +3,11 @@ import type { SubmitEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { requestJson } from '../lib/api'
 import { useApiResource } from '../lib/useApiResource'
-import { ErrorState, LoadingState } from '../components/RequestState'
+import {
+  ErrorState,
+  LoadingState,
+  PaginationBar,
+} from '../components/RequestState'
 import { useAuth } from '../features/auth/auth.context'
 import { usePreferences } from '../lib/preferences.context'
 import {
@@ -108,6 +112,9 @@ export function VenueReportPage() {
   const [statusFilter, setStatusFilter] = useState<string>('ALL')
   const [search, setSearch] = useState('')
   const [onlyActiveDays, setOnlyActiveDays] = useState(true)
+  const [ordersPage, setOrdersPage] = useState(1)
+  const [dailyPage, setDailyPage] = useState(1)
+  const TABLE_PAGE_SIZE = 10
 
   const from = params.get('from') ?? today.slice(0, 7) + '-01',
     to = params.get('to') ?? today
@@ -167,6 +174,24 @@ export function VenueReportPage() {
 
   const prevMonth = previousMonthRange(today)
   const canOpenOrderDetail = user?.role === 'OWNER' || user?.role === 'STAFF'
+  const ordersTotalPages = Math.max(
+    1,
+    Math.ceil(filteredOrders.length / TABLE_PAGE_SIZE),
+  )
+  const safeOrdersPage = Math.min(ordersPage, ordersTotalPages)
+  const pagedOrders = filteredOrders.slice(
+    (safeOrdersPage - 1) * TABLE_PAGE_SIZE,
+    safeOrdersPage * TABLE_PAGE_SIZE,
+  )
+  const dailyTotalPages = Math.max(
+    1,
+    Math.ceil(dailyRows.length / TABLE_PAGE_SIZE),
+  )
+  const safeDailyPage = Math.min(dailyPage, dailyTotalPages)
+  const pagedDailyRows = dailyRows.slice(
+    (safeDailyPage - 1) * TABLE_PAGE_SIZE,
+    safeDailyPage * TABLE_PAGE_SIZE,
+  )
 
   return (
     <section className="container account-page">
@@ -312,7 +337,10 @@ export function VenueReportPage() {
                 type="search"
                 className="report-search-input"
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value)
+                  setOrdersPage(1)
+                }}
                 placeholder={t(
                   'Tìm mã đơn, tên khách, SĐT, tên sân…',
                   'Search booking ID, customer, phone, court…',
@@ -332,7 +360,10 @@ export function VenueReportPage() {
               <button
                 type="button"
                 className={`report-chip ${statusFilter === 'ALL' ? 'is-active' : ''}`}
-                onClick={() => setStatusFilter('ALL')}
+                onClick={() => {
+                  setStatusFilter('ALL')
+                  setOrdersPage(1)
+                }}
               >
                 {t('Tất cả', 'All')} <strong>{orderCount}</strong>
               </button>
@@ -341,7 +372,10 @@ export function VenueReportPage() {
                   key={status}
                   type="button"
                   className={`report-chip ${statusFilter === status ? 'is-active' : ''}`}
-                  onClick={() => setStatusFilter(status)}
+                  onClick={() => {
+                    setStatusFilter(status)
+                    setOrdersPage(1)
+                  }}
                 >
                   {bookingStatusLabel(status as BookingStatus) ?? status}{' '}
                   <strong>{count}</strong>
@@ -350,6 +384,7 @@ export function VenueReportPage() {
             </div>
 
             {filteredOrders.length ? (
+              <>
               <div className="report-table-wrap">
                 <table className="managed-booking-table">
                   <thead>
@@ -364,7 +399,7 @@ export function VenueReportPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredOrders.map((order) => (
+                    {pagedOrders.map((order) => (
                       <tr key={order.id}>
                         <td>
                           {canOpenOrderDetail ? (
@@ -438,6 +473,13 @@ export function VenueReportPage() {
                   </tbody>
                 </table>
               </div>
+              <PaginationBar
+                page={safeOrdersPage}
+                totalPages={ordersTotalPages}
+                onChange={setOrdersPage}
+                label={t('Phân trang lịch sử đơn', 'Booking history pagination')}
+              />
+              </>
             ) : (
               <div className="request-state">
                 <p>
@@ -457,7 +499,10 @@ export function VenueReportPage() {
                 <input
                   type="checkbox"
                   checked={onlyActiveDays}
-                  onChange={(event) => setOnlyActiveDays(event.target.checked)}
+                  onChange={(event) => {
+                    setOnlyActiveDays(event.target.checked)
+                    setDailyPage(1)
+                  }}
                 />
                 {t('Chỉ hiện ngày có phát sinh', 'Only show active days')}
               </label>
@@ -474,7 +519,7 @@ export function VenueReportPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {dailyRows.map((row) => (
+                  {pagedDailyRows.map((row) => (
                     <tr key={row.date}>
                       <td>{row.date.split('-').reverse().join('/')}</td>
                       <td className="managed-booking-money">
@@ -494,6 +539,12 @@ export function VenueReportPage() {
                 </tbody>
               </table>
             </div>
+            <PaginationBar
+              page={safeDailyPage}
+              totalPages={dailyTotalPages}
+              onChange={setDailyPage}
+              label={t('Phân trang chi tiết theo ngày', 'Daily breakdown pagination')}
+            />
           </div>
         </>
       )}
