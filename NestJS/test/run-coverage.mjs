@@ -29,6 +29,7 @@ const testFiles = isFullSuite
         .filter((name) => name.endsWith('.integration.mjs'))
         .sort()
         .map((name) => `test/${name}`),
+      'test/booking-logic.unit.mjs',
       'test/vnpay.gateway.mjs',
       'test/payment-panel.mjs',
     ]

@@ -109,7 +109,7 @@ jobs:
           npm run db:migrate
           npm run db:status
 
-      - name: Chạy kiểm thử tích hợp và đo coverage
+      - name: Chạy unit, black-box, E2E, phép đo và coverage
         run: npm run test:cov
 
       - name: Lưu báo cáo coverage
@@ -120,6 +120,7 @@ jobs:
           path: |
             NestJS/coverage/lcov.info
             NestJS/coverage/summary.json
+            NestJS/coverage/booking-measurements.json
           if-no-files-found: warn
           retention-days: 30
 
