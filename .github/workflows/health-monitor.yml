@@ -1,0 +1,48 @@
+name: Health Monitor
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  health-check:
+    name: Kiểm tra /api/health và gửi cảnh báo
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kiểm tra endpoint /api/health
+        id: check
+        env:
+          HEALTH_CHECK_URL: ${{ vars.HEALTH_CHECK_URL || 'https://adspbooking.duckdns.org/api/health' }}
+        run: |
+          set +e
+          RESPONSE=$(curl -sS -w "\n%{http_code}" --max-time 15 "$HEALTH_CHECK_URL")
+          CURL_EXIT=$?
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+
+          echo "url=$HEALTH_CHECK_URL" >> "$GITHUB_OUTPUT"
+          echo "http_code=$HTTP_CODE" >> "$GITHUB_OUTPUT"
+
+          if [ "$CURL_EXIT" -ne 0 ] || [ "$HTTP_CODE" != "200" ]; then
+            echo "Health check failed (curl_exit=$CURL_EXIT, http_code=$HTTP_CODE): $BODY"
+            exit 1
+          fi
+
+          echo "Health check OK ($HTTP_CODE): $BODY"
+
+      - name: Gửi cảnh báo qua webhook (nếu đã cấu hình)
+        if: failure()
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          HEALTH_CHECK_URL: ${{ steps.check.outputs.url }}
+          HTTP_CODE: ${{ steps.check.outputs.http_code }}
+        run: |
+          if [ -z "$ALERT_WEBHOOK_URL" ]; then
+            echo "ALERT_WEBHOOK_URL chưa cấu hình; GitHub Actions sẽ gửi cảnh báo qua email cho maintainers."
+            exit 0
+          fi
+
+          curl -fsS -X POST "$ALERT_WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -d "{\"content\":\"[AdSpBooking Alert] Health check failed for ${HEALTH_CHECK_URL} (HTTP ${HTTP_CODE:-timeout}).\"}"

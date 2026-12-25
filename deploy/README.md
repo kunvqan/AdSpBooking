@@ -36,6 +36,21 @@ From the repository root:
 
 6. Check `https://<DOMAIN>/api/health`, then exercise sign-in, booking, image upload, chat and the owner/admin flows. Do not run the demo seed on a public instance unless you have reviewed and changed the demo credentials.
 
+## Monitoring and MySQL backup / restore
+
+- **Scheduled health monitoring:** `.github/workflows/health-monitor.yml` checks `/api/health` every 15 minutes (and supports manual runs via `workflow_dispatch`). Failures trigger GitHub Actions email alerts and, when `ALERT_WEBHOOK_URL` is configured in repository secrets, post an alert to the configured webhook.
+- **Daily MySQL backup:** Make `deploy/backup-mysql.sh` executable (`chmod +x deploy/backup-mysql.sh deploy/restore-mysql.sh`) and schedule it via `crontab -e` on the EC2 host (backups are stored under `/srv/adspbooking/backups` and pruned after 14 days by default):
+
+  ```sh
+  0 2 * * * /path/to/AdSpBooking/deploy/backup-mysql.sh >> /var/log/adspbooking-backup.log 2>&1
+  ```
+
+- **Dry-run restore test:** Verify a backup archive without touching the live database by restoring it into `<MYSQL_DATABASE>_restore_test`:
+
+  ```sh
+  ./deploy/restore-mysql.sh /srv/adspbooking/backups/adspbooking_YYYYMMDD_HHMMSS.sql.gz
+  ```
+
 ## Notes
 
 - The API trusts one reverse proxy hop in production. Keep the API reachable only from the Compose network; Caddy is the public entry point.

@@ -372,8 +372,20 @@ const venues = [
 
 const time = (hour: number) => new Date(Date.UTC(1970, 0, 1, hour));
 
-// Demo credentials. Normal website registration still requires email OTP.
-const demoPassword = "123456789abc";
+// Demo credentials loaded from environment variables (never hardcoded in source).
+// Normal website registration still requires email OTP.
+function requiredSeedPassword(name: string) {
+  const value = required(name).trim();
+  if (value.length < 8) {
+    throw new Error(`Biến môi trường ${name} phải có tối thiểu 8 ký tự.`);
+  }
+  return value;
+}
+
+const seedAdminPassword = requiredSeedPassword("SEED_ADMIN_PASSWORD");
+const seedDemoPassword = requiredSeedPassword("SEED_DEMO_PASSWORD");
+const syncSeedPasswords = process.env.SEED_SYNC_PASSWORDS === "true";
+
 const demoAccounts = [
   { email: "admin@gmail.com", name: "Quản trị viên hệ thống", phone: "0909000001", role: VaiTro.ADMIN },
   { email: "owner@gmail.com", name: "Nguyễn Minh Quân", phone: "0909000002", role: VaiTro.OWNER },
@@ -569,15 +581,19 @@ async function seed() {
   await copySeedImages();
 
   const accounts = await Promise.all(
-    demoAccounts.map(async (account) => ({
-      ...account,
-      passwordHash: await argon2.hash(demoPassword, {
-        type: argon2.argon2id,
-        memoryCost: 19456,
-        timeCost: 2,
-        parallelism: 1,
-      }),
-    })),
+    demoAccounts.map(async (account) => {
+      const rawPassword =
+        account.role === VaiTro.ADMIN ? seedAdminPassword : seedDemoPassword;
+      return {
+        ...account,
+        passwordHash: await argon2.hash(rawPassword, {
+          type: argon2.argon2id,
+          memoryCost: 19456,
+          timeCost: 2,
+          parallelism: 1,
+        }),
+      };
+    }),
   );
 
   let createdAccounts = 0;
@@ -605,6 +621,13 @@ async function seed() {
           skipDuplicates: true,
         });
         createdAccounts += result.count;
+
+        if (syncSeedPasswords && result.count === 0) {
+          await tx.taiKhoan.update({
+            where: { email: account.email },
+            data: { matKhauHash: account.passwordHash },
+          });
+        }
       }
 
       const userRows = await tx.taiKhoan.findMany({
