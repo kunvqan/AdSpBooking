@@ -168,6 +168,8 @@ npm run build:web                       # Build frontend bundle
 npm run build:api                       # Compile NestJS backend
 npm run test:api                        # Run integration & unit test suite against MySQL & Redis
 npm run test:cov                        # Run test suite with line coverage report
+npm run test:bookings                   # Run booking unit, API, E2E and measurement tests
+npm run test:booking-e2e                # Run the Guest booking and simulated VNPay callback E2E
 ```
 
 ---
